@@ -1,0 +1,242 @@
+/* ============================================================
+   STEEL LEGION '89 — js/hangar.js
+   Hangár: výber mecha, výzbroj, misie, DUEL konfigurácia, čas štartu.
+   Klasický skript (globálny rozsah), poradie načítania určuje
+   index.html. Texty pre hráča sú v assets/i18n/sk.js (T.*).
+   ============================================================ */
+"use strict";
+function renderDriver(){
+  var el=document.getElementById("driverPanel"); if(!el)return;
+  var r=driverRank(DRIVER.points);
+  var pct=r.nextAt?Math.max(0,Math.min(100,(DRIVER.points-r.from)/(r.nextAt-r.from)*100)):100;
+  el.innerHTML="<div class='drow'>"
+    +"<div class='rank'><small>PILOT "+DRIVER.name+T.hangar_hodnost+r.name+"</div>"
+    +"<div class='dstat'><b>"+DRIVER.points+"</b><span>BODOV</span></div>"
+    +"<div class='dstat'><b>"+DRIVER.kills+T.hangar_znicenych
+    +"<div class='dstat'><b>"+DRIVER.wins+" / "+DRIVER.missions+T.hangar_misii
+    +"<div class='dstat'><b>"+DRIVER.best+"</b><span>REKORD</span></div>"
+    +"<div class='dbar'><div class='lbl'>"+(r.next?T.hangar_dalsia_hodnost+r.next+" od "+r.nextAt+T.hangar_bodov:T.hangar_najvyssia_hodnost)+"</div>"
+    +"<div class='track'><i style='width:"+pct+"%'></i></div></div></div>"
+    +"";
+  var dp=document.getElementById("driverPoints");
+  if(dp)dp.textContent=DRIVER.points;
+}
+
+/* ---------- STAV HANGÁRA ---------- */
+var selMech=2, selMission=0, hangarMsg=null, hangarSlotErr=null; /* hangarSlotErr={slot,reasons}: chyba osadenia nad poľom danej zbrane */
+var duelMap="patrol", duelMech=-1, duelDiff=1; /* DUEL 1:1: mapa, protivník (-1 = náhodný), obtiažnosť */
+/* Osadenie si pamätá každý mech zvlášť (ako v deme): prepnutie mecha
+   v hangári ti nerozhádže zbrane, skupiny ani upgrady ostatných. */
+var hangarLoadouts={};
+function hangarState(mech){
+  if(!hangarLoadouts[mech.id]){
+    var lo=defaultLoadout(mech);
+    hangarLoadouts[mech.id]={loadout:lo,upgrades:lo.map(function(){return 0;}),
+      groups:lo.map(function(k){return (k==="lrm"||k==="srm")?1:0;})}; // predvolene priame zbrane SK1, rakety SK2
+  }
+  return hangarLoadouts[mech.id];
+}
+var _hs0=hangarState(MECHS[selMech]);
+var loadout=_hs0.loadout, upgrades=_hs0.upgrades, groups=_hs0.groups; // groups: palebná skupina mountu (0 = SK1, 1 = SK2)
+var startHour=9.5, startCam=0; // 0 = za mechom, 1 = zhora, 2 = v kokpite (vyberá sa v hangári, v hre prepína C)
+
+function mechArt(m){
+ var b=m.build||{}, s=m.scale;
+ var h=Math.round(38*s*(b.torsoH||1)), w=Math.round(34*s*(b.torsoW||1)), lh=Math.round(26*s*(b.legLen||1));
+ var stance=Math.round(w*.28*(b.stance||1)), legW=Math.max(6,Math.round(11*(b.legThick||1)));
+ var arms=b.arms===false?"":'<div class="arm" style="left:-13px;width:10px;height:'+Math.round(h*.8*(b.armLen||1))+'px"></div>'
+   +'<div class="arm" style="right:-13px;width:10px;height:'+Math.round(h*.8*(b.armLen||1))+'px"></div>';
+ /* svietiace body na siluete = kde má mech reflektory (každý inak) */
+ var goN=m.lights&&m.lights.go!=null?m.lights.go:2, aimN=m.lights&&m.lights.aim!=null?m.lights.aim:2, lampDots="";
+ for(var gi=0;gi<goN;gi++){ var gt=goN===1?0:gi/(goN-1)*2-1;
+   lampDots+='<div class="lampdot" style="left:'+Math.round(50+gt*30)+'%;top:46%"></div>'; }
+ for(var ai=0;ai<aimN;ai++){ var at=aimN===1?0:ai===0?-1:1;
+   lampDots+='<div class="lampdot" style="left:'+Math.round(50+at*36)+'%;top:'+(aimN===1?2:14)+'%"></div>'; }
+ if(m.lights&&m.lights.track) lampDots+='<div class="lampdot" style="left:92%;top:6%"></div>';
+ if(m.lights&&m.lights.track>1) lampDots+='<div class="lampdot" style="left:14%;top:14%"></div>';
+ return '<div class="m" style="width:'+(w+22)+'px">'
+ +'<div class="head" style="width:'+(b.head==="sensor"?8:b.head==="command"?14:10)+'px;height:7px"></div>'
+ +'<div class="torso" style="width:'+w+'px;height:'+h+'px">'+arms+lampDots+'</div>'
+ +'<div class="legs" style="width:'+w+'px;margin:0 auto;padding:0 '+stance+'px;box-sizing:border-box;display:flex;justify-content:space-between">'
+ +'<div class="leg" style="width:'+legW+'px;height:'+lh+'px"></div><div class="leg" style="width:'+legW+'px;height:'+lh+'px"></div></div></div>';
+}
+function renderHangar(){
+ /* Prestavba hangára (innerHTML="") na chvíľu scvrkne stránku a
+    prehliadač pri tom stratí pozíciu scrollu — okno vyskočí hore.
+    Preto si pozíciu pamätáme a po prestavbe ju vrátime. */
+ var _sy=window.scrollY||0;
+ renderDriver();
+ renderPilotStats();
+ var g=document.getElementById("mechGrid"); g.innerHTML="";
+ MECHS.forEach(function(m,i){
+   var _sm=loadoutSpeedMul(hangarState(m).loadout,m), _sp=Math.round((_sm-1)*100);
+   var locked=!mechUnlocked(m);
+   var b=document.createElement("button"); b.className="card"+(i===selMech?" sel":"")+(locked?" locked":"");
+   if(locked){
+     /* špeciálne pole: stuha a za ňou len obrys mecha */
+     b.setAttribute("aria-label",T.hangar_zamknuty_specialny_mech);
+     b.innerHTML=T.hangar_special
+      +"<div class='mech-art'>"+mechArt(m)+"</div>"
+      +T.hangar_cierna_skrinka+(DRIVER.won.blackbox?"✓":"✕")
+      +"<br>★ CARNAGE "+(DRIVER.won.carnage?"✓":"✕")+"</div>";
+   }else{
+     b.innerHTML="<h3>"+m.name+" <span style='color:var(--muted);font-size:12px'>"+m.desig+"</span></h3><div class='cls'>"+m.cls+" · "+m.tons+" t</div>"
+      +"<div class='mech-art'>"+mechArt(m)+"</div><p>"+m.desc+"</p>"
+      +stat(T.armor,m.armor/520*100,Math.round(m.armor),"")
+      +stat(T.hangar_rychlost,m.speed*_sm/43*100,Math.round(m.speed*_sm)+(_sp?" ("+(_sp>0?"+":"")+_sp+"%)":""),"amber")
+      +stat(T.hangar_chladenie,m.heat/20*100,m.heat,"cyan")
+      +stat(T.hangar_mounty,m.slots/4*100,m.slots,"")
+      +stat(T.hangar_nosnost,m.limits.weight/40*100,m.limits.weight+" t","")
+      +stat(T.energy,m.limits.energy/40*100,m.limits.energy,"cyan")
+      +stat(T.hangar_veza,m.twist/170*100,"±"+m.twist+"°","amber")
+      +stat(T.hangar_senzor,(m.sensor||176)/200*100,(m.sensor||176)+" m","cyan")
+      +(m.profile?"<p class='profile'>"+m.profile+"</p>":"");
+   }
+   b.onclick=function(){
+     if(!mechUnlocked(MECHS[i])){ hangarMsg=T.hangar_specialny_mech_spln_obe_specialne_misie; hangarSlotErr=null; renderHangar(); return; }
+     selMech=i; var hs=hangarState(MECHS[i]); loadout=hs.loadout; upgrades=hs.upgrades; groups=hs.groups; hangarMsg=null; hangarSlotErr=null; renderHangar();
+   };
+   g.appendChild(b);
+ });
+ function stat(nm,pct,val,cls){return "<div class='stat'><span class='nm'>"+nm+"</span><span class='bar "+cls+"'><i style='width:"+Math.min(100,pct)+"%'></i></span><span class='val'>"+val+"</span></div>";}
+
+ var lo=document.getElementById("loadout"); lo.innerHTML="";
+ var mech=MECHS[selMech];
+ /* Presne toľko pozícií, koľko má mech mountov — Wolverine ukazuje 3,
+    žiadny štvrtý prázdny slot, do ktorého sa nič nedá dať. */
+ for(var s=0;s<mech.mounts.length;s++){
+   (function(s){
+     var mt=mech.mounts[s], w=loadout[s]?WEAPONS[loadout[s]]:null, up=upgrades[s];
+     var row=document.createElement("div"); row.className="slot";
+     var opts="<option value=''"+(!loadout[s]?" selected":"")+T.hangar_prazdny_mount
+       +WKEYS.map(function(k){var wk=WEAPONS[k];return "<option value='"+k+"'"+(k===loadout[s]?" selected":"")+">"+wk.name+T.hangar_dmg+Math.round(wk.dmg*(1+up*.3))+(wk.count?" ×"+wk.count:"")+(rocketSalvosFor(mech.tons,k)!=null?" · "+rocketSalvosFor(mech.tons,k)+T.hangar_salv:"")+T.hangar_dosah+wk.range+T.hangar_m_teplo+wk.heat+" · "+wk.weight+" t · E "+wk.energy+"</option>";}).join("");
+     var serr=(hangarSlotErr&&hangarSlotErr.slot===s)?hangarSlotErr.reasons:null;
+     row.innerHTML="<div class='lbl'>"+mt.label+"<small>mount max "+mt.maxWeight+T.hangar_t_klavesa+(s+1)+"</small></div>"
+       +"<div>"+(serr?"<div class='sloterr' role='alert'>"+serr.map(function(r){return "✕ "+r;}).join("<br>")+"</div>":"")
+       +"<select"+(serr?" class='err'":"")+T.hangar_aria_label_zbran_na_mounte+mt.label+"'>"+opts+"</select>"
+       +(w?"<div class='wstats'><span class='dmgstat'>DMG <b>"+Math.round(w.dmg*(1+up*.3))+(w.count?" ×"+w.count:"")+"</b></span><span>TEPLO <b>"+w.heat+"</b></span><span>DOSAH <b>"+w.range+T.hangar_m_vaha+w.weight+" t</b></span>"+(rocketSalvosFor(mech.tons,loadout[s])!=null?"<span>SALVY <b>"+rocketSalvosFor(mech.tons,loadout[s])+"</b></span>":"")+"<span>ENERGIA <b>"+w.energy+"</b></span></div>"
+          :"<div class='wstats'><span>—</span></div>")+"</div>"
+       +"<div class='slotbtns'><button class='grpbtn g"+((groups[s]||0)+1)+T.hangar_title_palebna_skupina_sk1_sk2_skupina+((groups[s]||0)+1)+"</button>"
+       +"<button class='upg'>"+(up===0?T.hangar_upgrade_mk_ii:up===1?T.hangar_upgrade_mk_iii:T.hangar_mk_iii_max)+"</button>"
+       +"<button class='dng'"+(up===0?" disabled":"")+">"+(up===0?T.hangar_mk_i_min:up===1?T.hangar_downgrade_mk_i:T.hangar_downgrade_mk_ii)+"</button></div>";
+     row.querySelector("select").onchange=function(e){
+       var trial=loadout.slice(); trial[s]=e.target.value||null;
+       var v=validateLoadout(mech,trial);
+       if(!v.ok){ hangarSlotErr={slot:s,reasons:v.reasons}; hangarMsg=null; renderHangar(); return; }
+       loadout[s]=trial[s]; hangarMsg=null; hangarSlotErr=null; renderHangar();
+     };
+     row.querySelector(".grpbtn").onclick=function(){ if(!loadout[s])return; groups[s]=groups[s]===0?1:0; renderHangar(); };
+     row.querySelector(".upg").onclick=function(){ if(!loadout[s])return; if(upgrades[s]<2){upgrades[s]++; renderHangar();} };
+     row.querySelector(".dng").onclick=function(){ if(!loadout[s])return; if(upgrades[s]>0){upgrades[s]--; renderHangar();} };
+     lo.appendChild(row);
+   })(s);
+ }
+ var lv=validateLoadout(mech,loadout);
+ var lim=document.createElement("div"); lim.className="limits";
+ function lrow(nm,val,limit,unit,tickPct,tickTitle){
+   return "<div class='lrow"+(val>limit?" over":"")+"'><span class='lnm'>"+nm+"</span>"
+     +"<span class='lbar'"+(tickTitle?" title='"+tickTitle+"'":"")+"><i style='width:"+Math.min(100,val/limit*100)+"%'></i>"
+     +(tickPct!=null?"<span class='tick' style='left:"+tickPct+"%'></span>":"")+"</span>"
+     +"<span class='lval'>"+val+" / "+limit+unit+"</span></div>";
+ }
+ /* odporúčaná váha = 75 % nosnosti: tam je rýchlosť neutrálna (±0 %),
+    ľahší náklad zrýchľuje, ťažší spomaľuje (loadoutSpeedMul) */
+ var recW=Math.round(mech.limits.weight*0.75*100)/100;
+ var recTxt=(""+recW).replace(".",",");
+ var _lm=loadoutSpeedMul(loadout,mech), _lp=Math.round((_lm-1)*100);
+ lim.innerHTML=lrow(T.hangar_vaha_zbrani,lv.weight,mech.limits.weight," t",75,T.hangar_odporucana_vaha+recTxt+T.hangar_t_rychlost_0)
+   +lrow(T.energy,lv.energy,mech.limits.energy,"")
+   +lrow(T.hangar_mounty,lv.count,mech.mounts.length,"")
+   +"<div id='loadSpeed' class='"+(_lp>0?"fast":_lp<0?"slow":"")+T.hangar_naklad+lv.weight+" / "+mech.limits.weight+T.hangar_t_rychlost+(_lp>0?"+":"")+_lp+T.hangar_odporucana+recTxt+" t</div>"
+   +"<div id='loadoutMsg' class='"+(hangarMsg?"":"ok")+"'>"
+   +(hangarMsg||(lv.count===0?T.hangar_ziadna_zbran:"OK"))+"</div>";
+ lo.appendChild(lim);
+ var sc=document.getElementById("specialCount");
+ if(sc)sc.textContent=T.hangar_specialne_misie+((DRIVER.won.blackbox?1:0)+(DRIVER.won.carnage?1:0))+" / 2"
+;
+ var mg=document.getElementById("missionGrid"); mg.innerHTML="";
+ MISSIONS.forEach(function(mi,i){
+   var b=document.createElement("button"); b.className="card"+(i===selMission?" sel":"")+(mi.special?" special":"");
+   var rec=DRIVER.byMission[mi.id]||0;
+   var mp=mi.id==="duel"?MAPS[duelMap]:MAPS[mi.id];
+   b.innerHTML=(mi.special?T.hangar_special:"")
+     +"<h3>"+mi.icon+" "+mi.name+"</h3><p>"+mi.desc+"</p>"
+     +(mp?"<p class='record'"+(mi.id==="duel"?" id='duelCardMap'":"")+">🗺 MAPA: "+mp.name+" · "+mp.w+" × "+mp.d+" m</p>":"")
+     +(DRIVER.won[mi.id]?T.hangar_splnena:"")
+    +(rec?"<p class='record'>★ REKORD: "+rec+" BODOV</p>":"");
+   b.onclick=function(){ selMission=i;
+     /* Len prepnúť zvýraznenie a duel panel. Prestavba celého hangára
+        zničila kliknutú kartu, stránka sa scvrkla a scroll vyskočil hore. */
+     for(var k=0;k<mg.children.length;k++)mg.children[k].classList.toggle("sel",k===i);
+     syncStartTimeCtl();
+     renderDuelCfg(); };
+   mg.appendChild(b);
+ });
+ syncStartTimeCtl();
+ renderDuelCfg();
+ if((window.scrollY||0)!==_sy)window.scrollTo(0,_sy);
+}
+/* DUEL 1:1 — voľba mapy, protivníka a obtiažnosti. Panel sa ukáže,
+   keď je vybraná misia DUEL; voľby držia v premenných duelMap /
+   duelMech / duelDiff a startGame ich použije. */
+function renderDuelCfg(){
+ var box=document.getElementById("duelCfg"); if(!box)return;
+ var _sy=window.scrollY||0; /* panel sa prestavuje — scroll nech zostane */
+ var mi=MISSIONS[selMission];
+ if(!mi||mi.id!=="duel"){ box.classList.add("hidden"); box.innerHTML="";
+   if((window.scrollY||0)!==_sy)window.scrollTo(0,_sy); return; }
+ box.classList.remove("hidden");
+ /* Špeciálny mech je vo výbere protivníka až keď ho hráč odomkne —
+    dovtedy ho AI pilot nedostane ani v 1:1 (filter nižšie) */
+ if(duelMech>=0&&!mechUnlocked(MECHS[duelMech]))duelMech=-1;
+ var mapKeys=["patrol","city","defense","ambush","stealth","boss","protect","convoy","blackbox","carnage","free"];
+ function opts(items,cur,attr){
+   return items.map(function(it){
+     return "<button type='button' class='duelopt"+(it.v===cur?" sel":"")+"' data-"+attr+"='"+it.v+"'>"+it.t+(it.s?"<small>"+it.s+"</small>":"")+"</button>";
+   }).join("");
+ }
+ box.innerHTML="<h3>⚔ DUEL 1:1 — NASTAVENIE</h3>"
+  +T.hangar_jeden_protivnik_ziadne_posily_rovnocenny_mech_s_plny
+  +"<div class='duelrow'><span class='dlbl'>MAPA</span><div class='duelopts'>"
+  +opts(mapKeys.map(function(k){var m=MAPS[k];return{v:k,t:m.name,s:m.w+" × "+m.d+" m"};}),duelMap,"map")
+  +"</div></div>"
+  +T.hangar_protivnik
+  +opts([{v:-1,t:T.hangar_nahodny,s:"prekvapenie"}].concat(MECHS.map(function(m,i){return{v:i,t:m.name,s:m.tons+" t · "+m.cls};}).filter(function(it){return mechUnlocked(MECHS[it.v]);})),duelMech,"mech")
+  +"</div></div>"
+  +T.hangar_obtiaznost
+  +opts(DIFFS.map(function(d,i){return{v:i,t:d.name,s:T.hangar_bonus+d.bonus};}),duelDiff,"diff")
+  +"</div></div>"
+  +"<div class='dnote2'><b>"+DIFFS[duelDiff].name+":</b> "+DIFFS[duelDiff].desc+".</div>";
+ box.querySelectorAll("[data-map]").forEach(function(b){ b.onclick=function(){ duelMap=b.getAttribute("data-map"); renderDuelCfg(); }; });
+ box.querySelectorAll("[data-mech]").forEach(function(b){ b.onclick=function(){ duelMech=parseInt(b.getAttribute("data-mech"),10); renderDuelCfg(); }; });
+ box.querySelectorAll("[data-diff]").forEach(function(b){ b.onclick=function(){ duelDiff=parseInt(b.getAttribute("data-diff"),10); renderDuelCfg(); }; });
+ /* Popis mapy na DUEL karte drží krok s voľbou v paneli. */
+ var dm=document.getElementById("duelCardMap"), dmp=MAPS[duelMap];
+ if(dm&&dmp)dm.textContent=T.hangar_mapa+dmp.name+" · "+dmp.w+" × "+dmp.d+" m";
+ if((window.scrollY||0)!==_sy)window.scrollTo(0,_sy);
+}
+var timeOut=document.getElementById("startTimeOut");
+function fmtHour(h){var hh=Math.floor(h),mm=Math.floor((h-hh)*60);return (hh<10?"0":"")+hh+":"+(mm<10?"0":"")+mm;}
+function phaseName(h){return h<5?T.phase_night:h<7?T.phase_dawn:h<17.5?T.phase_day:h<19.5?T.phase_dusk:T.phase_night;}
+/* Špeciálne misie štartujú vždy v noci o 22:30 — posuvník sa pri ich
+   výbere nastaví na 22:30 a zamkne; pri inej misii sa vráti tvoj čas. */
+var prevStartHour=null;
+function syncStartTimeCtl(){
+ var slider=document.getElementById("startTime"), lock=document.getElementById("startTimeLock");
+ if(!slider||!timeOut)return;
+ var mi=MISSIONS[selMission];
+ if(mi&&mi.startHour!=null){
+   if(prevStartHour==null)prevStartHour=startHour;
+   startHour=mi.startHour; slider.disabled=true;
+   if(lock)lock.classList.remove("hidden");
+ }else{
+   if(prevStartHour!=null){ startHour=prevStartHour; prevStartHour=null; }
+   slider.disabled=false;
+   if(lock)lock.classList.add("hidden");
+ }
+ slider.value=startHour;
+ timeOut.textContent=fmtHour(startHour)+" · "+phaseName(startHour);
+}
+document.getElementById("startTime").addEventListener("input",function(e){startHour=parseFloat(e.target.value); timeOut.textContent=fmtHour(startHour)+" · "+phaseName(startHour);});
+timeOut.textContent=fmtHour(startHour)+" · "+phaseName(startHour);
+
