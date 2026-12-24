@@ -85,10 +85,6 @@ a mená.
   stránky (jeden dátový objekt, pripravený na neskoršie uloženie
   na server).
 
-## Autori
-
-NTN a Suzi (Muse) — robíme to spolu.
-
 ## Licencia
 
 CC BY-SA 4.0 — pozri súbor `LICENSE`.
