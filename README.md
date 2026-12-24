@@ -1,0 +1,94 @@
+# STEEL LEGION '89
+
+Retro mech bojová hra v prehliadači — Babylon.js, flat shading, žiadne
+textúry, procedurálne zvuky. Vyber si mecha, osad' zbrane na mounty,
+vyber misiu a vyraz do boja: senzor a tracking radar, teplo, komponentné
+poškodenie, AI piloti s vlastnými stratégiami, deň/noc, reflektory,
+ničiteľný svet a dve špeciálne misie, za ktorými čaká zamknutý mech.
+
+## Spustenie
+
+Hra je čisto statická — stačí servovať tento priečinok akýmkoľvek
+statickým serverom, napr.:
+
+```sh
+python3 -m http.server 8000
+# potom otvor http://localhost:8000/
+```
+
+Otvorenie `index.html` priamo zo súboru (file://) väčšinou tiež funguje,
+ale fyzika Havok (WebAssembly) sa cez file:// nemusí načítať — hra vtedy
+beží bez nej.
+
+## Štruktúra projektu
+
+```
+index.html                  kostra stránky (hangár + HUD), nič viac
+assets/
+  css/game.css              všetky štýly (hangár aj herné HUD)
+  i18n/sk.js                VŠETKY texty pre hráča — preklad patrí sem
+  js/i18n.js                naplnenie textov z jazykového súboru do stránky
+  js/boot.js                gamepad guard (musí bežať pred Babylonom)
+  js/mech-defs.js           definície mechov a zbraní (čísla, mounty, siluety)
+  js/engine.js              Babylon engine, scéna, svetlá, post-processing
+  js/data.js                mapy, misie, senzorové pravidlá, profil pilota
+  js/hangar.js              hangár (výber mecha / výzbroje / misie, DUEL)
+  js/graphics.js            grafika: materiály, procedurálne textúry, stavba mechov
+  js/player-view.js         hráčov mech, kamery, interiér kokpitu, reflektory
+  js/audio.js               zvuky: DSP recepty + priestorové prehrávanie
+  js/effects.js             efekty, pád mecha, výbuchy, trosky
+  js/world.js               stavba sveta podľa misie (terén, mesto, lesy)
+  js/hud.js                 HUD panely, paper-doll diagramy, hlášky
+  js/input.js               klávesy, myš, dotyk, tlačidlá HUD
+  js/game.js                štart a čistenie misie
+  js/pilots.js              AI piloti, stratégie, kombá, štatistiky
+  js/enemies.js             spawn nepriateľov, vlny, konvoj, záloha
+  js/combat.js              paľba, projektily, poškodenie, náraz, špeciály
+  js/sim.js                 simulácia: pohyb, AI, kamery, aktualizácia HUD
+  js/main.js                hlavná slučka, inicializácia, minimapa
+  vendor/                   Babylon.js + Havok Physics (cudzí kód)
+  img/                      obrázky
+```
+
+Skripty sú klasické (globálny rozsah, žiadne moduly ani build krok)
+a načítavajú sa v poradí uvedenom v `index.html` — poradie je dôležité,
+neskoršie súbory používajú veci z skorších. Po úprave niektorého
+súboru zvýš verziu `?v=` v odkazoch v `index.html`, inak si prehliadač
+môže držať starý súbor z cache.
+
+## Preklad
+
+Všetky texty, ktoré hráč vidí, sú v jednom jazykovom súbore
+(`assets/i18n/sk.js`): popisky hangára a HUD (`ui.*`), ovládanie
+a popis game enginu (`help.*`), texty mechov, zbraní, mountov
+a pilotov (`defs.*`) aj hlášky a názvy z kódu hry (`str.*`, kód ich
+číta ako `T.<kľúč>`).
+
+Nový jazyk: skopíruj `sk.js` (napr. na `en.js`), prelož hodnoty,
+nastav `SL_LANG` a v `index.html` vymeň odkaz na jazykový súbor.
+Kľúče nemeň; v textoch nechaj HTML značky, `id` atribúty a zástupné
+miesta — niektoré texty sú fragmenty, medzi ktoré kód vkladá čísla
+a mená.
+
+## Poznámky pre vývoj
+
+- `assets/js/mech-defs.js` je jediný zdroj pravdy pre mechy a zbrane
+  (štatistiky, siluety, mounty, limity, predvolené loadouty). Texty
+  v ňom sú slovenský základ; hra ich pri štarte prekryje jazykovým
+  súborom.
+- Zvuky nie sú audio súbory — každý zvuk sa pri štarte vyrenderuje
+  z DSP receptov v `assets/js/audio.js` do bufferov a prehráva sa
+  priestorovo (vzdialenosť, panoráma, kryt tlmí zvuk).
+- Grafika je procedurálna: pancierové textúry, decaly aj terén sa
+  generujú kódom v `assets/js/graphics.js` a `assets/js/world.js`.
+- Profil pilota a štatistiky pilotov zatiaľ žijú len v relácii
+  stránky (jeden dátový objekt, pripravený na neskoršie uloženie
+  na server).
+
+## Autori
+
+NTN a Suzi (Muse) — robíme to spolu.
+
+## Licencia
+
+CC BY-SA 4.0 — pozri súbor `LICENSE`.
