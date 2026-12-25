@@ -272,7 +272,7 @@ function sensorContact(e){
   var range=playerSensorRange();
   var hardLos=!segmentBuilding(G.px,G.pz,e.x,e.z)
     &&!segmentTerrain(G.px,G.pz,e.x,e.z);
-  if(d<60||(d<range*enemySig(e)&&hardLos)){ e._ptSeen=G.elapsed; return true; }
+  if(d<60||(d<range*enemySig(e)&&hardLos)){ e._ptSeen=e._ctT=G.elapsed; return true; }
   /* tracking: raz získaný kontakt drží senzor až na 2x dosah, kým je
      na dohľad a nie je medzi vami hustý les; za krytom sa neobnovuje
      a po čase podľa veľkosti cieľa (skaut 20 s, BattleMaster 5 s)
@@ -283,9 +283,11 @@ function sensorContact(e){
     e._ptSeen=null;
   if(e._ptSeen!=null&&d<range*2&&hardLos
       &&treeCoverWeight(G.px,G.pz,e.x,e.z)<3){
-    e._ptSeen=G.elapsed; return true;
+    e._ptSeen=e._ctT=G.elapsed; return true;
   }
-  return false;
+  /* strom či hrebeň medzi vami len na okamih: kontakt ešte chvíľu drží,
+     aby pás zdravia, panel cieľa ani bod na minimape neblikali */
+  return e._ctT!=null&&G.elapsed-e._ctT<1.5;
 }
 /* MENOVKA nie je homing signal: meno + pruh zdravia vidíš len pri
    kontakte senzora/trackingu. Výnimky: chvíľa po tom, čo na teba

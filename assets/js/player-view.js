@@ -596,29 +596,27 @@ function setBeams(refs, on) {
     if (b.isEnabled() !== !!on) b.setEnabled(!!on);
   });
 }
-/* Stabilizácia lámp: go drží smer nôh, aim smer mieridla —
-   kužele nededia sklon trupu (hunch) ani hojdanie chôdze.
+/* Stabilizácia lámp: go drží smer nôh, aim smer veže so sklonom
+   mieridla, track smer na cieľ. Smer sa počíta vo svete a do trupu sa
+   prevedie jeho skutočnou maticou, takže kužeľ nededí kývanie panvy pri
+   chôdzi, sklon trupu ani svah. Ležiaci mech má lampy pevné v trupe.
    Rozbitá lampa visí nakrivo — vidíš ju aj bez HUD. */
 function stabilizeLamps(refs, aimPitch, track) {
   if (!refs || !refs.lamps || !refs.torso) return;
-  var torsoRot = refs.torso.rotation.x;
-  /* voči smeru jazdy: panva sa pri úkroku natáča a trup to vyrovnáva */
-  var torsoYaw = refs.torso.rotation.y + (refs.gait ? refs.gait.yaw : 0);
+  var world = refs.torso.computeWorldMatrix(true), inv = B.Matrix.Invert(world);
+  function worldDir(m, v) { return B.Vector3.TransformNormal(v, m).normalize(); }
+  var fwd = worldDir(world, B.Axis.Z), legs = worldDir(refs.root.computeWorldMatrix(true), B.Axis.Z);
+  var torsoYaw = Math.atan2(fwd.x, fwd.z), legYaw = Math.atan2(legs.x, legs.z);
+  var lying = worldDir(world, B.Axis.Y).y < 0.7;
   refs.lamps.forEach(function (l) {
-    /* go: smer nôh — rig ruší otočenie veže a vonkajšie lampy sa
-       rozvejarujú do prednej pologule (yawOff); sklon mieridla
-       ignoruje. aim: smer mieridla — vežu dedí, sklon celý. */
-    if (l.role === "track" && track) {
-      /* kardan na pleci: yaw aj pitch priamo na cieľ, veža nehrá rolu */
-      l.rig.rotation.x = -track.pitch - torsoRot + (l.alive ? 0 : l.brokenTilt);
-      l.rig.rotation.y = track.yawLocal;
-      l.rig.rotation.z = l.alive ? 0 : l.brokenRoll;
-      return;
-    }
-    var desired = (l.tilt || 0) - (aimPitch || 0) * (l.aimFollow || 0);
-    l.rig.rotation.x = desired - torsoRot + (l.alive ? 0 : l.brokenTilt);
-    l.rig.rotation.y = l.role === "go" ? -torsoYaw + (l.yawOff || 0) : 0;
-    l.rig.rotation.z = l.alive ? 0 : l.brokenRoll;
+    var tracking = l.role === "track" && track;
+    var pitch = tracking ? track.pitch : (aimPitch || 0) * (l.aimFollow || 0) - (l.tilt || 0);
+    var yaw = tracking ? torsoYaw + track.yawLocal
+      : l.role === "go" ? legYaw + (l.yawOff || 0) : torsoYaw;
+    var d = lying ? B.Axis.Z : worldDir(inv, new B.Vector3(
+      Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)));
+    l.rig.rotation.set(-Math.asin(clamp(d.y, -1, 1)) + (l.alive ? 0 : l.brokenTilt),
+      Math.atan2(d.x, d.z), l.alive ? 0 : l.brokenRoll);
   });
 }
 /* Parametre skupiny lámp jednej úlohy (go/aim) zo živých lámp:
@@ -796,11 +794,18 @@ function updateLights() {
   var lit = [];
   G.enemies.forEach(function (e) {
     var eDist = Math.hypot(G.px - e.x, G.pz - e.z);
-    var eAimPitch = e.state === "combat" && e.tracked
-      ? clamp(Math.atan2(playerBodyPoint(4.65, 0).y
-          - (terrainH(e.x, e.z) + 5), Math.max(10, eDist)), -0.35, 0.35)
-      : 0;
-    e._aimPitch = eAimPitch;
+    /* v boji mieri na teba, alebo kde ťa videl naposledy; sklon sa mení
+       plynule, nie skokom pri každom strome medzi vami */
+    var wantPitch = 0;
+    if (e.state === "combat") {
+      var tgtY = e.tracked ? playerBodyPoint(4.65, 0).y : terrainH(e.knownX, e.knownZ) + 5;
+      var tgtD2 = e.tracked ? eDist : Math.hypot(e.knownX - e.x, e.knownZ - e.z);
+      wantPitch = clamp(Math.atan2(tgtY - (terrainH(e.x, e.z) + e.barTop * 0.75),
+        Math.max(10, tgtD2)), -0.35, 0.35);
+    }
+    var eAimPitch = (e._aimPitch || 0) + (wantPitch - (e._aimPitch || 0))
+      * Math.min(1, (G.elapsed - (e._aimT || 0)) * 3);
+    e._aimPitch = eAimPitch; e._aimT = G.elapsed;
     var eTrack = null;
     if (lampGroup(e.refs, "track")) {
       if (e.state === "combat" && e.tracked) {
