@@ -48,6 +48,7 @@ assets/
   js/sim.js                 simulácia: pohyb, AI, kamery, aktualizácia HUD
   js/main.js                hlavná slučka, inicializácia, minimapa
   models/mechs/             3D modely mechov bez zbraní: <id mecha>.glb
+  models/mechs/textures/    spoločné textúry mechov
   models/weapons/           3D modely zbraní, nezávislé od mechov: <id zbrane>.glb
   models/weapons/textures/  spoločné textúry všetkých zbraní
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód)

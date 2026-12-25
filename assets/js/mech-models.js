@@ -5,6 +5,7 @@
    index.html. Texty pre hráča sú v assets/i18n/sk.js (T.*).
 
    mechs/<id mecha>.glb    podvozok bez zbraní
+   mechs/textures/         spoločné textúry mechov (Wolverine má svoje v .glb)
    weapons/<id zbrane>.glb zbraň; visí na hociktorom mechovi
    weapons/textures/       spoločné textúry všetkých zbraní
 
@@ -21,7 +22,8 @@
    - neutrálny postoj, bez animácií a mierky (mierku mecha aj
      zväčšenie plecnej zbrane robí hra),
    - mech: uzly kĺbov majú extras.gamePivot podľa MODEL_PIVOTS,
-     stred uzla = os otáčania,
+     stred uzla = os otáčania; anténu mať nemusí, mech bez rúk
+     (build.arms: false) ani lakte,
    - zbraň: koreň má extras.gamePivot weapon_<id> a stred v mieste
      úchytu, uzol muzzle_<id> je ústie; tvar musí sedieť vľavo aj
      vpravo,
@@ -34,7 +36,8 @@
 var MODEL_DIR = "assets/models/";
 /* antenna, lamps: miesta súčiastok, ktoré na model dáva hra */
 var MODEL_MECHS = {
-  wolverine: { antenna: [-0.84, 2.43, -0.70], lamps: [null, [-1.14, 3.06, 0.52]] }
+  wolverine: { antenna: [-0.84, 2.43, -0.70], lamps: [null, [-1.14, 3.06, 0.52]] },
+  locust: { lamps: [null, [0.60, 2.10, 0.90]] }
 };
 var MODEL_WEAPONS = ["ac10", "laser", "srm", "lrm", "ppc", "mg"];
 /* uzol v .glb -> uzol v refs, ktorý vracia buildMech */
@@ -139,7 +142,6 @@ function takeModelParts(container) {
   return out;
 }
 function takeMechModel(id, m) {
-  /* anténu mať nemusí, lakte len mech, ktorý má ruky (Locust nie) */
   var arms = MECHS.find(function (d) { return d.id === id; }).build.arms;
   Object.keys(MODEL_PIVOTS).forEach(function (k) {
     if (m.parts[k]) return;
