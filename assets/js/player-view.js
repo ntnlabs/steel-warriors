@@ -736,7 +736,7 @@ function toggleLights() {
   tone(G.lights ? 880 : 520, .07, "square", .04);
   syncLightsBtn();
 }
-/* Aktualizácia reflektorov každý frame: trupové lampy kam idem,
+/* Aktualizácia reflektorov každý frame: lampy na panve kam idem,
    pri hlave kam mierim; nepriatelia podľa vypínača svojho pilota
    (updateEnemyLights), konvoj svieti v noci tiež. Sila svetla aj
    kužele podľa živých lámp. */
@@ -798,11 +798,13 @@ function updateLights() {
     if (side) {
       /* Vejár do 180°: každá strana má svoje svetlo s veľkým rozptylom.
          Také by bolo najjasnejšie tesne pri nohách, preto svieti z bodu
-         2 m pred lampami a mieri vyššie než samotné lampy. Hodnoty sú
-         vyrátané na rovnomerný jas v celom oblúku. */
+         2 m pred lampami a 2,8 m nad nimi (sú nízko na panve) a mieri
+         vyššie než samotné lampy. Hodnoty sú vyrátané na rovnomerný jas
+         v celom oblúku. */
+      pos.y += 2.8;
       pos.x += Math.sin(yaw) * 2 + Math.cos(yaw) * side * 1.5;
       pos.z += Math.cos(yaw) * 2 - Math.sin(yaw) * side * 1.5;
-      yaw += grp.yaw; pitch += 0.57; sp.angle = 5.15;
+      yaw += grp.yaw; pitch += 0.4; sp.angle = 5.15;
     }
     sp.position.copyFrom(pos);
     sp.direction.set(Math.sin(yaw) * Math.cos(pitch),
@@ -860,7 +862,7 @@ function updateLights() {
     if (!item || item.d > 260) { sp.intensity = 0; return; }
     var e = item.e, eyaw = e.heading + (e.torsoAng || 0);
     /* skutočné svetlo nepriateľa = track na pleci (Wolverine,
-       stále na teba), inak aim pri hlave, po rozbití trupová go;
+       stále na teba), inak aim pri hlave, po rozbití cestná go;
        ostatné lampy vidíš ako kužele */
     var grp = lampGroup(e.refs, "track") || lampGroup(e.refs, "aim")
       || lampGroup(e.refs, "go");

@@ -63,13 +63,14 @@ window.STEEL_LEGION = (function () {
               od veže, úzky kužeľ, silnejšie). Wolverine má len dve
               track lampy a žiadne iné, Locust 1+1. Každá
               lampa má vlastné hp a dá sa rozstrieľať. Platí symetricky.
-              goTilt = sklon trupových (go) lámp nadol v radiánoch,
-              ak je uvedený (BattleMaster 0,47 ≈ 27°, Jenner 0,2 ≈ 11°,
-              Locust 0,1 ≈ 6°); inak mierny.
+              Go lampy modelov sú na panve, idú s nohami.
+              goTilt = sklon go lámp nadol v radiánoch, inak 0,055 ≈ 3°.
+              Závisí od výšky lampy: nižšia lampa potrebuje menší sklon,
+              aby svietila rovnako ďaleko.
               goAngle = šírka kužeľa go lampy v radiánoch (inak 0,85).
               goFan = natočenie krajnej go lampy do strany v radiánoch
               (BattleMaster 1,17 ≈ 67°, štyri lampy tak pokryjú 180°).
-              goHp, goPower = vlastné hp a násobok jasu trupových lámp,
+              goHp, goPower = vlastné hp a násobok jasu go lámp,
               ak sa líšia od ostatných (Jenner, Locust).
      build  = proporcie siluety; cockpit = rám a displeje kabíny.
               hunch = predklon trupu v stoji (rad).
@@ -108,7 +109,7 @@ window.STEEL_LEGION = (function () {
       /* jedna pod nosom na cestu, jedna pri kabíne mieri. Bežec potrebuje
          vidieť ďaleko pred seba: cestná je užšia, jasnejšia a drží sklon,
          aj keď sa trup v šprinte nakláňa */
-      lights: { hp: 13, go: 1, aim: 1, goPower: 2, goTilt: 0.1, goAngle: 0.55 }
+      lights: { hp: 13, go: 1, aim: 1, goPower: 2, goTilt: 0.075, goAngle: 0.55 }
     },
     {
       id: "jenner", name: "JENNER", desig: "JR7-D", tons: 35, cls: "ĽAHKÝ · ÚTOČNÝ",
@@ -135,7 +136,7 @@ window.STEEL_LEGION = (function () {
       /* jedna široká pod nosom na cestu, dve po stranách hlavy mieria;
          spodná je len jedna, preto svieti aj vydrží o polovicu viac
          a je sklopená na cestu (inak by jas na zemi nebolo vidno) */
-      lights: { hp: 12, go: 1, aim: 2, goHp: 18, goPower: 1.5, goTilt: 0.2 }
+      lights: { hp: 12, go: 1, aim: 2, goHp: 18, goPower: 1.8, goTilt: 0.115 }
     },
     {
       id: "wolverine", name: "WOLVERINE", desig: "WVR-6R", tons: 55, cls: "STREDNÝ · UNIVERZÁL",
@@ -188,7 +189,7 @@ window.STEEL_LEGION = (function () {
       cockpit: { style: "armored", pillar: 1.7, screens: 2, dash: 1.25, accent: "#ff7a5c" },
       /* svetelná rampa so štyrmi lampami pod hlavou: veliteľský stroj
          svieti aj po dvoch zásahoch, každá lampa zvlášť je krehkejšia */
-      lights: { hp: 11, go: 4, aim: 2, goTilt: 0.47, goFan: 1.17 }
+      lights: { hp: 11, go: 4, aim: 2, goTilt: 0.3, goFan: 1.17 }
     },
     {
       /* extra mech: odomkne sa až po splnení oboch špeciálnych
@@ -218,7 +219,7 @@ window.STEEL_LEGION = (function () {
         motion: { top: 7, lean: 0.047, step: 0.24, lift: 0.12, bob: 0.09, roll: 0.35 }
       },
       cockpit: { style: "angled", pillar: 0.9, screens: 2, dash: 1.05, accent: "#d98a2b" },
-      lights: { hp: 12, go: 2, aim: 2 }
+      lights: { hp: 12, go: 2, aim: 2, goTilt: 0.03 }
     }
     /* Ďalšie mechy sem pribudnú ako bonus za bonus misie, napr.:
     ,{
