@@ -513,6 +513,7 @@ function updatePlayer(dt) {
   /* žeravenie laserových šošoviek a PPC cievok podľa tepla */
   var heatF = clamp(G.heat / 100, 0, 1);
   MECH.laserLens.emissiveColor = B.Color3.FromHexString("#ff3b2a").scale(1.2 + heatF * 1.6);
+  if (modelLens) modelLens.glow.scaleToRef(1 + heatF * 2.5, modelLens.mat.emissiveColor);
   MECH.heat.emissiveColor = B.Color3.FromHexString("#ff5a1a").scale(0.25 + heatF * 2.2);
   /* dym/ohnisko podľa stavu trupu */
   emitterRates(playerRef, "torso", G.hp / G.hpMax);
@@ -1265,7 +1266,7 @@ function updateEnemies(dt) {
     var hpF = clamp(e.hp / e.maxHp, 0, 1);
     var tint = 0.45 + 0.55 * hpF;
     if (e.refs.mats) Object.keys(e.refs.mats).forEach(function (k) {
-      if (/^armor(:|$)/.test(k)) e.refs.mats[k].albedoColor.set(tint, tint, tint);
+      if (/^armor(:|$)/.test(k)) e.refs.baseMats[k].albedoColor.scaleToRef(tint, e.refs.mats[k].albedoColor);
     });
     emitterRates(e.ref, "torso", hpF);
     if (Math.abs(mv) > 4 && Math.random() < dt * 1.6) {

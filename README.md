@@ -49,6 +49,7 @@ assets/
   js/main.js                hlavná slučka, inicializácia, minimapa
   models/mechs/             3D modely mechov bez zbraní: <id mecha>.glb
   models/weapons/           3D modely zbraní, nezávislé od mechov: <id zbrane>.glb
+  models/weapons/textures/  spoločné textúry všetkých zbraní
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód)
   img/                      obrázky
 ```
@@ -64,6 +65,7 @@ môže držať starý súbor z cache.
 Mechy a zbrane sú samostatné súbory: `assets/models/mechs/<id>.glb` a
 `assets/models/weapons/<id>.glb`. Každá zbraň visí na hociktorom mechovi.
 Model mení len vzhľad; kĺby, lampy, zásahy a poškodenie robí hra.
+Všetky zbrane majú spoločnú sadu textúr vo `weapons/textures/`.
 
 Nový model: pridať súbor a jeho id do `MODEL_MECHS` alebo `MODEL_WEAPONS`
 v `assets/js/mech-models.js`. Pravidlá pre `.glb` (mená kĺbov, úchyt a

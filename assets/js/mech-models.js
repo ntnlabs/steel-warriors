@@ -6,6 +6,7 @@
 
    mechs/<id mecha>.glb    podvozok bez zbraní
    weapons/<id zbrane>.glb zbraň; visí na hociktorom mechovi
+   weapons/textures/       spoločné textúry všetkých zbraní
 
    Model dáva len TVAR a materiály. Kĺby, chôdzu, veže, lampy,
    zásahy aj poškodenie robí ďalej buildMech(): postaví svoje uzly
@@ -24,8 +25,9 @@
    - zbraň: koreň má extras.gamePivot weapon_<id> a stred v mieste
      úchytu, uzol muzzle_<id> je ústie; tvar musí sedieť vľavo aj
      vpravo,
-   - meno materiálu začína číslom z MODEL_MATS. Rovnaké celé meno =
-     rovnaký materiál vo všetkých súboroch (v pamäti je raz), iná
+   - meno materiálu začína dvoma znakmi: mechy 01 až 12, zbrane W0
+     až W9 (úlohy sú v MODEL_MATS a MODEL_FLAT). Rovnaké celé meno
+     = rovnaký materiál vo všetkých súboroch (v pamäti je raz), iná
      farba preto potrebuje iné meno.
    ============================================================ */
 "use strict";
@@ -34,7 +36,7 @@ var MODEL_DIR = "assets/models/";
 var MODEL_MECHS = {
   wolverine: { antenna: [-0.84, 2.43, -0.70], lamps: [null, [-1.14, 3.06, 0.52]] }
 };
-var MODEL_WEAPONS = ["ac10", "laser", "srm"];
+var MODEL_WEAPONS = ["ac10", "laser", "srm", "lrm", "ppc", "mg"];
 /* uzol v .glb -> uzol v refs, ktorý vracia buildMech */
 var MODEL_PIVOTS = {
   pelvis: function (r) { return r.pelvis; }, torso: function (r) { return r.torso; },
@@ -49,14 +51,17 @@ var MODEL_PIVOTS = {
 var MODEL_PART = { head: "head", hip_L: "legL", knee_L: "legL", foot_L: "legL",
   hip_R: "legR", knee_R: "legR", foot_R: "legR",
   shoulder_L: "armL", elbow_L: "armL", shoulder_R: "armR", elbow_R: "armR" };
-/* číslo materiálu -> úloha v refs.mats (každý mech má vlastný klon kvôli
-   stmavnutiu a priehľadnosti); ostatné materiály sú spoločné */
-var MODEL_MATS = { "01": "armor", "02": "armorDark", "04": "accent", "07": "glass" };
-var MODEL_FLAT = { "08": 1, "09": 1, "11": 1 }; /* kontrolky a nápisy: bez tieňa a zásahov */
+/* začiatok mena materiálu -> úloha v refs.mats (každý mech má vlastný klon
+   kvôli stmavnutiu a priehľadnosti); ostatné materiály sú spoločné. Farba
+   sa tým nemení: zbraň má na každom mechovi svoju, zo súboru. */
+var MODEL_MATS = { "01": "armor", "02": "armorDark", "04": "accent", "07": "glass",
+  "W1": "armor", "W3": "armorDark", "W4": "accent" };
+var MODEL_FLAT = { "08": 1, "09": 1, "11": 1, "W7": 1 }; /* kontrolky a nápisy: bez tieňa a zásahov */
 var BUILD_BARE = false; /* buildMech stavia len uzly, tvar dodá model */
 var mechModels = {};   /* id mecha -> { cfg, parts: {pivot: [diel]}, mats, metal } */
 var weaponModels = {}; /* id zbrane -> { parts: [diel], muzzle } */
 var modelMats = {};    /* celé meno materiálu -> spoločný materiál */
+var modelLens = null;  /* šošovka lasera (W8): { mat, glow }, žeravie s teplom (sim.js) */
 
 /* Kov bez okolia nemá čo odrážať a vyjde čierny. Zvyšok hry mapu okolia
    nemá, modely preto dostanú vlastnú: obloha, svetlý obzor, tmavá zem.
@@ -111,6 +116,7 @@ function takeModelParts(container) {
       m.sideOrientation = B.Material.CounterClockWiseSideOrientation;
       m.maxSimultaneousLights = MAX_SIM_LIGHTS;
       m.reflectionTexture = modelEnv();
+      if (num === "W8") modelLens = { mat: m, glow: m.emissiveColor.clone() };
     }
     out.mats[num] = m;
     var part = new B.Mesh("model_" + name + "_" + num, scene);
