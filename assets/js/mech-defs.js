@@ -118,9 +118,8 @@ window.STEEL_LEGION = (function () {
         arms: true, head: "standard", hunch: 0.12, pack: 0.85, tanks: 1, antenna: 1.4
       },
       cockpit: { style: "angled", pillar: 0.8, screens: 2, dash: 0.9, accent: "#ffb347" },
-      /* dva široko a vysoko na horných rohoch hrude: široký krátky
-         flood do blízkeho boja, na ktorý je Jenner stavaný */
-      lights: { hp: 12, go: 2, aim: 2 }
+      /* jedna široká pod nosom na cestu, dve po stranách hlavy mieria */
+      lights: { hp: 12, go: 1, aim: 2 }
     },
     {
       id: "wolverine", name: "WOLVERINE", desig: "WVR-6R", tons: 55, cls: "STREDNÝ · UNIVERZÁL",
