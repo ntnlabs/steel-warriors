@@ -204,7 +204,7 @@ function renderDuelCfg(){
   +opts([{v:-1,t:T.hangar_nahodny,s:T.hangar_prekvapenie}].concat(MECHS.map(function(m,i){return{v:i,t:m.name,s:m.tons+" t · "+m.cls};}).filter(function(it){return mechUnlocked(MECHS[it.v]);})),duelMech,"mech")
   +"</div></div>"
   +T.hangar_obtiaznost
-  +opts(DIFFS.map(function(d,i){return{v:i,t:d.name,s:T.hangar_bonus+d.bonus};}),duelDiff,"diff")
+  +opts(DIFFS.map(function(d,i){return{v:i,t:d.name,s:"+"+d.bonus+T.hangar_bodov};}),duelDiff,"diff")
   +"</div></div>"
   +"<div class='dnote2'><b>"+DIFFS[duelDiff].name+":</b> "+DIFFS[duelDiff].desc+".</div>";
  box.querySelectorAll("[data-map]").forEach(function(b){ b.onclick=function(){ duelMap=b.getAttribute("data-map"); renderDuelCfg(); }; });

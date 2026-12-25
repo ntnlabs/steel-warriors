@@ -281,7 +281,6 @@ window.SL_TEXTS = {
     hangar_bodov: " bodov",
     hangar_bodov_2: "</b><span>BODOV</span></div>",
     hangar_bodov_3: " BODOV",
-    hangar_bonus: "bonus +",
     hangar_chladenie: "CHLADENIE",
     hangar_cierna_skrinka: "<div class='lockprog'>🔒<br>★ ČIERNA SKRINKA ",
     hangar_dalsia_hodnost: "Ďalšia hodnosť ",
