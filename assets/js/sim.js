@@ -805,8 +805,12 @@ function enemyFire(e, dist) {
     * (e.strat ? e.strat.fireCdMul : 1) / (e.pilotMul || 1)
     * (berserk ? 0.7 : 1); /* berserker pod 40 % panciera zrýchli */
   var from = wp.muzzle.getAbsolutePosition();
-  var bf = { x: Math.sin(barrelYaw), z: Math.cos(barrelYaw) };
-  var slope = clamp((terrainH(G.px, G.pz) + 3.4 - from.y) / Math.max(1, dist), -0.4, 0.4);
+  /* hlaveň sa zbieha na vybrané miesto tvojho mecha; o koľko veža
+     ešte nedotočila, o toľko strela minie */
+  var aim = pickEnemyAim(e);
+  var shotYaw = Math.atan2(aim.x - from.x, aim.z - from.z) + barrelYaw - wantYaw;
+  var bf = { x: Math.sin(shotYaw), z: Math.cos(shotYaw) };
+  var slope = clamp((aim.y - from.y) / Math.max(1, Math.hypot(aim.x - from.x, aim.z - from.z)), -0.6, 0.6);
   var blind = nightBlindMul(e);
   var spr = clamp(7 / Math.max(40, dist), 0.02, 0.06) * (e.ai ? e.ai.spreadMul : 1)
     * (e.strat ? e.strat.spreadMul : 1) / (e.pilotMul || 1)
@@ -820,7 +824,7 @@ function enemyFire(e, dist) {
     var hit = pickShootable(from, dir, range);
     var end = hit ? hit.pickedPoint : from.add(dir.scale(range));
     /* zásah hráča: vzdialenosť od lúča + pravdepodobnosť podľa diaľky */
-    var toP = new B.Vector3(G.px - from.x, terrainH(G.px, G.pz) + 3.4 - from.y, G.pz - from.z);
+    var toP = aim.subtract(from);
     var along = B.Vector3.Dot(toP, dir);
     var perp = along > 0 ? toP.subtract(dir.scale(along)).length() : 999;
     var blocked = segmentBuilding(from.x, from.z, G.px, G.pz)
@@ -845,7 +849,7 @@ function enemyFire(e, dist) {
         impact.z = G.pz + ihz / ihd * maxR;
       }
       var pgy = terrainH(G.px, G.pz);
-      impact.y = clamp(impact.y, pgy + 0.35, pgy + 6.45 * psc);
+      impact.y = clamp(impact.y, pgy + 0.35, pgy + 6.45 * psc - playerDrop());
       damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4),
         e.x, e.z, "laser", wp.level || 0, impact, e);
       end = impact;
@@ -854,7 +858,7 @@ function enemyFire(e, dist) {
   } else {
     enemyBurst(e, wp, from, dir,
       enemyWeaponDmg(e, wp, 5 + Math.random() * 4),
-      new B.Vector3(G.px, terrainH(G.px, G.pz) + 3.4, G.pz), dist);
+      aim, dist);
   }
   flash.position.copyFrom(from);
   flash.intensity = Math.max(flash.intensity, 90);
@@ -891,12 +895,12 @@ function updateFallenFight(e, dt) {
     e._shotAtT = G.elapsed;
     var from = wp.muzzle.getAbsolutePosition();
     var spread = 1.7 / nightBlindMul(e);
-    var tx = G.px + (Math.random() - .5) * 2 * spread,
-        tz = G.pz + (Math.random() - .5) * 2 * spread;
     /* padnutý mech mieri nepresne aj na výšku — bod dopadu je
        skutočný cieľový bod, zóna zásahu sa odvodí z neho */
-    var ty = terrainH(G.px, G.pz)
-      + (1.1 + Math.random() * 4.9) * ((G.mech && G.mech.scale) || 1);
+    var aim = pickEnemyAim(e);
+    var tx = aim.x + (Math.random() - .5) * 2 * spread,
+        ty = Math.max(terrainH(G.px, G.pz) + .5, aim.y + (Math.random() - .5) * 2 * spread),
+        tz = aim.z + (Math.random() - .5) * 2 * spread;
     var dir = new B.Vector3(tx - from.x, ty - from.y, tz - from.z).normalize();
     if (wp.key === "laser") {
       sndWeapon("laser", from, wp.level || 0);

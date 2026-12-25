@@ -595,7 +595,7 @@ function projectileHit(p) {
   }
   if (!hit && p.fromEnemy && Math.hypot(G.px - pp.x, G.pz - pp.z) < 3.4) {
     var groundH = terrainH(G.px, G.pz);
-    if (pp.y < groundH + 6.6 && pp.y > groundH - .4) {
+    if (pp.y < groundH + mech.headWorldY + .55 * G.mech.scale - playerDrop() && pp.y > groundH - .4) {
       damagePlayer(p.dmg, p.ox, p.oz, wKey, p.level || 0, pp.clone(), p.attacker);
       explodeFx(pp.x, pp.y, pp.z, .5, false);
       hit = true;
@@ -885,6 +885,33 @@ function jamPlayerTorso() {
   showMsg(severe ? T.combat_pas_zniceny : T.combat_pas_zaseknuty_2, T.combat_mier_mechom_a_d);
   tone(120, .35, "sawtooth", .09, 55); noiseBurst(.25, 500, .18);
 }
+/* o koľko metrov ťa zníži čupnutie */
+function playerDrop() {
+  return playerRefs.crouchDrop * (G.crouchAmt || 0) * G.mech.scale;
+}
+/* Bod na tele hráčovho mecha: výška pri mierke 1 (2,6 bedrá, 3,7 stred
+   trupu, 4,85 kokpit; rovnaké hranice má playerHitZone) a posun do
+   strany, + = vpravo od veže. */
+function playerBodyPoint(height, lat) {
+  var sc = G.mech.scale, yaw = G.heading - G.torso, ground = terrainH(G.px, G.pz);
+  return new B.Vector3(G.px + Math.cos(yaw) * lat * sc,
+    Math.max(ground + .5, ground + height * sc - playerDrop()),
+    G.pz - Math.sin(yaw) * lat * sc);
+}
+/* Kam nepriateľ tentoraz mieri: podľa povahy pilota (PILOT_STRATS.aim).
+   Na zbrane mieri, len kým máš na danej strane nejakú živú. */
+function pickEnemyAim(e) {
+  var a = e.strat.aim, r = Math.random(), rnd = Math.random() - .5;
+  if ((r -= a.legs) < 0) return playerBodyPoint(1.8 + rnd, Math.random() < .5 ? -.6 : .6);
+  if ((r -= a.guns) < 0) {
+    var guns = G.loadout.map(function (w, i) { return i; }).filter(function (i) {
+      return G.loadout[i] && G.wInt[i] > 0;
+    });
+    if (guns.length) return playerBodyPoint(3.7 + rnd,
+      slotSide(guns[Math.floor(Math.random() * guns.length)]) === "ra" ? 1.85 : -1.85);
+  } else if (r - a.head < 0) return playerBodyPoint(5.4 + rnd * .5, 0);
+  return playerBodyPoint(3.7 + rnd * 1.4, 0);
+}
 /* Zóna zásahu do tvojho mecha podľa bodu dopadu: vysoko = kokpit,
    nízko = noha, nabok od trupu = zbraň/ruka, zo zadného oblúka =
    chrbát. Keď bod chýba (sud), rozhodne časť, ktorá poškodenie
@@ -893,7 +920,7 @@ function playerHitZone(point, rear, pk) {
   if (rear) return "back";
   if (point && G) {
     var sc = (G.mech && G.mech.scale) || 1;
-    var relY = point.y - terrainH(G.px, G.pz);
+    var relY = point.y - terrainH(G.px, G.pz) + playerDrop();
     if (relY >= 4.85 * sc) return "cockpit";
     if (relY < 2.6 * sc) return "leg";
     var yaw = G.heading - G.torso;
