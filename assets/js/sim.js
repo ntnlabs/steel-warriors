@@ -1240,7 +1240,7 @@ function updateEnemies(dt) {
     var erx = Math.cos(e.heading), erz = -Math.sin(e.heading);
     e.x = clamp(e.x + (efx * mv + erx * strafe) * dt, -MAP.w / 2 + 16, MAP.w / 2 - 16);
     e.z = clamp(e.z + (efz * mv + erz * strafe) * dt, -MAP.d / 2 + 16, MAP.d / 2 - 16);
-    var pc = collideSolids(e.x, e.z, 1.7);
+    var pc = collideSolids(e.x, e.z, 1.7 * bigMechMul(e.esc));
     /* zaprel sa (kapsa medzi kameňmi, stena domu)? Nakráčal 5 m a skoro
        sa nepohol: skúsi to bokom, nabudúce z druhej strany a väčším
        oblúkom. Po snímkach sa to merať nedá, v kapse sa mech chveje. */

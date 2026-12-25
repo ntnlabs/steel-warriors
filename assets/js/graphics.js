@@ -584,9 +584,12 @@ function isWater(x, z) { return lakeQ(x, z) < 1 && terrainH(x, z) < 0.75; }
 function mechBaseY(x, z, scale) {
   return Math.max(terrainH(x, z), WATER_Y - 1.9 * (scale || 1));
 }
+/* Polomer nepriateľa pri stenách (1,7 m) je ladený na mechy do mierky
+   1,28; väčší mech (BATTLEMASTER 1,40) ho zväčší pomerne s telom. */
+function bigMechMul(scale) { return Math.max(1, (scale || 1) / 1.28); }
 /* Spomalenie vo vode podľa veľkosti: veľký mech vodu zvláda, malý sa
    v nej trápi. V plnej hĺbke drží rýchlosť 0,38 + 0,42×mierka
-   (LOCUST ~72 %, JENNER ~77 %, WOLVERINE ~82 %, BATTLEMASTER ~92 %),
+   (LOCUST ~72 %, JENNER ~77 %, WOLVERINE ~82 %, BATTLEMASTER ~95 %),
    na brehu sa spomalenie zapína postupne s hĺbkou. Platí symetricky
    pre hráča aj nepriateľov. */
 function waterSpeedMul(x, z, scale) {

@@ -150,7 +150,7 @@ window.STEEL_LEGION = (function () {
     },
     {
       id: "battlemaster", name: "BATTLEMASTER", desig: "BLR-1G", tons: 85, cls: "ŤAŽKÝ · VELITELSKÝ",
-      armor: 520, speed: 18, heat: 20, slots: 4, scale: 1.28,
+      armor: 520, speed: 18, heat: 20, slots: 4, scale: 1.40,
       twist: 45, twistRate: 0.85, rear: 1.15, turn: 0.62, sensor: 156,
       colHex: "#7c5a4a", col2Hex: "#4c3428", accent: "#8f2f24", marking: "01",
       desc: "85 ton argumentov. Pomalý, ale keď dorazí, diskusia sa končí. Štyri mounty: dve ruky, dve plecia.",

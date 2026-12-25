@@ -1159,7 +1159,7 @@ function updateMechCollisions(dt) {
   bodies.forEach(function (b) {
     b.x = clamp(b.x, -MAP.w / 2 + 14, MAP.w / 2 - 14);
     b.z = clamp(b.z, -MAP.d / 2 + 14, MAP.d / 2 - 14);
-    var pc = collideSolids(b.x, b.z, b.player ? 1.9 * b.scale : 1.7);
+    var pc = collideSolids(b.x, b.z, b.player ? 1.9 * b.scale : 1.7 * bigMechMul(b.scale));
     b.x = pc[0]; b.z = pc[1];
     if (b.player) {
       G.px = b.x; G.pz = b.z;

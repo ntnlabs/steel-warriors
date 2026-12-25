@@ -66,7 +66,7 @@ h2.sec span{color:var(--muted);letter-spacing:1px;font-size:11px;float:right;mar
 .bar i{display:block;height:100%;background:var(--green-dim)}
 .bar.amber i{background:var(--amber)} .bar.cyan i{background:#3d9db8}
 .stat .val{width:34px;text-align:right;color:var(--text)}
-.mech-art{height:86px;display:flex;align-items:flex-end;justify-content:center;margin:6px 0 2px}
+.mech-art{height:98px;display:flex;align-items:flex-end;justify-content:center;margin:6px 0 2px}
 /* CSS mech siluety */
 .m{position:relative;width:54px}
 .m .torso{margin:0 auto;background:linear-gradient(180deg,#7b8f6a,#55684a);border:2px solid #0a0d08;position:relative;box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
