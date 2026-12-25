@@ -690,6 +690,7 @@ function enemyPreferredRange(e) {
   return clamp(Math.min(pref, Math.max(55, longest * 0.62)), 34, Math.max(60, trackCap));
 }
 function enemyFire(e, dist) {
+  if (e.strat.noAttack) return; /* DUMMY: mieri, ale nestrieľa */
   var dx = G.px - e.x, dz = G.pz - e.z;
   var barrelYaw = e.heading + (e.torsoAng || 0);
   var wantYaw = Math.atan2(dx, dz);
@@ -844,7 +845,7 @@ function updateFallenFight(e, dt) {
   if (e.refs.armR.shoulder) e.refs.armR.shoulder.rotation.x = -0.55 * f.raise;
   if (e.refs.armL.shoulder) e.refs.armL.shoulder.rotation.x = -0.35 * f.raise;
   f.timer -= dt;
-  if (inArc && f.timer <= 0 && G.elapsed > G.graceUntil && !G.over) {
+  if (inArc && f.timer <= 0 && !e.strat.noAttack && G.elapsed > G.graceUntil && !G.over) {
     if (e.overheated) { f.timer = 0.6; return; }
     var alive = e.weapons.filter(enemyWeaponReady);
     if (!alive.length) { f.timer = 2.5; return; }
@@ -1105,7 +1106,7 @@ function updateEnemies(dt) {
           e.chargeT -= dt;
           if (dist < 8 || facingP < 0.1 || e.chargeT <= 0) e.chargeT = 0;
           else { mv = Math.min(e.speed * 1.22, e.def.speed * 0.375) * slowMul; strafe = 0; }
-        } else if (e.ramCdT <= 0 && dist > 16 && dist < 80
+        } else if (!e.strat.noAttack && e.ramCdT <= 0 && dist > 16 && dist < 80
             && G.elapsed > G.graceUntil && e.legWear < 0.7 && facingP > 0.72
             && ((e.pilot && e.pilot.strat === "ram")
               || !e.weapons.some(enemyWeaponReady))) {

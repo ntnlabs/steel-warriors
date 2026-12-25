@@ -446,7 +446,10 @@ var DIFFS=[
  {name:T.rank_veteran,desc:T.data_rychlejsia_a_presnejsia_palba_lepsi_senzor_zbrane_o,
   hpMul:1.15,dmgMul:1.15,fireCdMul:.8,pHitAdd:.08,spreadMul:.75,reactMul:.7,sensorMul:1.1,speedMul:1.05,weaponLevel:null,wlAdd:1,bonus:150},
  {name:T.rank_ace,desc:T.data_lovec_rychla_presna_palba_mk_iii_zbrane_vidi_ta_skor,
-  hpMul:1.3,dmgMul:1.3,fireCdMul:.62,pHitAdd:.16,spreadMul:.55,reactMul:.45,sensorMul:1.25,speedMul:1.12,weaponLevel:2,wlAdd:0,bonus:300}
+  hpMul:1.3,dmgMul:1.3,fireCdMul:.62,pHitAdd:.16,spreadMul:.55,reactMul:.45,sensorMul:1.25,speedMul:1.12,weaponLevel:2,wlAdd:0,bonus:300},
+ /* cvičný cieľ na testovanie: pohybuje sa ako PILOT, ale neútočí (pickPilot) */
+ {name:T.data_dummy,desc:T.data_dummy_popis,dummy:true,
+  hpMul:1,dmgMul:1,fireCdMul:1,pHitAdd:0,spreadMul:1,reactMul:1,sensorMul:1,speedMul:1,weaponLevel:0,wlAdd:0,bonus:0}
 ];
 /* ---------- PROFIL PILOTA (driver) a body ----------
    Body: ľahký mech 100, stredný 160, ťažký 240, GOLIÁŠ navyše +300,

@@ -56,7 +56,11 @@ var PILOT_STRATS = {
                reactMul: 0.85, trackMul: 0.8, ammoMul: 0.9, coolingMul: 0.95, weaponPref: "close" },
   guardian:  { label: T.pilots_guardian,      prefMul: 1.1, strafeMul: 0.8, fireCdMul: 1.05,
                spreadMul: 0.9, pHitAdd: 0.03, heatHold: 80, speedMul: 0.96,
-               reactMul: 1.0, trackMul: 1.1, ammoMul: 1.15, coolingMul: 1.1, weaponPref: null }
+               reactMul: 1.0, trackMul: 1.1, ammoMul: 1.15, coolingMul: 1.1, weaponPref: null },
+  /* cvičný cieľ: noAttack = nevystrelí (ani poležiačky) a úmyselne nenaráža */
+  dummy:     { label: T.pilots_dummy,         prefMul: 1.0, strafeMul: 1.0, fireCdMul: 1.0,
+               spreadMul: 1.0, pHitAdd: 0, heatHold: 84, speedMul: 1.0,
+               reactMul: 1.0, trackMul: 1.0, ammoMul: 1, coolingMul: 1, weaponPref: null, noAttack: true }
 };
 var PILOTS = [
   { name: "LÍŠKA",    pref: "locust",       strat: "ambusher" },
@@ -80,7 +84,10 @@ var PILOTS = [
   { name: "GENERÁL",  pref: "battlemaster", strat: "duelist" },
   { name: "KRÁĽ",     pref: "battlemaster", strat: "guardian" }
 ];
+/* Nie je v rosteri, takže sa do bežných misií ani štatistík nedostane. */
+var DUMMY_PILOT = { name: T.data_dummy, pref: null, strat: "dummy" };
 function pickPilot(def, opts) {
+  if (opts.diff != null && DIFFS[opts.diff].dummy) return DUMMY_PILOT;
   if (!G.usedPilots) G.usedPilots = {};
   var hardMatch = !!opts.boss || (opts.duel && opts.diff != null && opts.diff >= 2);
   var pool = PILOTS.filter(function (pl) {
@@ -170,6 +177,8 @@ var PILOT_COMBOS = {
   });
 })();
 function enemyLoadoutFor(def, pilot) {
+  /* cvičný cieľ nesie vždy základnú výzbroj mecha, nech je test opakovateľný */
+  if (pilot === DUMMY_PILOT) return { keys: defaultLoadout(def), combo: null };
   if (pilot && pilot.pref === def.id && PILOT_COMBOS[pilot.name]) {
     var combo = PILOT_COMBOS[pilot.name];
     var ckeys = def.mounts.map(function (m) { return combo.mounts[m.id] || null; });
