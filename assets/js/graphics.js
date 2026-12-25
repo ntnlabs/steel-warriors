@@ -1167,7 +1167,8 @@ function buildMech(def, loadoutOverride, cloneMats) {
         glowBall.setEnabled(false);
         beamMeshes.push(glowBall);
       }
-      lampObjs.push({ idx: li, x: rig.position.x, hp: lampLayout.hp, max: lampLayout.hp,
+      var lampHp = spec.role === "go" && lampLayout.goHp || lampLayout.hp;
+      lampObjs.push({ idx: li, x: rig.position.x, hp: lampHp, max: lampHp,
         alive: true, rig: rig, lensMat: lamp.lensMat, lensOff: lamp.lensOff, body: lamp.body,
         beam: beam, glow: glowBall, brokenTilt: 0, brokenRoll: 0,
         role: spec.role, yawOff: spec.yawOff, tilt: spec.tilt,

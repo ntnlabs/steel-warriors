@@ -786,7 +786,8 @@ function updateLights() {
       Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
     sp.intensity = power * (0.3 + 0.7 * night) * flick * Math.pow(grp.frac, 0.7);
   }
-  aimSpot(playerSpotGo, "go", fan ? 2400 : 1700, G.heading, fan ? -1 : 0);
+  var goPower = playerRefs && playerRefs.lampLayout.goPower || 1;
+  aimSpot(playerSpotGo, "go", fan ? 2400 : 1700 * goPower, G.heading, fan ? -1 : 0);
   if (fan) aimSpot(playerSpotTrack, "go", 2400, G.heading, 1);
   aimSpot(playerSpotAim, "aim", 6500, G.heading - G.torso);
   /* nepriatelia: kužele všetkým svietiacim, skutočné svetlo len
@@ -849,7 +850,7 @@ function updateLights() {
       Math.sin(eBeamPitch),
       Math.cos(eYaw) * Math.cos(eBeamPitch)).normalize();
     sp.angle = grp.angle; sp.range = grp.range;
-    sp.intensity = (grp.role === "go" ? 1500 : 3800) * night
+    sp.intensity = (grp.role === "go" ? 1500 * (e.refs.lampLayout.goPower || 1) : 3800) * night
       * Math.pow(grp.frac, 0.7);
   });
   (G.convoy || []).forEach(function (v) {

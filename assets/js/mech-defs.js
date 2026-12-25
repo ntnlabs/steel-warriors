@@ -64,9 +64,11 @@ window.STEEL_LEGION = (function () {
               track lampy a žiadne iné, Locust 1+1. Každá
               lampa má vlastné hp a dá sa rozstrieľať. Platí symetricky.
               goTilt = sklon trupových (go) lámp nadol v radiánoch,
-              ak je uvedený (BattleMaster 0,47 ≈ 27°); inak mierny.
+              ak je uvedený (BattleMaster 0,47 ≈ 27°, Jenner 0,2 ≈ 11°); inak mierny.
               goFan = natočenie krajnej go lampy do strany v radiánoch
               (BattleMaster 1,17 ≈ 67°, štyri lampy tak pokryjú 180°).
+              goHp, goPower = vlastné hp a násobok jasu trupových lámp,
+              ak sa líšia od ostatných (Jenner).
      build  = proporcie siluety; cockpit = rám a displeje kabíny. */
   var MECHS = [
     {
@@ -118,8 +120,10 @@ window.STEEL_LEGION = (function () {
         arms: true, head: "standard", hunch: 0.12, pack: 0.85, tanks: 1, antenna: 1.4
       },
       cockpit: { style: "angled", pillar: 0.8, screens: 2, dash: 0.9, accent: "#ffb347" },
-      /* jedna široká pod nosom na cestu, dve po stranách hlavy mieria */
-      lights: { hp: 12, go: 1, aim: 2 }
+      /* jedna široká pod nosom na cestu, dve po stranách hlavy mieria;
+         spodná je len jedna, preto svieti aj vydrží o polovicu viac
+         a je sklopená na cestu (inak by jas na zemi nebolo vidno) */
+      lights: { hp: 12, go: 1, aim: 2, goHp: 18, goPower: 1.5, goTilt: 0.2 }
     },
     {
       id: "wolverine", name: "WOLVERINE", desig: "WVR-6R", tons: 55, cls: "STREDNÝ · UNIVERZÁL",
