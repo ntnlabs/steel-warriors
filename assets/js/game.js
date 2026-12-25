@@ -119,7 +119,7 @@ function startGameInner() {
     cityTotal: 0, cityLost: 0, loseReason: null, toSpawn: 0,
     elapsed: 0, graceUntil: 6, spawnQueue: 0, spawnT: 0,
     spawnPts: [], waveT: null, /* posledné spawn body + čakanie na ďalšiu vlnu */
-    enemies: [], destructibles: [], craters: [], anims: [], keys: {},
+    enemies: [], destructibles: [], rocks: [], craters: [], anims: [], keys: {},
     pilotRecs: [], killerName: null, pilotStatsFinalized: false, /* životné štatistiky pilotov tejto misie */
     firing: false, firing2: false, alphaFire: false, joy: { x: 0, y: 0 },
     torsoTouch: 0, camMode: startCam, fadeCur: 1, mfdT: 0, inWater: false,

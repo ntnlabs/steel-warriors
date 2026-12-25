@@ -612,6 +612,15 @@ function collideBuildings(x,z,rad){
   }
   return [x,z];
 }
+/* Všetko, cez čo mech neprejde: kamene vytlačia do strany, takže sa po
+   nich pri chôdzi zošmykne; budovy majú posledné slovo. */
+function collideSolids(x,z,rad){
+  G.rocks.forEach(function(r){
+    var dx=x-r.x, dz=z-r.z, rr=r.r+rad, dd=Math.hypot(dx,dz);
+    if(dd>0.01&&dd<rr){ x=r.x+dx/dd*rr; z=r.z+dz/dd*rr; }
+  });
+  return collideBuildings(x,z,rad);
+}
 function pointInBuilding(x,y,z,pad){
   var d=buildingBlock(x,z,pad||0); if(!d)return null;
   var base=terrainH(d.x,d.z);

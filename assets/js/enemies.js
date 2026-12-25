@@ -549,7 +549,6 @@ function spawnFlareRing(x, z) {
   mat.fogEnabled = false; mat.alphaMode = B.Engine.ALPHA_ADD; mat._own = true;
   var ring = B.MeshBuilder.CreateTorus("flareRing",
     { diameter: 5, thickness: 0.22, tessellation: 36 }, scene);
-  ring.rotation.x = Math.PI / 2;
   ring.position.set(x, terrainH(x, z) + 0.5, z);
   ring.material = mat; ring.isPickable = false; ring.parent = worldRoot;
   var t0 = performance.now();
@@ -557,7 +556,7 @@ function spawnFlareRing(x, z) {
     var k = (performance.now() - t0) / 1600;
     if (k >= 1) { ring.dispose(false, false); mat.dispose(); return false; }
     var sc = 1 + k * 7;
-    ring.scaling.set(sc, sc, 1);
+    ring.scaling.set(sc, 1, sc);
     mat.alpha = 0.75 * (1 - k);
     return true;
   });

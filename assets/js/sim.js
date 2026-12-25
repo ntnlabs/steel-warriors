@@ -382,7 +382,7 @@ function updatePlayer(dt) {
   var nx = clamp(G.px + fx * G.speed * dt, -MAP.w / 2 + 14, MAP.w / 2 - 14);
   var nz = clamp(G.pz + fz * G.speed * dt, -MAP.d / 2 + 14, MAP.d / 2 - 14);
   if (terrainH(nx, nz) - groundH < 3.2) { G.px = nx; G.pz = nz; }
-  var pc = collideBuildings(G.px, G.pz, 1.9 * mechDef.scale);
+  var pc = collideSolids(G.px, G.pz, 1.9 * mechDef.scale);
   G.px = pc[0]; G.pz = pc[1];
   G.destructibles.forEach(function (d) {
     if (d.dead || d.type !== "tree") return;
@@ -415,7 +415,6 @@ function updatePlayer(dt) {
     if (inWater && waterMesh) {
       var ripple = B.MeshBuilder.CreateTorus("ripple",
         { diameter: 2.2, thickness: 0.07, tessellation: 28 }, scene);
-      ripple.rotation.x = Math.PI / 2;
       ripple.position.set(G.px, 0.84, G.pz);
       var rm = new B.StandardMaterial("rippleMat", scene);
       rm.emissiveColor = B.Color3.FromHexString("#bfe4f2");
@@ -1202,7 +1201,7 @@ function updateEnemies(dt) {
     var erx = Math.cos(e.heading), erz = -Math.sin(e.heading);
     e.x = clamp(e.x + (efx * mv + erx * strafe) * dt, -MAP.w / 2 + 16, MAP.w / 2 - 16);
     e.z = clamp(e.z + (efz * mv + erz * strafe) * dt, -MAP.d / 2 + 16, MAP.d / 2 - 16);
-    var pc = collideBuildings(e.x, e.z, 1.7);
+    var pc = collideSolids(e.x, e.z, 1.7);
     e.x = pc[0]; e.z = pc[1];
     G.destructibles.forEach(function (d) {
       if (d.dead || d.type !== "tree") return;

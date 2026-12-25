@@ -112,7 +112,7 @@ function cityRoadTexture() {
 
 function buildWorld() {
   worldRoot = node(null, "worldRoot", 0, 0, 0);
-  G.destructibles = []; G.craters = []; G.anims = [];
+  G.destructibles = []; G.rocks = []; G.craters = []; G.anims = [];
   G.cityTotal = 0; G.cityLost = 0;
 
   /* terén s vrcholovými farbami podľa biómu; veľkosť podľa mapy misie */
@@ -406,7 +406,7 @@ function buildVegetation() {
     }
     G.destructibles.push(entry);
   }
-  /* kríky, trsy a skaly — dekorácia, skaly sú priestrelne pevné */
+  /* kríky a trsy sú dekorácia; skaly zastavia strely aj mechy */
   var bushMats = [leafMats[0], leafMats[2],
     worldMat("dryBush", function (n) { return pbr(n, "#b59a5e", 0.95, 0); })];
   for (var bs = 0; bs < Math.min(IS_MOBILE ? 95 : 145, areaK * 0.42); bs++) {
@@ -423,12 +423,18 @@ function buildVegetation() {
   for (var rk = 0; rk < Math.min(85, areaK * 0.24); rk++) {
     var rx = (Math.random() * 2 - 1) * (MAP.w / 2 - 16), rz = (Math.random() * 2 - 1) * (MAP.d / 2 - 16), rh = terrainH(rx, rz);
     if (rh < 1 || inCity(rx, rz, 2) || routeDist(rx, rz) < 8) continue;
+    /* medzi dvoma kameňmi vždy prejde aj najširší mech, inak by tvorili pascu */
+    if (G.rocks.some(function (o) { return Math.hypot(rx - o.x, rz - o.z) < 12; })) continue;
     var rock = B.MeshBuilder.CreatePolyhedron("rock", { type: 2, size: .7 + Math.random() * 1.9 }, scene);
     rock.position.set(rx, rh + .25, rz);
     rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
     rock.scaling.y = .75; rock.material = MAT.rock; rock.parent = worldRoot;
     reg(rock, true, true, true);
     rock.freezeWorldMatrix();
+    /* pevná prekážka pre mechy (collideSolids): kruh o niečo menší než
+       obrys, lebo kameň je hranatý a pri zemi užší */
+    var rext = rock.getBoundingInfo().boundingBox.extendSizeWorld;
+    G.rocks.push({ x: rx, z: rz, r: (rext.x + rext.z) / 2 * 0.85 });
   }
 }
 
