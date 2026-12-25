@@ -1264,7 +1264,9 @@ function updateEnemies(dt) {
       e.flashT * 0.12, 0, 1 - e.parts.la, 1 - e.parts.ra, dt);
     var hpF = clamp(e.hp / e.maxHp, 0, 1);
     var tint = 0.45 + 0.55 * hpF;
-    if (e.refs.mats) e.refs.mats.armor.albedoColor = new B.Color3(tint, tint, tint);
+    if (e.refs.mats) Object.keys(e.refs.mats).forEach(function (k) {
+      if (/^armor(:|$)/.test(k)) e.refs.mats[k].albedoColor.set(tint, tint, tint);
+    });
     emitterRates(e.ref, "torso", hpF);
     if (Math.abs(mv) > 4 && Math.random() < dt * 1.6) {
       var eGround = terrainH(e.x, e.z);
@@ -1395,9 +1397,10 @@ function updateCamera(dt) {
   var fadeTarget = occluded ? 0.16 : 1;
   G.fadeCur += (fadeTarget - G.fadeCur) * Math.min(1, dt * 7);
   if (playerRefs && playerRefs.mats) {
-    ["armor", "armorDark", "accent"].forEach(function (k) {
+    Object.keys(playerRefs.mats).forEach(function (k) {
+      if (!/^(armor|armorDark|accent)(:|$)/.test(k)) return; /* aj materiály zbraní (modelPartMat) */
       var m = playerRefs.mats[k];
-      if (m) { m.alpha = G.fadeCur; m.transparencyMode = G.fadeCur < 0.99 ? 2 : 0; }
+      m.alpha = G.fadeCur; m.transparencyMode = G.fadeCur < 0.99 ? 2 : 0;
     });
   }
 }

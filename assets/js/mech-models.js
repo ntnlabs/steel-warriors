@@ -1,30 +1,40 @@
 /* ============================================================
    STEEL LEGION '89 — js/mech-models.js
-   Hotové 3D modely mechov (glTF, assets/models/<mech>/).
+   Hotové 3D modely mechov a zbraní (glTF, assets/models/).
    Klasický skript (globálny rozsah), poradie načítania určuje
    index.html. Texty pre hráča sú v assets/i18n/sk.js (T.*).
 
-   Model dáva mechu len TVAR a materiály. Kĺby, chôdzu, veže,
-   zbrane, lampy, zásahy aj poškodenie robí ďalej buildMech():
-   postaví svoje uzly a namiesto kociek do nich zavesí diely
-   modelu. Mech bez modelu (alebo keď sa model nenačíta, napr.
-   pri otvorení cez file://) sa postaví po starom z kociek.
+   mechs/<id mecha>.glb    podvozok bez zbraní
+   weapons/<id zbrane>.glb zbraň; visí na hociktorom mechovi
 
-   Porovnanie so starým vzhľadom: index.html?stary
+   Model dáva len TVAR a materiály. Kĺby, chôdzu, veže, lampy,
+   zásahy aj poškodenie robí ďalej buildMech(): postaví svoje uzly
+   a namiesto kociek do nich zavesí diely modelu. Každý súbor je
+   samostatný: čo model nemá (alebo sa nenačíta, napr. pri otvorení
+   cez file://), postaví sa po starom z kociek.
 
-   Čo musí .glb spĺňať (chassis.glb aj zbrane):
-   - uzly kĺbov majú extras.gamePivot podľa MODEL_PIVOTS nižšie,
-     zbraň má koreň weapon_<zbraň>; stred uzla = os otáčania,
-   - model je v neutrálnom postoji, bez animácií a mierky,
-   - materiály majú mená z MODEL_MATS (rozhoduje číslo na začiatku);
-     rovnaké číslo = rovnaký materiál v podvozku aj v zbraniach,
-     textúry preto stačí mať v chassis.glb.
+   Nový model: pridať súbor a jeho id do MODEL_MECHS alebo
+   MODEL_WEAPONS. Porovnanie so starým vzhľadom: index.html?stary
+
+   Čo musí .glb spĺňať:
+   - neutrálny postoj, bez animácií a mierky (mierku mecha aj
+     zväčšenie plecnej zbrane robí hra),
+   - mech: uzly kĺbov majú extras.gamePivot podľa MODEL_PIVOTS,
+     stred uzla = os otáčania,
+   - zbraň: koreň má extras.gamePivot weapon_<id> a stred v mieste
+     úchytu, uzol muzzle_<id> je ústie; tvar musí sedieť vľavo aj
+     vpravo,
+   - meno materiálu začína číslom z MODEL_MATS. Rovnaké celé meno =
+     rovnaký materiál vo všetkých súboroch (v pamäti je raz), iná
+     farba preto potrebuje iné meno.
    ============================================================ */
 "use strict";
-var MECH_MODELS = {
-  wolverine: { dir: "assets/models/wolverine/", weapons: ["ac10", "laser", "srm"],
-    antenna: [-0.84, 2.43, -0.70], lamps: [null, [-1.14, 3.06, 0.52]] }
+var MODEL_DIR = "assets/models/";
+/* antenna, lamps: miesta súčiastok, ktoré na model dáva hra */
+var MODEL_MECHS = {
+  wolverine: { antenna: [-0.84, 2.43, -0.70], lamps: [null, [-1.14, 3.06, 0.52]] }
 };
+var MODEL_WEAPONS = ["ac10", "laser", "srm"];
 /* uzol v .glb -> uzol v refs, ktorý vracia buildMech */
 var MODEL_PIVOTS = {
   pelvis: function (r) { return r.pelvis; }, torso: function (r) { return r.torso; },
@@ -44,7 +54,9 @@ var MODEL_PART = { head: "head", hip_L: "legL", knee_L: "legL", foot_L: "legL",
 var MODEL_MATS = { "01": "armor", "02": "armorDark", "04": "accent", "07": "glass" };
 var MODEL_FLAT = { "08": 1, "09": 1, "11": 1 }; /* kontrolky a nápisy: bez tieňa a zásahov */
 var BUILD_BARE = false; /* buildMech stavia len uzly, tvar dodá model */
-var mechModels = {}; /* id mecha -> { parts: {pivot: [diel]}, weapons: {zbraň: [diel]}, mats } */
+var mechModels = {};   /* id mecha -> { cfg, parts: {pivot: [diel]}, mats, metal } */
+var weaponModels = {}; /* id zbrane -> { parts: [diel], muzzle } */
+var modelMats = {};    /* celé meno materiálu -> spoločný materiál */
 
 /* Kov bez okolia nemá čo odrážať a vyjde čierny. Zvyšok hry mapu okolia
    nemá, modely preto dostanú vlastnú: obloha, svetlý obzor, tmavá zem.
@@ -63,9 +75,15 @@ function modelEnv() {
 
 /* Vyberie z .glb diely podľa kĺbov. glTF je pravotočivé (x doprava voči
    kamere, hra má x naopak), preto sa vrcholy raz prepočítajú do súradníc
-   hry a ďalej je to obyčajný Babylon mesh bez prevodného koreňa. */
-function takeModelParts(container, mats) {
-  var out = {};
+   hry a ďalej je to obyčajný Babylon mesh bez prevodného koreňa.
+   Vráti { parts: {pivot: [diel]}, mats: {číslo: materiál}, muzzle }. */
+function takeModelParts(container) {
+  var out = { parts: {}, mats: {}, muzzle: null };
+  function toGameFrom(n, pivot) {
+    return n.computeWorldMatrix(true)
+      .multiply(B.Matrix.Invert(pivot.computeWorldMatrix(true)))
+      .multiply(B.Matrix.Scaling(-1, 1, 1));
+  }
   container.addAllToScene();
   container.meshes.slice().forEach(function (mesh) {
     if (!mesh.getTotalVertices()) return;
@@ -75,9 +93,7 @@ function takeModelParts(container, mats) {
       if (!name) pv = pv.parent;
     }
     if (!name) return;
-    var toGame = mesh.computeWorldMatrix(true)
-      .multiply(B.Matrix.Invert(pv.computeWorldMatrix(true)))
-      .multiply(B.Matrix.Scaling(-1, 1, 1));
+    var toGame = toGameFrom(mesh, pv);
     var vd = new B.VertexData(), v = new B.Vector3(), i;
     var pos = mesh.getVerticesData("position"), nrm = mesh.getVerticesData("normal");
     for (i = 0; i < pos.length; i += 3) {
@@ -88,21 +104,27 @@ function takeModelParts(container, mats) {
     }
     vd.positions = pos; vd.normals = nrm; vd.uvs = mesh.getVerticesData("uv");
     vd.indices = mesh.getIndices();
-    var num = mesh.material.name.slice(0, 2);
-    if (!mats[num]) {
-      var m = mats[num] = mesh.material;
+    var matName = mesh.material.name, num = matName.slice(0, 2);
+    var m = modelMats[matName];
+    if (!m) {
+      m = modelMats[matName] = mesh.material;
       m.sideOrientation = B.Material.CounterClockWiseSideOrientation;
       m.maxSimultaneousLights = MAX_SIM_LIGHTS;
       m.reflectionTexture = modelEnv();
     }
+    out.mats[num] = m;
     var part = new B.Mesh("model_" + name + "_" + num, scene);
     vd.applyToMesh(part);
-    part.material = mats[num];
+    part.material = m;
     part.setEnabled(false); /* predloha: mechy dostanú kópie so spoločnou geometriou */
-    (out[name] = out[name] || []).push({ mesh: part, num: num });
+    (out.parts[name] = out.parts[name] || []).push({ mesh: part, num: num });
+  });
+  container.transformNodes.forEach(function (n) {
+    if (/^muzzle_/.test(n.name) && n.parent)
+      out.muzzle = B.Vector3.TransformCoordinates(B.Vector3.Zero(), toGameFrom(n, n.parent));
   });
   /* prevodné uzly a zdvojené materiály už netreba, použité zostávajú */
-  var kept = Object.keys(mats).map(function (k) { return mats[k]; });
+  var kept = Object.keys(modelMats).map(function (k) { return modelMats[k]; });
   var keptTex = [];
   kept.forEach(function (m) { keptTex = keptTex.concat(m.getActiveTextures()); });
   container.meshes.concat(container.transformNodes).forEach(function (n) { if (!n.isDisposed()) n.dispose(false, false); });
@@ -110,40 +132,49 @@ function takeModelParts(container, mats) {
   container.textures.slice().forEach(function (t) { if (keptTex.indexOf(t) < 0) t.dispose(); });
   return out;
 }
-function loadMechModel(id) {
-  var cfg = MECH_MODELS[id], mats = {};
-  var files = ["chassis"].concat(cfg.weapons);
-  return Promise.all(files.map(function (f) {
-    return B.SceneLoader.LoadAssetContainerAsync(cfg.dir, f + ".glb", scene);
-  })).then(function (cs) {
-    var model = { cfg: cfg, weapons: {}, mats: {} };
-    model.parts = takeModelParts(cs[0], mats); /* podvozok prvý: nesie textúry aj pre zbrane */
-    cfg.weapons.forEach(function (w, i) {
-      model.weapons[w] = takeModelParts(cs[i + 1], mats)["weapon_" + w];
-    });
-    Object.keys(MODEL_PIVOTS).concat(cfg.weapons).forEach(function (k) {
-      if (!(MODEL_PIVOTS[k] ? model.parts[k] : model.weapons[k])) throw new Error(id + ".glb: chýba " + k);
-    });
-    Object.keys(MODEL_MATS).forEach(function (n) { if (mats[n]) model.mats[MODEL_MATS[n]] = mats[n]; });
-    model.metal = { gunmetal: mats["05"], steel: mats["03"], rubber: mats["06"] };
-    mechModels[id] = model;
-  });
+function takeMechModel(id, m) {
+  Object.keys(MODEL_PIVOTS).forEach(function (k) { if (!m.parts[k]) throw new Error("chýba " + k); });
+  var model = { cfg: MODEL_MECHS[id], parts: m.parts, mats: {},
+    metal: { gunmetal: m.mats["05"], steel: m.mats["03"], rubber: m.mats["06"] } };
+  Object.keys(MODEL_MATS).forEach(function (n) { if (m.mats[n]) model.mats[MODEL_MATS[n]] = m.mats[n]; });
+  mechModels[id] = model;
 }
-/* Nikdy nezlyhá: mech, ktorého model sa nenačítal, zostane z kociek. */
-function loadMechModels() {
+function takeWeaponModel(id, m) {
+  if (!m.parts["weapon_" + id]) throw new Error("chýba weapon_" + id);
+  weaponModels[id] = { parts: m.parts["weapon_" + id], muzzle: m.muzzle };
+}
+/* Nikdy nezlyhá: čo sa nenačítalo, zostane z kociek. */
+function loadModels() {
   if (/[?&]stary\b/.test(location.search)) return Promise.resolve();
-  return Promise.all(Object.keys(MECH_MODELS).map(function (id) {
-    return Promise.resolve().then(function () { return loadMechModel(id); })
-      .catch(function (err) { if (window.console) console.warn("model " + id + ":", err); });
-  }));
+  function load(dir, take) {
+    return function (id) {
+      return Promise.resolve().then(function () {
+        return B.SceneLoader.LoadAssetContainerAsync(MODEL_DIR + dir, id + ".glb", scene);
+      }).then(function (c) { take(id, takeModelParts(c)); })
+        .catch(function (err) { if (window.console) console.warn("model " + dir + id + ":", err); });
+    };
+  }
+  return Promise.all(Object.keys(MODEL_MECHS).map(load("mechs/", takeMechModel))
+    .concat(MODEL_WEAPONS.map(load("weapons/", takeWeaponModel))));
+}
+/* Pancier, tmavý pancier, doplnok a sklo má každý mech vlastné (tmavnú
+   poškodením, spriehľadnejú pred kamerou). Zbraň z iného materiálu než
+   jej mech si preto pridá svoj klon, kľúč "úloha:meno materiálu". */
+function modelPartMat(p, mats, base) {
+  var role = MODEL_MATS[p.num], m = p.mesh.material;
+  if (!role) return m;
+  if (base[role] === m) return mats[role];
+  var key = role + ":" + m.name;
+  if (!mats[key]) { base[key] = m; mats[key] = cloneMatShared(m, m.name); }
+  return mats[key];
 }
 /* Zavesí kópie dielov na uzol mecha. Volá sa s nastaveným BUILD_CTX. */
-function hangModelParts(parts, parent, mats) {
+function hangModelParts(parts, parent, mats, base) {
   parts.forEach(function (p) {
-    var role = MODEL_MATS[p.num], flat = !!MODEL_FLAT[p.num];
+    var flat = !!MODEL_FLAT[p.num];
     var m = p.mesh.clone(p.mesh.name, parent, true);
     m.metadata = null;
-    m.material = role && mats[role] ? mats[role] : p.mesh.material;
+    m.material = modelPartMat(p, mats, base);
     m.setEnabled(true);
     m.isPickable = !flat;
     reg(m, !flat, true, false);

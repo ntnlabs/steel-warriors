@@ -757,11 +757,11 @@ function muzzleFlash(parent, x, y, z, color, scale) {
 }
 
 /* Tvary zbraní podľa definície — tvar sa presúva so zbraňou na jej montáž. */
-function buildWeapon(kind, mount, side, mats, big, model) {
+function buildWeapon(kind, mount, side, mats, big, metal, base) {
   var w = node(mount, "weapon_" + kind, 0, 0, 0);
-  /* zbraň z modelu: ústie, záblesk a posun plecného podu platia ďalej */
-  var skin = model && model.weapons[kind];
-  var metal = model ? model.metal : MECH; /* kov ladí s mechom, na ktorom zbraň visí */
+  /* hotový 3D model, ak ho zbraň má (mech-models.js): tvar, farbu a ústie
+     dá súbor, záblesk a posun plecného podu platia ďalej */
+  var skin = weaponModels[kind];
   BUILD_BARE = !!skin;
   var s = big ? 1.18 : 1;
   w.scaling.set(s, s, s);
@@ -880,7 +880,13 @@ function buildWeapon(kind, mount, side, mats, big, model) {
     muzzle.position.set(0, 0, 2.0);
   }
   BUILD_BARE = false;
-  if (skin) hangModelParts(skin, w, mats);
+  if (skin) {
+    hangModelParts(skin.parts, w, mats, base);
+    if (skin.muzzle) {
+      muzzle.position.copyFrom(skin.muzzle);
+      if (flash) flash.position.copyFrom(skin.muzzle);
+    }
+  }
   return { muzzle: muzzle, flash: flash, node: w };
 }
 
@@ -905,8 +911,8 @@ function disposeMechMats(refs) {
 function buildMech(def, loadoutOverride, cloneMats) {
   var B_ = def.build;
   var model = mechModels[def.id]; /* hotový 3D model, ak ho mech má (mech-models.js) */
-  var baseMats = matsFor(def);
-  if (model) baseMats = Object.assign({}, baseMats, model.mats);
+  var baseMats = Object.assign({}, matsFor(def), model ? model.mats : null);
+  var metal = model ? model.metal : MECH; /* kov lámp a zbraní z kociek ladí s mechom */
   var mats = { armor: baseMats.armor, armorDark: baseMats.armorDark, accent: baseMats.accent,
     number: baseMats.number, label: baseMats.label, glass: cloneMatShared(baseMats.glass, def.id + "Glass") };
   if (cloneMats) { /* vlastné kópie materiálov: scorch stmavnutie a auto-priehľadnosť
@@ -1041,7 +1047,6 @@ function buildMech(def, loadoutOverride, cloneMats) {
   var beamMeshes = [], lampObjs = [];
   (function buildLamps() {
     BUILD_BARE = false; /* lampy sú herné súčiastky, má ich aj mech s modelom */
-    var metal = model ? model.metal : MECH;
     var specs = [];
     var goN = lampLayout.go != null ? lampLayout.go : 2,
         aimN = lampLayout.aim != null ? lampLayout.aim : 2,
@@ -1282,7 +1287,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     var mn = mountNodes[m.id];
     if (!mn) return;
     BUILD_CTX = { part: mn.part, mount: m.id, weapon: weapon };
-    var built = buildWeapon(weapon, mn.node, mn.side, mats, m.kind === "shoulder", model);
+    var built = buildWeapon(weapon, mn.node, mn.side, mats, m.kind === "shoulder", metal, baseMats);
     builtByMount[m.id] = { weapon: weapon, muzzle: built.muzzle, flash: built.flash,
       elbow: mn.node, side: mn.side, mount: m.id, part: mn.part, node: built.node,
       label: m.label, kind: m.kind };
@@ -1327,7 +1332,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     antenna.position.fromArray(model.cfg.antenna);
     Object.keys(MODEL_PIVOTS).forEach(function (name) {
       BUILD_CTX = { part: MODEL_PART[name] || "torso" };
-      hangModelParts(model.parts[name], MODEL_PIVOTS[name](refs), mats);
+      hangModelParts(model.parts[name], MODEL_PIVOTS[name](refs), mats, baseMats);
     });
     BUILD_CTX = null;
   }

@@ -118,7 +118,7 @@ renderHangar();
 (function initPhysics() {
   var btn = document.getElementById("launchBtn");
   /* štart čaká aj na modely mechov, ale najviac 20 s — potom sa hrá so starými */
-  var models = Promise.race([loadMechModels(),
+  var models = Promise.race([loadModels(),
     new Promise(function (done) { setTimeout(done, 20000); })]);
   function ready(ok) {
     physicsReady = ok;
