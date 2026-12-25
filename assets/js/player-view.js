@@ -252,11 +252,20 @@ function attachCockpit() {
   if (!cockpit || !torso || !playerDef) return;
   cockpit.parent = torso;
   cockpit.position.copyFrom(playerRefs.head.position).addInPlaceFromFloats(0, 0.2, 0.34); /* oči pilota v hlave */
+  cockpit.rotationQuaternion = null;
   cockpit.rotation.set(-playerDef.build.hunch, 0, 0);
   cockpit.scaling.set(1, 1, 1);
   cockpit.setEnabled(typeof G !== "undefined" && G && G.camMode === 2);
 }
 attachCockpit();
+/* Mech, ktorý sa v behu nakláňa (build.motion): kabína s pilotom ostáva
+   vodorovne, inak by mieridlo a rám kabíny ušli od seba. */
+function levelCockpit() {
+  if (!cockpit || !playerRefs || !playerRefs.motion) return;
+  var t = playerRefs.torso.rotation, g = playerRefs.gait;
+  cockpit.rotationQuaternion = B.Quaternion.FromEulerAngles(t.x, t.y, t.z).conjugate()
+    .multiply(B.Quaternion.FromEulerAngles(t.x - playerRefs.hunch - g.leanX, t.y, t.z - g.leanZ));
+}
 
 function makeScreen(name, x, y, z, ry) {
   var dt = new B.DynamicTexture(name + "Tex", { width: 512, height: 320 }, scene, true);

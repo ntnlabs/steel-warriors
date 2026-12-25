@@ -205,7 +205,7 @@ function turnStepSpeed(yawRate, scale, moveSpeed) {
 }
 /* Nohy: chodidlo v postoji stojí na mieste a mech prejde ponad neho,
    v prenose sa zdvihne a položí o krok ďalej. Bedro a koleno sa z toho
-   dopočítajú (dve kosti, koleno vždy dopredu), takže sa noha nešmýka
+   dopočítajú (dve kosti, koleno podľa kneeDir), takže sa noha nešmýka
    pri chôdzi, cúvaní, úkroku ani pri otáčaní na mieste.
    go: move/side = rýchlosť dopredu/doprava (m/s), yaw = otáčanie
    (rad/s), sag = pokles trupu vypnutého mecha.
@@ -230,13 +230,15 @@ function stepLegs(refs, phase, speed, dt, cr, limp, amp, go) {
   g.dist += (dist - g.dist) * k; g.turn += (turn - g.turn) * k;
   g.duty += (duty - g.duty) * k; g.on += (Math.min(1, sp / 0.7) - g.on) * k;
   g.step = Math.floor(phase / Math.PI + g.duty);
+  var mo = refs.motion || {}, bend = refs.kneeDir;
+  var run = mo.top ? clamp(sp / mo.top, 0, 1) : 0;
   /* panva: v pokluse nižšie, aby noha dočiahla; pri chôdzi najvyššie
      nad stojnou nohou, pri behu naopak v lete */
   var roll = Math.sin(phase) * 0.06 * amp + limp * 0.07;
   var twist = Math.cos(phase) * 0.055 * amp;
   refs.pelvis.position.y = refs.pelvisY - 0.04
     - Math.max(0, refs.pelvisY - 0.47 - 0.90 * L) * g.on * (1 - cr)
-    + (Math.abs(Math.cos(phase)) - 0.5) * 0.12 * g.on * clamp((g.duty - 0.42) / 0.08, -1, 1)
+    + (Math.abs(Math.cos(phase)) - 0.5) * (mo.bob || 0.12) * g.on * clamp((g.duty - 0.42) / 0.08, -1, 1)
     - limp * 0.16 - refs.crouchDrop * cr - (go.sag || 0);
   refs.pelvis.rotation.z = roll;
   refs.pelvis.rotation.y = g.yaw + twist;
@@ -254,7 +256,7 @@ function stepLegs(refs, phase, speed, dt, cr, limp, amp, go) {
     } else { /* prenos */
       var u = (ph > 0 ? ph - edge : ph + 2 * Math.PI - edge) / (2 * Math.PI - 2 * edge);
       at = u * u * (3 - 2 * u) - 0.5;
-      lift = Math.sin(u * Math.PI) * 0.34 * g.on;
+      lift = Math.sin(u * Math.PI) * (0.34 + (mo.lift || 0) * run) * g.on;
       pitch = heel * (0.35 * (1 - u) * (1 - u) - 0.16 * u * u);
     }
     /* odraz cez špičku, došľap na pätu: členok sa pritom zdvihne */
@@ -262,8 +264,8 @@ function stepLegs(refs, phase, speed, dt, cr, limp, amp, go) {
     var h = refs.pelvis.position.y - 0.43 + sd * refs.hipX * roll - lift - arm * Math.sin(pitch);
     var z = way * (at - 0.12) + sd * refs.hipX * twist + arm * (1 - Math.cos(pitch));
     var d = clamp(Math.hypot(h, z), 0.4 * L, 0.995 * L);
-    var knee = Math.PI - Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
-    var hip = Math.atan2(-z, h) - Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    var knee = bend * (Math.PI - Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1)));
+    var hip = Math.atan2(-z, h) - bend * Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
     leg.hip.rotation.set(hip, clamp(2 * g.duty * g.on * g.turn, -1, 1) * at - twist, -roll);
     leg.knee.rotation.x = knee;
     leg.foot.rotation.x = pitch - hip - knee;
@@ -276,25 +278,45 @@ function footfall(refs) {
   if (g) g.heard = g.step;
   return hit;
 }
+/* Náklon trupu podľa jazdy (build.motion): v behu dopredu, pri prudkom
+   brzdení krátko dozadu. Nakláňa sa v smere nôh, aj keď je veža otočená
+   nabok. Zbrane, lampy ani pohľad pilota sa s ním nesklápajú. */
+function leanTorso(refs, torsoYaw, dt, move) {
+  var m = refs.motion, g = refs.gait;
+  if (!m) return g;
+  if (g.lastV == null) { g.lastV = move; g.run = 0; g.stop = 0; }
+  if (dt > 0) {
+    var brake = clamp((g.lastV - move) / dt / 20, 0, 1);
+    g.stop += (brake - g.stop) * (1 - Math.exp(-dt / (brake > g.stop ? 0.09 : 0.21)));
+    g.run += (clamp(move / m.top, 0, 1) - g.run) * Math.min(1, dt * 5);
+    g.lastV = move;
+  }
+  var along = m.lean * g.run - m.brake * g.stop;
+  g.leanX = along * Math.cos(torsoYaw); g.leanZ = along * Math.sin(torsoYaw);
+  return g;
+}
 function animateMech(refs, phase, speed, limp, torsoYaw, pitch, recoil, armRaise,
     droopL, droopR, dt, crouch, go) {
   if (!refs || !refs.legL) return;
   var cr = crouch || 0; /* čupnutie 0..1: bedrá dozadu, kolená ohnuté, panva dole */
   var amp = Math.tanh(Math.abs(speed) / 3.2) * (1 - limp * 0.45);
   var swing = Math.sin(phase), swingR = -swing;
+  var sway = refs.motion ? 0 : amp; /* zbrane pevne na trupe sa s krokom nekývu ako ruky */
   var pelvisYaw = stepLegs(refs, phase, speed, dt, cr, limp, amp, go || {});
   refs.torso.rotation.y = torsoYaw - pelvisYaw; /* trup mieri nezávisle od nôh */
-  refs.torso.rotation.x = refs.hunch - pitch + recoil + 0.10 * cr;
-  refs.torso.rotation.z = Math.sin(phase + Math.PI / 2) * 0.028 * amp;
+  var lean = leanTorso(refs, torsoYaw, dt, go && go.move || 0);
+  var leanX = lean.leanX || 0;
+  refs.torso.rotation.x = refs.hunch + leanX - pitch + recoil + 0.10 * cr;
+  refs.torso.rotation.z = Math.sin(phase + Math.PI / 2) * 0.028 * amp + (lean.leanZ || 0);
   if (refs.armL.shoulder) {
-    refs.armL.shoulder.rotation.x = -pitch * 0.65 + swingR * 0.17 * amp - (armRaise || 0) * 0.3;
+    refs.armL.shoulder.rotation.x = -leanX - pitch * 0.65 + swingR * 0.17 * sway - (armRaise || 0) * 0.3;
     refs.armL.shoulder.rotation.z = 0.10 + (droopL || 0) * 0.3;
-    refs.armL.elbow.rotation.x = -0.18 - Math.max(0, swing) * 0.1 * amp + (droopL || 0) * 0.35;
+    refs.armL.elbow.rotation.x = -0.18 - Math.max(0, swing) * 0.1 * sway + (droopL || 0) * 0.35;
   }
   if (refs.armR.shoulder) {
-    refs.armR.shoulder.rotation.x = -pitch * 0.65 + swing * 0.17 * amp - (armRaise || 0) * 0.55;
+    refs.armR.shoulder.rotation.x = -leanX - pitch * 0.65 + swing * 0.17 * sway - (armRaise || 0) * 0.55;
     refs.armR.shoulder.rotation.z = -0.10 - (droopR || 0) * 0.3;
-    refs.armR.elbow.rotation.x = -0.18 - Math.max(0, swingR) * 0.1 * amp + (droopR || 0) * 0.35;
+    refs.armR.elbow.rotation.x = -0.18 - Math.max(0, swingR) * 0.1 * sway + (droopR || 0) * 0.35;
   }
   if (refs.antenna) refs.antenna.rotation.x = Math.sin(performance.now() * 0.004) * 0.05 * (0.4 + amp);
 }
@@ -532,6 +554,7 @@ function updatePlayer(dt) {
     G.pitch - G.droop * 0.20, G.recoil, 0,
     1 - G.parts.la + G.droop * 0.85, 1 - G.parts.ra + G.droop * 0.85, dt,
     G.crouchAmt, { move: G.speed, yaw: yawRate, sag: G.droop * 0.22 });
+  levelCockpit();
   if (playerRefs && playerRefs.head)
     playerRefs.head.rotation.x = G.droop * 0.32;
   mech.weapons.forEach(function (w) {
@@ -1370,7 +1393,8 @@ function updateCamera(dt) {
       camera.rotationQuaternion = torsoQ
         ? B.Quaternion.Slerp(aimQ, torsoQ, 0.35 * gaitAmp) : aimQ;
       /* zvislý bob oka okolo jeho strednej výšky: nechaj asi 45 % */
-      camera.position.y -= 0.55 * (Math.abs(Math.cos(G.walk)) - 0.5) * 0.17 * gaitAmp;
+      camera.position.y -= 0.55 * (Math.abs(Math.cos(G.walk)) - 0.5) * 0.17 * gaitAmp
+        * (playerRefs.motion ? playerRefs.motion.bob / 0.12 : 1);
       var sh = shake * 0.35;
       camera.position.x += (Math.random() - .5) * sh;
       camera.position.y += (Math.random() - .5) * sh;

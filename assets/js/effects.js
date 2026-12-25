@@ -325,7 +325,9 @@ function updateFall(ref, dt) {
   /* pád z úkroku: panva sa počas pádu dotočí pod trup */
   refs.pelvis.rotation.y = (refs.gait ? refs.gait.yaw : 0) * (1 - e);
   refs.torso.rotation.y = 0.16 * e * (f.dir.x >= 0 ? 1 : -1) - refs.pelvis.rotation.y;
-  refs.torso.rotation.x = refs.hunch + 0.4 * e;
+  var lean = refs.gait && refs.gait.leanX != null ? 1 - e : 0; /* náklon z behu dobehne počas pádu */
+  refs.torso.rotation.x = refs.hunch + 0.4 * e + (lean && lean * refs.gait.leanX);
+  if (lean) refs.torso.rotation.z = lean * refs.gait.leanZ;
   refs.head.rotation.x = 0.52 * e;
   refs.head.rotation.z = 0.38 * e * (f.dir.x >= 0 ? -1 : 1);
   refs.armL.shoulder.rotation.x = refs.armL.baseShoulderX + 0.9 * e;
@@ -335,8 +337,8 @@ function updateFall(ref, dt) {
   var badLeg = ref.fallCause === "legL" ? refs.legL : ref.fallCause === "legR" ? refs.legR : null;
   [refs.legL, refs.legR].forEach(function (leg) {
     var crumple = leg === badLeg ? 1 : 0.62;
-    leg.hip.rotation.x = refs.baseHip - 0.42 * crumple * e;
-    leg.knee.rotation.x = refs.baseKnee + 0.95 * crumple * e;
+    leg.hip.rotation.x = refs.baseHip - refs.kneeDir * 0.42 * crumple * e;
+    leg.knee.rotation.x = refs.baseKnee + refs.kneeDir * 0.95 * crumple * e;
     leg.foot.rotation.x = -leg.hip.rotation.x - leg.knee.rotation.x + 0.02;
   });
   refs.pelvis.position.y = refs.pelvisY - 0.28 * e;

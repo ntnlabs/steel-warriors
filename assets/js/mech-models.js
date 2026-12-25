@@ -24,7 +24,8 @@
    - mech: uzly kĺbov majú extras.gamePivot podľa MODEL_PIVOTS,
      stred uzla = os otáčania; anténu mať nemusí, mech bez rúk
      (build.arms: false) ani lakte,
-   - poloha hlavy sa berie z modelu, kamera pilota ide s ňou,
+   - poloha hlavy, dĺžka stehna a holene a výška trupu nad panvou sa
+     berú z modelu, kamera pilota ide s hlavou,
    - lampy: uzly lamp_0, lamp_1… pod trupom, stred uzla = stred skla,
      najprv lampy na cestu, potom mieriace (počty: lights v
      mech-defs.js); v uzle je len sklo s vlastným materiálom, kryt
@@ -42,10 +43,12 @@ var MODEL_DIR = "assets/models/";
 /* rovnaké ?v= ako tento skript, aby po výmene modelu neostal starý v pamäti prehliadača */
 var MODEL_VER = (/\?.*/.exec((document.currentScript || {}).src || "") || [""])[0];
 /* antenna, lamps: miesta súčiastok, ktoré na model dáva hra (lamps len
-   mech, ktorý nemá lampy priamo v modeli) */
+   mech, ktorý nemá lampy priamo v modeli).
+   pose: postoj nôh, ak je iný než v build: uhol bedra a kolena v rad
+   (záporné koleno = ohýba sa dozadu ako u vtáka), foot = špička / 1,3 */
 var MODEL_MECHS = {
   wolverine: { antenna: [-0.84, 2.43, -0.70], lamps: [null, [-1.14, 3.06, 0.52]] },
-  locust: { lamps: [null, [0.60, 2.10, 0.90]] },
+  locust: { pose: { hip: 0.557, knee: -1.168, foot: 0.89 } },
   jenner: { antenna: [-0.25, 2.76, -0.48] },
   battlemaster: { antenna: [-0.29, 3.04, -0.48] },
   catapult: { antenna: [-0.26, 2.84, -0.48],

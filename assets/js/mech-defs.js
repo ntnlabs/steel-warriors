@@ -69,7 +69,12 @@ window.STEEL_LEGION = (function () {
               (BattleMaster 1,17 ≈ 67°, štyri lampy tak pokryjú 180°).
               goHp, goPower = vlastné hp a násobok jasu trupových lámp,
               ak sa líšia od ostatných (Jenner).
-     build  = proporcie siluety; cockpit = rám a displeje kabíny. */
+     build  = proporcie siluety; cockpit = rám a displeje kabíny.
+              hunch = predklon trupu v stoji (rad).
+              motion = pohyb trupu podľa rýchlosti (len LOCUST): top =
+              rýchlosť v m/s pre plný účinok, lean = predklon navyše v
+              behu, brake = záklon pri prudkom brzdení, lift = o koľko
+              vyššie dvíha nohy v behu, bob = zvislé hojdanie (inak 0,12). */
   var MECHS = [
     {
       id: "locust", name: "LOCUST", desig: "LCT-1V", tons: 20, cls: "ĽAHKÝ · SKAUT",
@@ -87,15 +92,14 @@ window.STEEL_LEGION = (function () {
       ],
       loadout: { torsoR: "laser", torsoL: "mg" },
       build: {
-        legStyle: "reverse", legLen: 1.28, legThick: 0.6, stance: 0.78, foot: 1.25,
+        legStyle: "reverse", legLen: 1.434, legThick: 0.6, stance: 0.78, foot: 1.25,
         torsoW: 0.66, torsoH: 0.88, torsoD: 0.82, shoulder: 0.5, armLen: 0.9,
-        arms: false, head: "sensor", hunch: 0.05, pack: 0.65, tanks: 0, antenna: 2.3
+        arms: false, head: "sensor", hunch: 0.157, pack: 0.65, tanks: 0, antenna: 2.3,
+        /* beží ako velociraptor: 9° predklon v stoji, 20° v šprinte */
+        motion: { top: 14, lean: 0.192, brake: 0.244, lift: 0.5, bob: 0.09 }
       },
       cockpit: { style: "wide", pillar: 0.55, screens: 1, dash: 0.8, accent: "#37e0c8" },
-      /* jeden veľký stredný reflektor vysoko na kýle hrude, tesne pod
-         golierom: čím menší mech, tým vyššie lampy, inak skaut svieti
-         len pod nohy. Dlhý úzky lúč s malým sklonom dosvieti ďaleko,
-         ale keď ho rozstrelia, je tma úplná */
+      /* jedna pod nosom na cestu, jedna pri kabíne mieri */
       lights: { hp: 13, go: 1, aim: 1 }
     },
     {

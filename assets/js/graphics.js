@@ -946,8 +946,13 @@ function buildMech(def, loadoutOverride, cloneMats) {
     mats.accent = cloneMatShared(mats.accent, def.id + "AccentC");
   }
   var reverse = B_.legStyle === "reverse";
-  var thighLen = 1.52 * B_.legLen, shinLen = 1.4 * B_.legLen, hipX = 0.84 * B_.stance;
-  var baseHip = reverse ? -0.4 : 0, baseKnee = reverse ? 0.78 : 0.05;
+  /* kosti si model nesie sám (dĺžky nôh, výška pása), z kociek platí build */
+  var bones = model ? model.at : {}, pose = model && model.cfg.pose;
+  var thighLen = bones.knee_L ? -bones.knee_L.y : 1.52 * B_.legLen,
+    shinLen = bones.foot_L ? -bones.foot_L.y : 1.4 * B_.legLen,
+    waistY = bones.torso ? bones.torso.y : 0.48, hipX = 0.84 * B_.stance;
+  var baseHip = pose ? pose.hip : reverse ? -0.4 : 0,
+    baseKnee = pose ? pose.knee : reverse ? 0.78 : 0.05;
   var pelvisY = 0.43 + thighLen * Math.cos(baseHip) + shinLen * Math.cos(baseHip + baseKnee);
   var root = node(null, def.id + "Root", 0, 0, 0);
   root.scaling.set(def.scale, def.scale, def.scale);
@@ -1028,7 +1033,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
   var legL_ = buildLeg(-1), legR_ = buildLeg(1);
 
   BUILD_CTX = { part: "torso" };
-  var torsoN = node(pelvisN, "torso", 0, 0.48, 0);
+  var torsoN = node(pelvisN, "torso", 0, waistY, 0);
   torsoN.rotation.x = B_.hunch;
   cyl(torsoN, "waistActuator", 0.44, 1.34 * tw, 1.48 * tw, 0, 0.04, 0, MECH.gunmetal);
   ring(torsoN, 1.46 * tw, 0.08, 0, 0.26, 0, MECH.steel, Math.PI / 2);
@@ -1359,8 +1364,10 @@ function buildMech(def, loadoutOverride, cloneMats) {
     elbowPrimary: primary ? primary.elbow : armL_.elbow,
     primarySide: primary ? primary.side : -1, primaryWeapon: primaryWeapon,
     weapons: weapons, builtByMount: builtByMount,
-    headY: pelvisY + 0.48 + headAt.y, pelvisY: pelvisY,
-    thighLen: thighLen, shinLen: shinLen, hipX: hipX, footLen: B_.foot,
+    headY: pelvisY + waistY + headAt.y, pelvisY: pelvisY,
+    thighLen: thighLen, shinLen: shinLen, hipX: hipX, footLen: pose ? pose.foot : B_.foot,
+    kneeDir: baseKnee < 0 ? -1 : 1, /* 1 = koleno dopredu, -1 = dozadu (vtáčia noha) */
+    motion: B_.motion || null,
     /* čupnutie: bedrá klesnú na polovicu dĺžky nohy */
     crouchDrop: pelvisY - 0.47 - 0.5 * (thighLen + shinLen),
     baseHip: baseHip, baseKnee: baseKnee, hunch: B_.hunch,
