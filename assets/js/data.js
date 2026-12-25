@@ -471,8 +471,11 @@ var DIFFS=[
 var DRIVER={name:"NTN",points:0,kills:0,missions:0,wins:0,best:0,byMission:{},byMech:{},won:{}};
 /* Špeciálny mech sa odomkne po splnení oboch špeciálnych misií;
    do odomknutia sa v textoch hry nespomína — ani meno, ani nič. */
+/* DOČASNE pre testovanie: true = všetky mechy sú odomknuté pre hráča aj
+   v dueli. Pred vydaním vrátiť na false. */
+var TEST_UNLOCK_ALL=true;
 function mechUnlocked(m){
-  if(!m||!m.unlock||m.unlock.type==="start")return true;
+  if(TEST_UNLOCK_ALL||!m||!m.unlock||m.unlock.type==="start")return true;
   if(m.unlock.type==="special-pair")
     return (m.unlock.missions||[]).every(function(id){return !!DRIVER.won[id];});
   return true;
