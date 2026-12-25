@@ -1329,7 +1329,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     cadenceCap: def.tons <= 35 ? 2.8 : def.tons <= 55 ? 2.3 : 1.9
   };
   if (model) {
-    antenna.position.fromArray(model.cfg.antenna);
+    if (model.cfg.antenna) antenna.position.fromArray(model.cfg.antenna);
     Object.keys(MODEL_PIVOTS).forEach(function (name) {
       BUILD_CTX = { part: MODEL_PART[name] || "torso" };
       hangModelParts(model.parts[name], MODEL_PIVOTS[name](refs), mats, baseMats);

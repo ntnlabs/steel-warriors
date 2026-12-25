@@ -139,7 +139,13 @@ function takeModelParts(container) {
   return out;
 }
 function takeMechModel(id, m) {
-  Object.keys(MODEL_PIVOTS).forEach(function (k) { if (!m.parts[k]) throw new Error("chýba " + k); });
+  /* anténu mať nemusí, lakte len mech, ktorý má ruky (Locust nie) */
+  var arms = MECHS.find(function (d) { return d.id === id; }).build.arms;
+  Object.keys(MODEL_PIVOTS).forEach(function (k) {
+    if (m.parts[k]) return;
+    if (k !== "antenna" && (arms || k.indexOf("elbow_") !== 0)) throw new Error("chýba " + k);
+    m.parts[k] = [];
+  });
   var model = { cfg: MODEL_MECHS[id], parts: m.parts, mats: {},
     metal: { gunmetal: m.mats["05"], steel: m.mats["03"], rubber: m.mats["06"] } };
   Object.keys(MODEL_MATS).forEach(function (n) { if (m.mats[n]) model.mats[MODEL_MATS[n]] = m.mats[n]; });
