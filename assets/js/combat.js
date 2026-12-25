@@ -1253,7 +1253,7 @@ function checkWin() {
     if (G.bossDown) gameOver(true);
   } else if (m.id === "duel") {
     if (G.kills >= 1) {
-      if (!G.duelBonus) { G.duelBonus = true; addScore(DIFFS[G.duelDiffIdx || 1].bonus); }
+      if (!G.duelBonus) { G.duelBonus = true; addScore(DIFFS[G.duelDiffIdx].bonus); }
       gameOver(true);
     }
   } else if (m.id === "blackbox") {
