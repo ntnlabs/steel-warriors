@@ -271,24 +271,36 @@ function makeScreen(name, x, y, z, ry) {
 var screenL = makeScreen("screenL", -0.115, -0.2, 0.54, 0.17);
 var screenR = makeScreen("screenR", 0.115, -0.2, 0.54, -0.17);
 
-function drawScreen(dt, title, lines, accent) {
+/* Text sa zmenší, kým sa zmestí; pod čitateľnú veľkosť už nie,
+   radšej sa skráti. Displej je na obrazovke malý: menej textu,
+   väčšie písmo. */
+function screenText(c, txt, x, y, maxW, size, align) {
+  var fit = function (s) { c.font = "bold " + s + "px 'Consolas', monospace"; return c.measureText(txt).width; };
+  while (fit(size) > maxW && size > 28) size -= 1;
+  while (c.measureText(txt).width > maxW && txt.length > 2) txt = txt.slice(0, -2) + "…";
+  c.textAlign = align; c.fillText(txt, x, y);
+  return c.measureText(txt).width;
+}
+/* lines: [popis, hodnota, farba] na celý riadok, alebo pole takých
+   dvojíc vedľa seba; corner = text vpravo hore (vzdialenosť cieľa) */
+function drawScreen(dt, title, lines, accent, corner) {
   var c = dt.getContext();
   c.fillStyle = "#08120e"; c.fillRect(0, 0, 512, 320);
   c.strokeStyle = accent; c.lineWidth = 4; c.strokeRect(7, 7, 498, 306);
   c.fillStyle = accent; c.font = "bold 36px 'Segoe UI', Arial"; c.textBaseline = "top"; c.textAlign = "left";
   c.fillText(title, 24, 16);
+  if (corner) { c.textAlign = "right"; c.fillText(corner, 488, 16); }
   c.fillRect(24, 62, 464, 3);
+  var step = Math.min(52, 238 / lines.length);
   lines.forEach(function (ln, i) {
-    /* shrink the row font until label + value fit inside the bezel */
-    var size = 37;
-    c.font = size + "px 'Consolas', monospace";
-    while (size > 21 && c.measureText(ln[0]).width + c.measureText(ln[1]).width > 432) {
-      size -= 2;
-      c.font = size + "px 'Consolas', monospace";
-    }
-    c.fillStyle = ln[2] || "#b8f0d8";
-    c.fillText(ln[0], 24, 76 + i * 52);
-    c.textAlign = "right"; c.fillText(ln[1], 488, 76 + i * 52); c.textAlign = "left";
+    var cells = Array.isArray(ln[0]) ? ln : [ln], gap = 28;
+    var w = (464 - gap * (cells.length - 1)) / cells.length;
+    cells.forEach(function (cell, k) {
+      var x = 24 + k * (w + gap), y = 76 + i * step;
+      c.fillStyle = cell[2] || "#b8f0d8";
+      var used = screenText(c, cell[1], x + w, y, w * 0.72, 36, "right");
+      screenText(c, cell[0], x, y, w - used - 14, 36, "left");
+    });
   });
   dt.update();
 }

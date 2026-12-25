@@ -75,36 +75,23 @@ function drawCockpitScreens3D(e) {
     [T.part_torso, G.torsoJam != null ? T.sim_pas : torsoArrows(G.torso * 57.3),
       G.torsoJam != null ? "#ff7a5c" : undefined]
   ];
-  var targetRows;
+  var targetRows, corner = "";
   if (e) {
-    var dist = Math.hypot(e.x - G.px, e.z - G.pz);
-    var wshort3 = { laser: T.sim_las, ppc: "PPC", ac10: "AC", lrm: "LRM", srm: "SRM", mg: "MG" };
-    var wInts = (e.weapons || []).map(function (w) { return Math.round(w.int); });
-    var wLine = (e.weapons || []).map(function (w) {
-      return (wshort3[w.key] || w.key.toUpperCase()) + " " + Math.round(w.int)
-        + (w.ammo != null ? "·" + w.ammo : "");
-    }).join(" · ");
+    var hp = e.hp / e.maxHp, cells = targetWeapons(e); /* zbrane po dve v riadku */
+    corner = Math.round(Math.hypot(e.x - G.px, e.z - G.pz)) + " m";
     targetRows = [
-      [T.sim_mech, (e.pilot ? e.pilot.name + " · " : "") + e.name + " " + Math.round(dist) + " m"],
-      [T.armor, Math.round(e.hp / e.maxHp * 100) + " %",
-        e.hp / e.maxHp < .35 ? "#ff7a5c" : undefined],
-      [T.weapons, wLine + " %",
-        (wInts.length && Math.min.apply(null, wInts) < 40) ? "#ff7a5c" : undefined],
-      [T.sim_stav, e.overheated ? T.sim_offline_teplo : e.fallen ? T.input_padnuty : e.torsoJam ? T.input_pas
-        : isRearArc(e.x, e.z, e.heading + (e.torsoAng || 0), G.px, G.pz)
-          ? T.combat_chrbat + fmtMult(e.rear || 1.4) : "OK"]
+      [e.pilot ? e.pilot.name : T.sim_mech, e.name],
+      [T.armor, Math.max(0, Math.ceil(hp * 100)) + " %", hp < .35 ? "#ff7a5c" : undefined]
     ];
-  } else {
-    targetRows = [[T.sim_typ, "—"], [T.sim_vzdialenost, "—"], [T.sim_stav, T.input_bez_ciela],
-      [T.sim_rakety, "—"]];
-  }
-  if (playerDef.cockpit.screens === 1) {
-    drawScreen(screenL, playerDef.name, e ? targetRows : ownRows,
-      playerDef.cockpit.accent);
-  } else {
+    for (var ci = 0; ci < cells.length; ci += 2) targetRows.push(cells.slice(ci, ci + 2));
+    targetRows.push([T.sim_stav, targetState(e)]);
+  } else targetRows = [[T.sim_stav, T.input_bez_ciela],
+    [T.input_senzor.trim(), playerSensorRange() + " m"]];
+  /* jeden displej (Locust): s cieľom patrí celý cieľu, aj nadpisom */
+  if (playerDef.cockpit.screens !== 1 || !e)
     drawScreen(screenL, playerDef.name, ownRows, playerDef.cockpit.accent);
-    drawScreen(screenR, T.sim_ciel, targetRows, "#ffa642");
-  }
+  if (playerDef.cockpit.screens !== 1 || e)
+    drawScreen(playerDef.cockpit.screens === 1 ? screenL : screenR, T.sim_ciel, targetRows, "#ffa642", corner);
 }
 var SKY_PRESETS=null;
 function skyPreset(h){
@@ -250,7 +237,7 @@ function stepLegs(refs, phase, speed, dt, cr, limp, amp, go) {
   refs.pelvis.position.y = refs.pelvisY - 0.04
     - Math.max(0, refs.pelvisY - 0.47 - 0.90 * L) * g.on * (1 - cr)
     + (Math.abs(Math.cos(phase)) - 0.5) * 0.12 * g.on * clamp((g.duty - 0.42) / 0.08, -1, 1)
-    - limp * 0.16 - 0.85 * cr - (go.sag || 0);
+    - limp * 0.16 - refs.crouchDrop * cr - (go.sag || 0);
   refs.pelvis.rotation.z = roll;
   refs.pelvis.rotation.y = g.yaw + twist;
   var edge = g.duty * Math.PI;
@@ -1403,7 +1390,7 @@ function updateCamera(dt) {
     Math.sin(lookPitch), Math.cos(yaw) * Math.cos(lookPitch));
   var right = new B.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   var pivot = new B.Vector3(G.px,
-    baseY + (4.9 - 0.85 * (G.crouchAmt || 0)) * scale, G.pz);
+    baseY + (4.9 - playerRefs.crouchDrop * (G.crouchAmt || 0)) * scale, G.pz);
   desired = pivot.add(right.scale(side)).subtract(dir.scale(dist));
   desired.y += lift;
   /* kamera sa neponorí do terénu, vody ani budovy za mechom */
@@ -1453,15 +1440,10 @@ function ensureHpEl(e) {
   if (e.hpEl) return;
   var el = document.createElement("div");
   el.className = "hpbar";
-  el.innerHTML = "<div class='nm'></div><div class='track'><div class='fill'></div></div>" +
-    "<div class='comps'>" + dollSVG(true) + "<span class='ctxt'></span></div>";
+  el.innerHTML = "<div class='track'><div class='fill'></div></div>";
   document.getElementById("hpBars").appendChild(el);
   e.hpEl = el;
   e.fillEl = el.querySelector(".fill");
-  e.nameEl = el.querySelector(".nm");
-  e.statsEl = el.querySelector(".ctxt");
-  e.compsEl = el.querySelector(".comps");
-  e.dollRefs = dollRefs(el.querySelector(".comps"));
 }
 function updateHealthBars(dt) {
   G.enemies.forEach(function (e) {
@@ -1469,7 +1451,8 @@ function updateHealthBars(dt) {
     var dist = Math.hypot(e.x - G.px, e.z - G.pz);
     var topY = mechBaseY(e.x, e.z, e.esc) + (e.fallen ? 3.4 : e.barTop + 1.1);
     var p = projectToScreen(e.x, topY, e.z);
-    /* menovka len pri kontakte senzora/trackingu (výnimky: paľba na
+    /* nad nepriateľom je len pás zdravia, detail má panel cieľa a pravý
+       displej. Pás len pri kontakte senzora/trackingu (výnimky: paľba na
        teba na dohľad, powerup) — strop je tracking dosah, nie pevných
        300 m, inak by kontakt na 350 m menovku nemal */
     var contact = sensorContact(e);
@@ -1488,32 +1471,7 @@ function updateHealthBars(dt) {
     var hpF = clamp(e.hp / e.maxHp, 0, 1);
     e.fillEl.style.width = Math.round(hpF * 100) + "%";
     e.fillEl.style.background = partColor(hpF);
-    var nameTxt = (e.pilotMatch ? "★ " : "")
-      + (e.pilot ? e.pilot.name + " · " : "") + e.name
-      + (e.fallen ? T.sim_padnuty : "");
-    if (e.nameEl.textContent !== nameTxt) e.nameEl.textContent = nameTxt;
-    e.nameEl.style.color = e.flashT > 0 ? "#ffd9a0" : "";
-    /* detail (diagram + percentá) je identifikácia senzorom — len
-       pri kontakte; menovka z paľby detail neprezradí */
-    if (e.compsEl) e.compsEl.style.display = contact ? "" : "none";
-    if (!contact) return;
-    var legsPct = Math.round(Math.min(e.parts.ll, e.parts.rl) * 100);
-    var lampAlive = lampAliveCount(e.refs),
-        lampTotal = e.refs && e.refs.lamps ? e.refs.lamps.length : 0;
-    /* skutočné zbrane mecha (duel: aj plecné), dva riadky veľkým
-       písmom namiesto jedného drobného */
-    var wshort = { laser: T.sim_las, ppc: "PPC", ac10: "AC", lrm: "LRM", srm: "SRM", mg: "MG" };
-    var wline = (e.weapons || []).map(function (w) {
-      return (wshort[w.key] || w.key.toUpperCase())
-        + ["", " II", " III"][w.level || 0] + " " + Math.round(w.int) + "%"
-        + (w.ammo != null ? "·" + w.ammo : "");
-    }).join(" · ");
-    var stats = wline + "<br>" + T.sim_nohy + legsPct + "% · "
-      + (e.overheated ? T.input_offline : T.input_teplo + Math.round(e.heat || 0) + "%") +
-      (lampTotal && lampAlive < lampTotal ? " · 🔦 " + lampAlive + "/" + lampTotal : "") +
-      (e.fallen ? T.sim_padnuty : e.torsoJam ? T.sim_pas_2 : "");
-    if (e.statsEl.innerHTML !== stats) e.statsEl.innerHTML = stats;
-    paintDoll(e.dollRefs, enemyDollParts(e));
+    e.hpEl.classList.toggle("tgt", e === G.target); /* ktorého ukazuje panel cieľa */
   });
   for (var i = dmgNums.length - 1; i >= 0; i--) {
     var n = dmgNums[i];
@@ -1595,34 +1553,11 @@ function updateHUD(dt, inWater) {
       <= 2.35 * (nearEnemy.esc || 1) + 0.5 ? "#ff8c6a" : "";
   updateMissileHUD();
   updateRocketLock(dt, nearEnemy, nearDist, aimD2);
+  updateTargetPanel(dt);
   updateCockpitMfd(dt);
   updateHealthBars(dt);
   updateTorsoDial(false);
-  ["ct", "la", "ra", "ll", "rl"].forEach(function (pk) {
-    var el = document.getElementById("ar_" + pk);
-    if (el) { el.style.width = Math.round(G.parts[pk] * 100) + "%"; el.style.background = partColor(G.parts[pk]); }
-    var pctEl = document.getElementById("arp_" + pk);
-    if (pctEl) {
-      var pv = Math.round(G.parts[pk] * 100) + "%";
-      if (pctEl.textContent !== pv) pctEl.textContent = pv;
-      pctEl.style.color = partColor(G.parts[pk]);
-    }
-  });
-  /* reflektory v paneli panciera: pruh = zdravie lámp, údaj = živé/celkom */
-  var lampEl = document.getElementById("ar_lamp"),
-      lampPctEl = document.getElementById("arp_lamp");
-  if (lampEl && playerRefs && playerRefs.lamps) {
-    var lhf = lampHpFrac(playerRefs);
-    lampEl.style.width = Math.round(lhf * 100) + "%";
-    lampEl.style.background = lampAliveCount(playerRefs) === 0 ? "#ff5347"
-      : lhf < 0.6 ? "#ffb000" : "#ffe9a0";
-    if (lampPctEl) {
-      var ltxt = lampAliveCount(playerRefs) + "/" + playerRefs.lamps.length;
-      if (lampPctEl.textContent !== ltxt) lampPctEl.textContent = ltxt;
-      lampPctEl.style.color = lampAliveCount(playerRefs) === 0 ? "#ff5347" : "#ffe9a0";
-      lampPctEl.style.fontSize = "13px"; lampPctEl.style.fontWeight = "bold";
-    }
-  }
+  paintStatRows("ar", G.parts, playerRefs);
   paintDoll(ownDollRefs[0], ownDollParts());
   var armorPct = Math.round(G.hp / G.hpMax * 100);
   document.querySelector("#armorPanel h4").textContent = G.mech.name + " · " + armorPct + " %"; /* v čom idem — názov mecha priamo v paneli, aj v kokpite */

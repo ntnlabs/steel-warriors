@@ -247,9 +247,7 @@ function updateCockpitMfd(dt){
   var ll=document.getElementById("cockLockLight");
   if(ll){ var nearD=1e9; G.enemies.forEach(function(en){ if(sensorContact(en))nearD=Math.min(nearD,Math.hypot(en.x-G.px,en.z-G.pz)); });
     ll.setAttribute("fill",nearD<18?"#ff4fd8":nearD<45?"#ffb000":"#3a4a5a"); }
-  /* cieľ na displeji: najbližší kontakt v dosahu senzora tvojho mecha */
-  var e=null, bd=1e9;
-  G.enemies.forEach(function(en){ if(!sensorContact(en))return; var d=Math.hypot(en.x-G.px,en.z-G.pz); if(d<bd){ bd=d; e=en; } });
+  var e=G.target; /* pickTarget: na koho mieriš, inak najbližší kontakt */
   if(!e){
     txt("mfdTgtState",T.input_bez_ciela); txt("mfdTgtName",T.input_ziadny_kontakt);
     mfdBar("mfdTgtHpBar",0); txt("mfdTgtHpTxt","—");

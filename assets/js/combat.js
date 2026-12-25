@@ -19,7 +19,7 @@ function aimDirVec() {
 function aimFromVec() {
   return new B.Vector3(G.px,
     mechBaseY(G.px, G.pz, G.mech.scale)
-      + (4.6 - 0.85 * (G.crouchAmt || 0)) * G.mech.scale, G.pz);
+      + (4.6 - playerRefs.crouchDrop * (G.crouchAmt || 0)) * G.mech.scale, G.pz);
 }
 function pickShootable(from, dir, range) {
   var ray = new B.Ray(from, dir, range);
