@@ -647,12 +647,12 @@ function projectileHit(p) {
    mechovi prepočítaná na mech vysoký 7,7 (do 3,3 nohy, od 6,0 hlava),
    off = o koľko dráha strely míňa os mecha (v mierke 1): pody na
    pleciach sú vo výške hlavy, ale hlava nie sú. meta = zasiahnutý diel:
-   zbraň a hlava platia vždy, aj keď hlava trčí dopredu; bez dielu
-   (tesná minela, výbuch) sa hlava nepočíta. */
+   zbraň, hlava a noha platia vždy, aj keď hlava trčí dopredu a nohy
+   sú dlhšie; bez dielu (tesná minela, výbuch) sa hlava nepočíta. */
 function bodyZone(ly, off, meta) {
   if (meta && meta.mount) return { zone: "weapon", mult: 1 };
   if (meta && (meta.part === "head" || (ly >= 6.0 && off <= 1.2))) return { zone: "head", mult: 2 };
-  if (ly < 3.3) return { zone: "legs", mult: .6 };
+  if (ly < 3.3 || (meta && /^leg/.test(meta.part))) return { zone: "legs", mult: .6 };
   return { zone: "torso", mult: 1 };
 }
 /* vodorovná vzdialenosť osi mecha (x, z) od dráhy zo strelca do bodu */
@@ -670,6 +670,8 @@ function isJointHit(e, point) {
   if (!point) return false;
   var esc = (e.barTop || 7.7) / 7.7;
   var ly = (point.y - terrainH(e.x, e.z)) / esc;
+  /* dlhonohý mech má bedrá nad 3,3, pás je o toľko vyššie */
+  ly -= Math.max(0, (e.refs.pelvisY - 0.3) * e.esc / esc - 3.3);
   return ly >= 2.95 && ly <= 3.8;
 }
 function hitSideOf(e, point, yaw) {
