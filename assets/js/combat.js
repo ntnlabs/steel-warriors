@@ -418,8 +418,33 @@ function spawnProjectile(kind, from, dir, dmg, fromEnemy, level, attacker) {
     armed: minR <= 0, ox: from.x, oz: from.z, level: level || 0,
     attacker: attacker || null }); /* kto strieľal — pre životné štatistiky pilota */
 }
+/* Strela letí 78–300 m/s, za jeden snímok teda aj 5–15 m. Keby sa zásah
+   testoval len na konci snímku, preskočila by strom, sud aj mecha — tým
+   skôr, čím nižšie FPS. Dráha snímku sa preto prejde po krokoch najviac
+   PROJ_STEP metrov (najmenší cieľ, debna, má polomer 1,1 m). */
+var PROJ_STEP = 1;
+/* Stromy, budovy a props v dosahu jednej strely v tomto snímku: jeden
+   prechod celým zoznamom, kroky potom testujú už len týchto pár. */
+var projNear = { trees: [], props: [], building: false };
+function collectProjNear(p, reach) {
+  var x = p.mesh.position.x, z = p.mesh.position.z;
+  projNear.trees.length = 0; projNear.props.length = 0; projNear.building = false;
+  G.destructibles.forEach(function (d) {
+    if (d.dead) return;
+    var tree = d.type === "tree";
+    if (tree && p.fromEnemy) return; /* nepriateľské strely stromy nezastavia */
+    var dx = d.x - x, dz = d.z - z;
+    var r = reach + (tree ? d.radius : (d.w + d.d) / 2 + 1);
+    if (dx * dx + dz * dz > r * r) return;
+    if (tree) projNear.trees.push(d); else projNear.building = true;
+  });
+  if (!p.fromEnemy) props.forEach(function (pr) {
+    var pos = pr.mesh.getAbsolutePosition();
+    var dx = pos.x - x, dz = pos.z - z, r = reach + 1.1;
+    if (dx * dx + dz * dz <= r * r) projNear.props.push(pr);
+  });
+}
 function updateProjectiles(dt) {
-  var groundH = terrainH(G.px, G.pz);
   for (var pi = projectiles.length - 1; pi >= 0; pi--) {
     var p = projectiles[pi];
     p.t += dt; p.life -= dt;
@@ -433,135 +458,150 @@ function updateProjectiles(dt) {
         isPpc ? 0.3 : 0.7, 0.7, isPpc ? undefined : "standard");
     }
     if (p.grav) p.vel.y -= p.grav * dt;
-    var stepLen = p.vel.length() * dt;
-    p.mesh.position.addInPlace(p.vel.scale(dt));
-    if (p.vel.length() > 0.01) p.mesh.lookAt(p.mesh.position.add(p.vel));
-    if (p.minRange) {
-      p.traveled += stepLen;
-      if (!p.armed && p.traveled >= p.minRange) p.armed = true;
-    }
-    var pArmed = p.minRange ? !!p.armed : true;
-    var pp = p.mesh.position, ph = terrainH(pp.x, pp.z), hit = false;
-    var wKey = p.kind === "missile" ? "lrm" : p.kind === "srm" ? "srm"
-      : p.kind === "ac" ? "ac10" : p.kind;
-    if (pp.y <= ph + .2) {
-      hit = true;
-      if (p.fromEnemy) sndNearImpact(pp, wKey);
-      if (pArmed) {
-        explodeFx(pp.x, ph + .4, pp.z, p.kind === "missile" ? .8 : .6, false);
-        addCrater(pp.x, pp.z, p.kind === "missile" ? 2.4 : 1.6);
-        if (!p.fromEnemy) {
-          G.destructibles.forEach(function (d) {
-            if (!d.dead && Math.hypot(d.x - pp.x, d.z - pp.z) < d.radius + 2.4)
-              damageObject(d, p.dmg * .7, pp);
-          });
-          G.enemies.slice().forEach(function (e) {
-            if (Math.hypot(e.x - pp.x, e.z - pp.z) < 4.5)
-              damageEnemy(e, p.dmg * .7,
-                new B.Vector3(e.x, terrainH(e.x, e.z) + 3.4, e.z), "torso", wKey);
-          });
-          props.slice().forEach(function (pr) {
-            var prp = pr.mesh.getAbsolutePosition();
-            if (Math.hypot(prp.x - pp.x, prp.z - pp.z) < 4.5)
-              propDamage(pr, p.dmg * .7, new B.Vector3(prp.x - pp.x, 0, prp.z - pp.z).normalize(), pp);
-          });
-          (G.convoy || []).forEach(function (v) {
-            if (!v.dead && Math.hypot(v.x - pp.x, v.z - pp.z) < 5)
-              damageConvoy(v, p.dmg * .7, true, pp);
-          });
-        } else if (Math.hypot(G.px - pp.x, G.pz - pp.z) < 5) {
-          damagePlayer(p.dmg * .7, pp.x, pp.z, wKey, p.level || 0, pp.clone(), p.attacker);
-        }
-      } else explodeFx(pp.x, ph + .4, pp.z, .3, false);
-    }
-    if (!hit && !p.fromEnemy) {
-      if (pArmed) {
-        for (var ei = 0; ei < G.enemies.length; ei++) {
-          var e2 = G.enemies[ei], eb2 = terrainH(e2.x, e2.z), hitE = false;
-          if (e2.fallen && e2.ref.fall) {
-            var fx2 = e2.x + e2.ref.fall.dir.x * e2.barTop * .8,
-                fz2 = e2.z + e2.ref.fall.dir.z * e2.barTop * .8;
-            var abx = fx2 - e2.x, abz = fz2 - e2.z;
-            var tt = clamp(((pp.x - e2.x) * abx + (pp.z - e2.z) * abz) /
-              Math.max(.01, abx * abx + abz * abz), 0, 1);
-            hitE = Math.hypot(pp.x - (e2.x + abx * tt), pp.z - (e2.z + abz * tt)) < 2.6 &&
-              pp.y > eb2 - .4 && pp.y < eb2 + 3.2;
-          } else {
-            hitE = Math.hypot(e2.x - pp.x, e2.z - pp.z) < 2.9 &&
-              pp.y > eb2 - .4 && pp.y < eb2 + e2.barTop + .5;
-          }
-          if (hitE) { damageEnemy(e2, p.dmg, pp.clone(), null, wKey); hit = true; break; }
-        }
+    var speed = p.vel.length(), frameLen = speed * dt;
+    if (speed > 0.01) p.mesh.lookAt(p.mesh.position.add(p.vel));
+    collectProjNear(p, frameLen);
+    var steps = Math.max(1, Math.ceil(frameLen / PROJ_STEP));
+    var move = p.vel.scale(dt / steps), hit = false;
+    for (var si = 0; si < steps && !hit; si++) {
+      p.mesh.position.addInPlace(move);
+      if (p.minRange) {
+        p.traveled += frameLen / steps;
+        if (!p.armed && p.traveled >= p.minRange) p.armed = true;
       }
-      if (!hit && pArmed) {
-        for (var vi2 = 0; vi2 < (G.convoy || []).length; vi2++) {
-          var vv = G.convoy[vi2];
-          if (!vv.dead && Math.hypot(vv.x - pp.x, vv.z - pp.z) < 3.4 &&
-              pp.y > terrainH(vv.x, vv.z) - .4 && pp.y < terrainH(vv.x, vv.z) + 4.4) {
-            damageConvoy(vv, p.dmg, true, pp.clone()); hit = true; break;
-          }
-        }
-      }
-      if (!hit) {
-        var bd = pointInBuilding(pp.x, pp.y, pp.z, .25);
-        if (bd) {
-          if (pArmed) damageObject(bd, p.dmg, pp);
-          explodeFx(pp.x, pp.y, pp.z, pArmed ? .5 : .3, false);
-          hit = true;
-        }
-      }
-      if (!hit) {
-        for (var di = 0; di < G.destructibles.length; di++) {
-          var d2 = G.destructibles[di];
-          if (!d2.dead && d2.type === "tree" &&
-              Math.hypot(d2.x - pp.x, d2.z - pp.z) < d2.radius &&
-              pp.y < terrainH(d2.x, d2.z) + 7) {
-            if (pArmed) damageObject(d2, p.dmg, pp);
-            explodeFx(pp.x, pp.y, pp.z, pArmed ? .5 : .3, false);
-            hit = true; break;
-          }
-        }
-      }
-      if (!hit && pArmed) {
-        for (var qi = 0; qi < props.length; qi++) {
-          var pr2 = props[qi], prp2 = pr2.mesh.getAbsolutePosition();
-          if (Math.hypot(prp2.x - pp.x, prp2.z - pp.z) < 1.1 &&
-              Math.abs(prp2.y - pp.y) < 1.3) {
-            propDamage(pr2, p.dmg, p.vel.clone().normalize(), pp);
-            explodeFx(pp.x, pp.y, pp.z, .45, false);
-            hit = true; break;
-          }
-        }
-      }
-    }
-    if (!hit && p.fromEnemy) {
-      var bdE = pointInBuilding(pp.x, pp.y, pp.z, .25);
-      if (bdE) {
-        if (G.mission.id === "protect") damageObject(bdE, p.dmg, pp, true, p.attacker);
-        sndNearImpact(pp, wKey);
-        explodeFx(pp.x, pp.y, pp.z, .5, false); hit = true;
-      }
-    }
-    if (!hit && p.fromEnemy) {
-      for (var vi3 = 0; vi3 < (G.convoy || []).length; vi3++) {
-        var ve = G.convoy[vi3];
-        if (!ve.dead && Math.hypot(ve.x - pp.x, ve.z - pp.z) < 3.4 &&
-            pp.y > terrainH(ve.x, ve.z) - .4 && pp.y < terrainH(ve.x, ve.z) + 4.4) {
-          damageConvoy(ve, p.dmg, false, pp.clone(), p.attacker); hit = true; break;
-        }
-      }
-    }
-    if (!hit && p.fromEnemy && Math.hypot(G.px - pp.x, G.pz - pp.z) < 3.4 &&
-        pp.y < groundH + 6.6 && pp.y > groundH - .4) {
-      damagePlayer(p.dmg, p.ox, p.oz, wKey, p.level || 0, pp.clone(), p.attacker);
-      explodeFx(pp.x, pp.y, pp.z, .5, false);
-      hit = true;
+      hit = projectileHit(p);
     }
     if (hit || p.life < 0) {
       p.mesh.dispose(false, false); /* materiály projektilov sú zdieľané z cache */
       projectiles.splice(pi, 1);
     }
   }
+}
+/* Zásah strely v jej aktuálnom bode: spôsobí škodu a vráti true, keď
+   strela končí. Okolie jej pripraví collectProjNear(). */
+function projectileHit(p) {
+  var pArmed = p.minRange ? !!p.armed : true;
+  var pp = p.mesh.position, ph = terrainH(pp.x, pp.z), hit = false;
+  var wKey = p.kind === "missile" ? "lrm" : p.kind === "srm" ? "srm"
+    : p.kind === "ac" ? "ac10" : p.kind;
+  if (pp.y <= ph + .2) {
+    hit = true;
+    if (p.fromEnemy) sndNearImpact(pp, wKey);
+    if (pArmed) {
+      explodeFx(pp.x, ph + .4, pp.z, p.kind === "missile" ? .8 : .6, false);
+      addCrater(pp.x, pp.z, p.kind === "missile" ? 2.4 : 1.6);
+      if (!p.fromEnemy) {
+        G.destructibles.forEach(function (d) {
+          if (!d.dead && Math.hypot(d.x - pp.x, d.z - pp.z) < d.radius + 2.4)
+            damageObject(d, p.dmg * .7, pp);
+        });
+        G.enemies.slice().forEach(function (e) {
+          if (Math.hypot(e.x - pp.x, e.z - pp.z) < 4.5)
+            damageEnemy(e, p.dmg * .7,
+              new B.Vector3(e.x, terrainH(e.x, e.z) + 3.4, e.z), "torso", wKey);
+        });
+        props.slice().forEach(function (pr) {
+          var prp = pr.mesh.getAbsolutePosition();
+          if (Math.hypot(prp.x - pp.x, prp.z - pp.z) < 4.5)
+            propDamage(pr, p.dmg * .7, new B.Vector3(prp.x - pp.x, 0, prp.z - pp.z).normalize(), pp);
+        });
+        (G.convoy || []).forEach(function (v) {
+          if (!v.dead && Math.hypot(v.x - pp.x, v.z - pp.z) < 5)
+            damageConvoy(v, p.dmg * .7, true, pp);
+        });
+      } else if (Math.hypot(G.px - pp.x, G.pz - pp.z) < 5) {
+        damagePlayer(p.dmg * .7, pp.x, pp.z, wKey, p.level || 0, pp.clone(), p.attacker);
+      }
+    } else explodeFx(pp.x, ph + .4, pp.z, .3, false);
+  }
+  if (!hit && !p.fromEnemy) {
+    if (pArmed) {
+      for (var ei = 0; ei < G.enemies.length; ei++) {
+        var e2 = G.enemies[ei], hitE = false;
+        if (Math.hypot(e2.x - pp.x, e2.z - pp.z) > 2.9 + (e2.fallen ? e2.barTop : 0)) continue;
+        var eb2 = terrainH(e2.x, e2.z);
+        if (e2.fallen && e2.ref.fall) {
+          var fx2 = e2.x + e2.ref.fall.dir.x * e2.barTop * .8,
+              fz2 = e2.z + e2.ref.fall.dir.z * e2.barTop * .8;
+          var abx = fx2 - e2.x, abz = fz2 - e2.z;
+          var tt = clamp(((pp.x - e2.x) * abx + (pp.z - e2.z) * abz) /
+            Math.max(.01, abx * abx + abz * abz), 0, 1);
+          hitE = Math.hypot(pp.x - (e2.x + abx * tt), pp.z - (e2.z + abz * tt)) < 2.6 &&
+            pp.y > eb2 - .4 && pp.y < eb2 + 3.2;
+        } else {
+          hitE = Math.hypot(e2.x - pp.x, e2.z - pp.z) < 2.9 &&
+            pp.y > eb2 - .4 && pp.y < eb2 + e2.barTop + .5;
+        }
+        if (hitE) { damageEnemy(e2, p.dmg, pp.clone(), null, wKey); hit = true; break; }
+      }
+    }
+    if (!hit && pArmed) {
+      for (var vi2 = 0; vi2 < (G.convoy || []).length; vi2++) {
+        var vv = G.convoy[vi2];
+        if (!vv.dead && Math.hypot(vv.x - pp.x, vv.z - pp.z) < 3.4 &&
+            pp.y > terrainH(vv.x, vv.z) - .4 && pp.y < terrainH(vv.x, vv.z) + 4.4) {
+          damageConvoy(vv, p.dmg, true, pp.clone()); hit = true; break;
+        }
+      }
+    }
+    if (!hit && projNear.building) {
+      var bd = pointInBuilding(pp.x, pp.y, pp.z, .25);
+      if (bd) {
+        if (pArmed) damageObject(bd, p.dmg, pp);
+        explodeFx(pp.x, pp.y, pp.z, pArmed ? .5 : .3, false);
+        hit = true;
+      }
+    }
+    if (!hit) {
+      for (var di = 0; di < projNear.trees.length; di++) {
+        var d2 = projNear.trees[di];
+        if (!d2.dead &&
+            Math.hypot(d2.x - pp.x, d2.z - pp.z) < d2.radius &&
+            pp.y < terrainH(d2.x, d2.z) + 7) {
+          if (pArmed) damageObject(d2, p.dmg, pp);
+          explodeFx(pp.x, pp.y, pp.z, pArmed ? .5 : .3, false);
+          hit = true; break;
+        }
+      }
+    }
+    if (!hit && pArmed) {
+      for (var qi = 0; qi < projNear.props.length; qi++) {
+        var pr2 = projNear.props[qi], prp2 = pr2.mesh.getAbsolutePosition();
+        if (Math.hypot(prp2.x - pp.x, prp2.z - pp.z) < 1.1 &&
+            Math.abs(prp2.y - pp.y) < 1.3) {
+          propDamage(pr2, p.dmg, p.vel.clone().normalize(), pp);
+          explodeFx(pp.x, pp.y, pp.z, .45, false);
+          hit = true; break;
+        }
+      }
+    }
+  }
+  if (!hit && p.fromEnemy && projNear.building) {
+    var bdE = pointInBuilding(pp.x, pp.y, pp.z, .25);
+    if (bdE) {
+      if (G.mission.id === "protect") damageObject(bdE, p.dmg, pp, true, p.attacker);
+      sndNearImpact(pp, wKey);
+      explodeFx(pp.x, pp.y, pp.z, .5, false); hit = true;
+    }
+  }
+  if (!hit && p.fromEnemy) {
+    for (var vi3 = 0; vi3 < (G.convoy || []).length; vi3++) {
+      var ve = G.convoy[vi3];
+      if (!ve.dead && Math.hypot(ve.x - pp.x, ve.z - pp.z) < 3.4 &&
+          pp.y > terrainH(ve.x, ve.z) - .4 && pp.y < terrainH(ve.x, ve.z) + 4.4) {
+        damageConvoy(ve, p.dmg, false, pp.clone(), p.attacker); hit = true; break;
+      }
+    }
+  }
+  if (!hit && p.fromEnemy && Math.hypot(G.px - pp.x, G.pz - pp.z) < 3.4) {
+    var groundH = terrainH(G.px, G.pz);
+    if (pp.y < groundH + 6.6 && pp.y > groundH - .4) {
+      damagePlayer(p.dmg, p.ox, p.oz, wKey, p.level || 0, pp.clone(), p.attacker);
+      explodeFx(pp.x, pp.y, pp.z, .5, false);
+      hit = true;
+    }
+  }
+  return hit;
 }
 
 /* ---------- poškodenie nepriateľa ---------- */
@@ -842,7 +882,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, lampIdx, ramFrom) {
 function jamPlayerTorso() {
   var severe = Math.random() < .15;
   G.torsoJam = severe ? (Math.random() < .5 ? -1 : 1) * torsoLimit() : G.torso;
-  showMsg(severe ? T.combat_pas_zniceny : T.combat_pas_zaseknuty_2, "MIER MECHOM (A/D)");
+  showMsg(severe ? T.combat_pas_zniceny : T.combat_pas_zaseknuty_2, T.combat_mier_mechom_a_d);
   tone(120, .35, "sawtooth", .09, 55); noiseBurst(.25, 500, .18);
 }
 /* Zóna zásahu do tvojho mecha podľa bodu dopadu: vysoko = kokpit,
@@ -1140,7 +1180,7 @@ function updateMechCollisions(dt) {
    Splnenie oboch odomkne špeciálny mech (mechUnlocked).
    Ciele značia jantárové majáky vo svete aj značky na minimape. */
 function makeBeacon(x, z, hex) {
-  var mat = new B.StandardMaterial("beaconMat", scene);
+  var mat = ownWorldMat(new B.StandardMaterial("beaconMat", scene));
   mat.emissiveColor = B.Color3.FromHexString(hex || "#ffb000");
   mat.diffuseColor = new B.Color3(0, 0, 0);
   mat.alpha = 0.3; mat.disableLighting = true; mat.disableDepthWrite = true;
@@ -1231,31 +1271,31 @@ function gameOver(won) {
     sndMechDown(null, G.mech.tons);
   }
   commitDriver(won);
-  var secs = Math.round((Date.now() - G.startT) / 1000);
+  var secs = Math.round(G.elapsed); /* herný čas: pauza sa nepočíta */
   document.getElementById("endTitle").textContent = won ? T.combat_misia_splnena
     : G.loseReason === "city" ? T.combat_mesto_padlo
     : G.loseReason === "convoy" ? T.combat_konvoj_strateny : T.combat_mech_zniceny;
   document.getElementById("endTitle").style.color = won ? "var(--amber)" : "var(--red)";
   document.getElementById("endStats").innerHTML =
-    (won ? T.combat_ciel_splneny_velitelstvo_je_spokojne_hangar_menej_po
-      : G.loseReason === "city"
-        ? T.combat_nova_bana_padla_z_mesta_stoji_uz_len + (G.cityTotal - G.cityLost) +
-          " z " + G.cityTotal + T.combat_budov_utocnikov_treba_zastavit_skor_nez_sa_dostanu_k
-      : G.loseReason === "convoy"
-        ? T.combat_z_konvoja_zostalo_len + G.convoyAlive + T.combat_vozidlo_zaloha_pri_ceste_urobila_svoje_nabuduce_chod
-      : won && G.mission.id === "convoy"
+    (won && G.mission.id === "convoy"
         ? T.combat_konvoj_je_v_mestecku + G.convoyAlive + T.combat_4_vozidiel_dovezenych +
           G.convoyAlive * 100 + T.combat_bodov_zaloha_pri_ceste_to_skusala_nevyslo_jej_to
+      : won ? T.combat_ciel_splneny_velitelstvo_je_spokojne_hangar_menej_po
+      : G.loseReason === "city"
+        ? T.combat_nova_bana_padla_z_mesta_stoji_uz_len + (G.cityTotal - G.cityLost) +
+          T.combat_z + G.cityTotal + T.combat_budov_utocnikov_treba_zastavit_skor_nez_sa_dostanu_k
+      : G.loseReason === "convoy"
+        ? T.combat_z_konvoja_zostalo_len + G.convoyAlive + T.combat_vozidlo_zaloha_pri_ceste_urobila_svoje_nabuduce_chod
         : T.combat_tvoj + G.mech.name + T.combat_zostal_v_udoli_ako_pamatnik_nabuduce_menej_hrdinstva) +
     T.combat_cas_v_boji + Math.floor(secs / 60) + ":" + ("0" + secs % 60).slice(-2) + "</b><br>" +
-    T.combat_znicene_mechy + G.kills + "</b> · Budovy: <b>" + G.bldDestroyed +
-    "</b> · Stromy: <b>" + G.treesDestroyed + "</b><br>" +
+    T.combat_znicene_mechy + G.kills + T.combat_budovy + G.bldDestroyed +
+    T.combat_stromy + G.treesDestroyed + "</b><br>" +
     T.combat_zostavajuci_pancier + Math.max(0, Math.round(G.hp / G.hpMax * 100)) + " %</b><br><br>" +
-    "★ Body za misiu: <b>" + G.score + "</b>" +
-    (G.winBonus ? T.combat_vratane_bonusu + G.winBonus + " za splnenie a pancier)" : "") + "<br>" +
+    T.combat_body_za_misiu + G.score + "</b>" +
+    (G.winBonus ? T.combat_vratane_bonusu + G.winBonus + T.combat_za_splnenie_a_pancier : "") + "<br>" +
     (G.justUnlocked ? T.combat_novy_mech_catapult_v_hangari_je_odomknuty : "") +
     T.combat_profil + DRIVER.name + ": <b>" + DRIVER.points + T.combat_bodov_hodnost +
-    driverRank(DRIVER.points).name + "</b> · rekord misie <b>" +
+    driverRank(DRIVER.points).name + T.combat_rekord_misie +
     (DRIVER.byMission[G.mission.id] || 0) + "</b>" +
     (G.killerName ? T.combat_zabil_ta_pilot + G.killerName + "</b>." : "") +
     pilotEndStatsHtml();

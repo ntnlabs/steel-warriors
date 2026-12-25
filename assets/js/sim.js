@@ -1442,7 +1442,7 @@ function updateHealthBars(dt) {
         + ["", " II", " III"][w.level || 0] + " " + Math.round(w.int) + "%"
         + (w.ammo != null ? "·" + w.ammo : "");
     }).join(" · ");
-    var stats = wline + "<br>NOHY " + legsPct + "% · "
+    var stats = wline + "<br>" + T.sim_nohy + legsPct + "% · "
       + (e.overheated ? T.input_offline : T.input_teplo + Math.round(e.heat || 0) + "%") +
       (lampTotal && lampAlive < lampTotal ? " · 🔦 " + lampAlive + "/" + lampTotal : "") +
       (e.fallen ? T.sim_padnuty : e.torsoJam ? T.sim_pas_2 : "");
@@ -1483,7 +1483,7 @@ function updateHUD(dt, inWater) {
   var hl = document.getElementById("heatLabel");
   hl.innerHTML = (G.overheated ? T.sim_offline : heatPct >= 80 ? T.sim_teplo : T.input_teplo) +
     Math.round(heatPct) + " %" +
-    (inWater ? ' <span style="color:var(--cyan);font-size:11px">· VODA +50 %</span>' : "");
+    (inWater ? ' <span style="color:var(--cyan);font-size:11px">· ' + T.input_voda_50 + '</span>' : "");
   hl.style.color = G.overheated || heatPct >= 90 ? "var(--red)" : heatPct >= 60 ? "var(--amber)" : "var(--text)";
   document.getElementById("warn").textContent = G.power === "off"
     ? T.sim_vypnuty_pasivny_radar + playerPassive() + " M"

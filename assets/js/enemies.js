@@ -396,8 +396,8 @@ function routePointAt(sDist) {
 function buildConvoyWorld() {
   G.convoy = []; G.convoyAlive = 4; G.convoyProgress = 0;
   if (!MAP.route) return;
-  var asphalt = pbr("convoyRoad", "#33373b", 0.95, 0);
-  var lineMat = emissive("convoyLine", "#d8c26a", 0.35);
+  var asphalt = worldMat("convoyRoad", function (n) { return pbr(n, "#33373b", 0.95, 0); });
+  var lineMat = worldMat("convoyLine", function (n) { return emissive(n, "#d8c26a", 0.35); });
   for (var i = 0; i < MAP.route.length - 1; i++) {
     var a = MAP.route[i], b = MAP.route[i + 1];
     var len = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -433,10 +433,10 @@ function buildConvoyWorld() {
     }
     part(box(null, "truckChassis", 3.2, 0.7, 7.6, 0, 1.0, 0, MAT.dark), true);
     part(box(null, "truckCab", 3.0, 1.75, 2.1, 0, 2.05, 2.65,
-      pbr("truckCab" + vi, cargoCols[vi], 0.55, 0.35)), true);
+      worldMat("truckCab" + vi, function (n) { return pbr(n, cargoCols[vi], 0.55, 0.35); })), true);
     part(box(null, "truckGlass", 2.7, 0.75, 0.12, 0, 2.45, 3.72, MECH.glass), false);
     part(box(null, "truckCargo", 3.35, 2.65, 4.7, 0, 2.5, -1.25,
-      pbr("truckCargo" + vi, cargoCols[(vi + 1) % 4], 0.8, 0.1)), true);
+      worldMat("truckCargo" + vi, function (n) { return pbr(n, cargoCols[(vi + 1) % 4], 0.8, 0.1); })), true);
     part(box(null, "truckStripe", 3.4, 0.28, 4.75, 0, 3.55, -1.25, MAT.lampAmber), false);
     [-1, 1].forEach(function (side) {
       [2.55, -2.55].forEach(function (wz) {

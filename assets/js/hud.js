@@ -128,12 +128,12 @@ function buildWeapHUD(){
   document.getElementById("weapRows").innerHTML=G.loadout.map(function(w,i){
     var wd=WEAPONS[w];
     if(!wd)return "<div class='wrow dead' id='wr_"+i+"'><span>"+(i+1)+" · "+slotMountLabel(i,G.mech)+"</span><span class='st' id='ws_"+i+T.hud_prazdny_span_class_cd_id_wc+i+"'>—</span></div>";
-    return "<div class='wrow' id='wr_"+i+"'><span><span class='grp g"+((G.groups[i]||0)+1)+"'>SK"+((G.groups[i]||0)+1)+"</span>"+(i+1)+" · "+slotSideLabel(i)+" "+wd.name+" Mk "+"I II III".split(" ")[G.upg[i]]+"</span><span class='st' id='ws_"+i+"'>OK</span><span class='cd' id='wc_"+i+"'>READY</span></div>";
+    return "<div class='wrow' id='wr_"+i+"'><span><span class='grp g"+((G.groups[i]||0)+1)+"'>"+T.hud_sk+((G.groups[i]||0)+1)+"</span>"+(i+1)+" · "+slotSideLabel(i)+" "+wd.name+T.hud_mk+"I II III".split(" ")[G.upg[i]]+"</span><span class='st' id='ws_"+i+"'>OK</span><span class='cd' id='wc_"+i+"'>"+T.sim_ready+"</span></div>";
   }).join("");
   /* kompaktná mobilná verzia toho istého panela: skupina + integrita každej zbrane */
   document.getElementById("mobWeapRows").innerHTML=G.loadout.map(function(w,i){
     if(!w)return "<div class='wrow dead' id='mw_"+i+"'><span>"+slotSideLabel(i)+T.hud_prazdny_span_class_st_id_ms+i+"'>—</span><span class='cd' id='mc_"+i+"'>—</span></div>";
-    return "<div class='wrow' id='mw_"+i+"'><span><span class='grp g"+((G.groups[i]||0)+1)+"'>SK"+((G.groups[i]||0)+1)+"</span>"+slotSideLabel(i)+" "+(WSHORT[w]||WEAPONS[w].name)+"</span><span class='st' id='ms_"+i+"'>OK</span><span class='cd' id='mc_"+i+"'>READY</span></div>";
+    return "<div class='wrow' id='mw_"+i+"'><span><span class='grp g"+((G.groups[i]||0)+1)+"'>"+T.hud_sk+((G.groups[i]||0)+1)+"</span>"+slotSideLabel(i)+" "+(WSHORT[w]||WEAPONS[w].name)+"</span><span class='st' id='ms_"+i+"'>OK</span><span class='cd' id='mc_"+i+"'>"+T.sim_ready+"</span></div>";
   }).join("");
   /* čipy zbraní na displeji vlastného mecha v kokpite: názov + integrita, farba podľa stavu */
   document.getElementById("mfdOwnWeaps").innerHTML=G.loadout.map(function(w,i){
@@ -165,7 +165,7 @@ function updateRocketAmmoHUD(){
 function updateObjective(){
   if(!G)return;
   document.getElementById("objPill").innerHTML="<b>"+G.mission.name+"</b><br><span class='g'>"+G.mission.obj(G)+"</span>";
-  document.getElementById("scorePill").innerHTML="★ BODY <b>"+(G.score||0)+"</b><br>MECHY <b>"+G.kills+"</b> · BUDOVY <b>"+G.bldDestroyed+"</b> · STROMY <b>"+G.treesDestroyed+"</b>";
+  document.getElementById("scorePill").innerHTML=T.hud_body+(G.score||0)+T.hud_mechy+G.kills+T.hud_budovy+G.bldDestroyed+T.hud_stromy+G.treesDestroyed+"</b>";
 }
 function showMsg(t,sub,ms){
   var el=document.getElementById("msgCenter"); el.innerHTML=t+(sub?"<small>"+sub+"</small>":"");

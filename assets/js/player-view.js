@@ -44,10 +44,8 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
     if (playerEmitters.fire) playerEmitters.fire.dispose(false);
     playerEmitters = { smoke: null, fire: null, anchor: null };
   }
-  if (playerRefs && playerRefs.lamps) playerRefs.lamps.forEach(function (l) {
-    if (l.lensMat) l.lensMat.dispose(); /* vlastný materiál šošovky */
-  });
   mechRoot.getChildren().slice().forEach(function (ch) { ch.dispose(false, false); });
+  disposeMechMats(playerRefs); /* klony a šošovky starého mecha */
   var refs = buildMech(def, loadoutMapOf(def, loadoutArr), true);
   refs.root.parent = mechRoot;
   refs.root.position.set(0, 0, 0);
@@ -115,7 +113,7 @@ function toggleBloom() {
   var b = document.getElementById("rtxBtn");
   b.textContent = bloomOn ? T.playerview_bloom_on : T.playerview_bloom_off;
   b.classList.toggle("rtx-on", bloomOn);
-  showMsg(T.playerview_bloom + (bloomOn ? "ON" : T.playerview_off), "", 1200);
+  showMsg(T.playerview_bloom + (bloomOn ? T.playerview_on : T.playerview_off), "", 1200);
   sndClick();
 }
 /* ZOOM — len kým držíš: klávesa Z, stredné tlačidlo kolieska myši
@@ -664,7 +662,7 @@ function syncLightsBtn() {
     return;
   }
   var frac = total && alive < total ? " " + alive + "/" + total : "";
-  b.textContent = T.playerview_svetla + frac + (on ? " ON" : " OFF");
+  b.textContent = T.playerview_svetla + frac + " " + (on ? T.playerview_on : T.playerview_off);
   b.className = "hudbtn" + (on ? " lights-on" : "");
   b.setAttribute("aria-pressed", on ? "true" : "false");
 }

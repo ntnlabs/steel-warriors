@@ -10,7 +10,25 @@
    lesy), grafika je z laboratória: PBR materiály s procedurálnymi
    textúrami, shader voda, tiene a Havok props. */
 var worldRoot = null, terrainMesh = null, waterMesh = null, waterMat = null, cloudGroup = null;
-var starMesh = null, moonMesh = null, worldAggs = [], facadeMats = [];
+var starMesh = null, moonMesh = null, worldAggs = [];
+
+/* Materiály sveta majú dva režimy, aby sa pri reštarte misie nehromadili:
+   - worldMat(): vzhľad je v každej misii rovnaký a za hry sa nemení —
+     vyrobí sa raz a ďalšie misie ho použijú znova (stromy, strechy,
+     fasády, dvere, cesta konvoja). Nikdy sa neničí.
+   - ownWorldMat(): patrí jednej misii (závisí od mapy alebo sa za hry
+     mení — obloha, voda, fasáda konkrétneho domu). cleanupWorld() ho
+     zničí; textúru zničí len vtedy, keď ju materiál dostal ako vlastnú. */
+var worldMatCache = {};
+function worldMat(name, make) {
+  if (!worldMatCache[name]) worldMatCache[name] = make(name);
+  return worldMatCache[name];
+}
+function ownWorldMat(mat, ownTexture) {
+  mat._own = true;
+  if (ownTexture) mat._ownTexture = ownTexture;
+  return mat;
+}
 
 function detailTexture() {
   var dt = new B.DynamicTexture("groundDetail", { width: 512, height: 512 }, scene, true);
@@ -53,7 +71,6 @@ function facadeMaterial(baseHex, seed) {
   m.albedoTexture = dt; m.roughness = 0.88; m.metallic = 0.04;
   m.maxSimultaneousLights = MAX_SIM_LIGHTS;
   m.emissiveTexture = dt; m.emissiveColor = new B.Color3(0.06, 0.05, 0.04);
-  facadeMats.push(m);
   return m;
 }
 function cityRoadTexture() {
@@ -95,7 +112,6 @@ function cityRoadTexture() {
 
 function buildWorld() {
   worldRoot = node(null, "worldRoot", 0, 0, 0);
-  facadeMats = [];
   G.destructibles = []; G.craters = []; G.anims = [];
   G.cityTotal = 0; G.cityLost = 0;
 
@@ -142,6 +158,7 @@ function buildWorld() {
   terrainMesh.useVertexColors = true;
   var terrainMat = new B.PBRMaterial("terrainMat", scene);
   terrainMat.albedoTexture = detailTexture();
+  ownWorldMat(terrainMat, terrainMat.albedoTexture);
   terrainMat.roughness = 0.96; terrainMat.metallic = 0;
   terrainMat.maxSimultaneousLights = MAX_SIM_LIGHTS;
   terrainMesh.material = terrainMat;
@@ -172,7 +189,7 @@ function buildWorld() {
   var wet = B.MeshBuilder.CreateDisc("lakeWet", { radius: 1, tessellation: 56 }, scene);
   wet.scaling.set(MAP.lake.rx * 1.07, MAP.lake.rz * 1.07, 1);
   wet.rotation.x = -Math.PI / 2; wet.position.set(MAP.lake.x, 0.68, MAP.lake.z);
-  var wetMat = new B.PBRMaterial("wetMat", scene);
+  var wetMat = ownWorldMat(new B.PBRMaterial("wetMat", scene));
   wetMat.albedoColor = B.Color3.FromHexString("#8a7355"); wetMat.roughness = 0.6;
   wetMat.maxSimultaneousLights = MAX_SIM_LIGHTS;
   wet.material = wetMat; wet.isPickable = false; wet.parent = worldRoot;
@@ -201,6 +218,7 @@ function buildWorld() {
        uniforms: ["worldViewProjection", "world", "time", "sunDir", "sunCol", "deep", "skyCol", "cameraPosition"],
        needAlphaBlending: true });
   waterMat.backFaceCulling = false;
+  ownWorldMat(waterMat);
   waterMat.setFloat("time", 0);
   waterMesh = B.MeshBuilder.CreateDisc("lake", { radius: 1, tessellation: 64 }, scene);
   waterMesh.scaling.set(MAP.lake.rx, MAP.lake.rz, 1);
@@ -219,6 +237,7 @@ function buildWorld() {
   roads.position.set(MAP.city.x, 1.42, MAP.city.z);
   var roadMat = new B.StandardMaterial("roadMat", scene);
   roadMat.diffuseTexture = cityRoadTexture();
+  ownWorldMat(roadMat, roadMat.diffuseTexture);
   roadMat.useAlphaFromDiffuseTexture = true;
   roadMat.specularColor = new B.Color3(0.08, 0.08, 0.08);
   roadMat.maxSimultaneousLights = MAX_SIM_LIGHTS;
@@ -228,7 +247,7 @@ function buildWorld() {
   }
 
   /* vzdialené hory + oblaky + hviezdy + mesiac */
-  var hillMat = pbr("hillMat", "#71806e", 1, 0);
+  var hillMat = worldMat("hillMat", function (n) { return pbr(n, "#71806e", 1, 0); });
   for (i = 0; i < 14; i++) {
     var a = i / 14 * Math.PI * 2 + Math.sin(i * 7.3) * 0.14, r = Math.max(MAP.w, MAP.d) / 2 + 150 + (i % 4) * 42;
     var hill = B.MeshBuilder.CreateCylinder("hill" + i, {
@@ -240,7 +259,7 @@ function buildWorld() {
     hill.freezeWorldMatrix();
   }
   cloudGroup = node(worldRoot, "clouds", 0, 0, 0);
-  var cloudMat = new B.StandardMaterial("cloudMat", scene);
+  var cloudMat = ownWorldMat(new B.StandardMaterial("cloudMat", scene));
   cloudMat.diffuseColor = new B.Color3(1, 1, 1);
   cloudMat.emissiveColor = new B.Color3(0.85, 0.87, 0.9);
   cloudMat.alpha = 0.2; cloudMat.disableLighting = true;
@@ -257,7 +276,7 @@ function buildWorld() {
     }
     cl.userData = { v: .55 + Math.random() * .8 };
   }
-  var starMat = new B.StandardMaterial("starMat", scene);
+  var starMat = ownWorldMat(new B.StandardMaterial("starMat", scene));
   starMat.emissiveColor = new B.Color3(1, 1, 1);
   starMat.diffuseColor = new B.Color3(0, 0, 0);
   starMat.alpha = 0; starMat.disableLighting = true;
@@ -270,7 +289,7 @@ function buildWorld() {
     starMesh.thinInstanceAdd(mtx);
   }
   starMesh.thinInstanceRefreshBoundingInfo();
-  var moonMat = new B.StandardMaterial("moonMat", scene);
+  var moonMat = ownWorldMat(new B.StandardMaterial("moonMat", scene));
   moonMat.emissiveColor = B.Color3.FromHexString("#dfe9ff");
   moonMat.diffuseColor = new B.Color3(0, 0, 0);
   moonMat.alpha = 0; moonMat.disableLighting = true; moonMat.backFaceCulling = false;
@@ -285,13 +304,17 @@ function buildWorld() {
 
 function buildVegetation() {
   var leafMats = ["#699c46", "#77aa50", "#5d8f3e", "#86b95e"].map(function (hex, i) {
-    return panelMaterial("leaf" + i, hex, 9100 + i * 17, 0.92, 0.0, { size: 128, panels: false, wear: 0.04, edge: false });
+    return worldMat("leaf" + i, function (n) {
+      return panelMaterial(n, hex, 9100 + i * 17, 0.92, 0.0, { size: 128, panels: false, wear: 0.04, edge: false });
+    });
   });
   var pineMats = ["#4c8a50", "#58985c", "#437c48"].map(function (hex, i) {
-    return panelMaterial("pine" + i, hex, 9200 + i * 19, 0.94, 0.0, { size: 128, panels: false, wear: 0.04, edge: false });
+    return worldMat("pine" + i, function (n) {
+      return panelMaterial(n, hex, 9200 + i * 19, 0.94, 0.0, { size: 128, panels: false, wear: 0.04, edge: false });
+    });
   });
-  var snowMat = pbr("snowTop", "#e8f0f6", 0.85, 0);
-  var cactusMat = pbr("cactus", "#4f8a4a", 0.8, 0);
+  var snowMat = worldMat("snowTop", function (n) { return pbr(n, "#e8f0f6", 0.85, 0); });
+  var cactusMat = worldMat("cactus", function (n) { return pbr(n, "#4f8a4a", 0.8, 0); });
   /* stromy: výrazne viac než predtým a v lesných zhlukoch mimo mesta —
      asi 60 % vzoriek padá okolo centier lesov mapy, zvyšok rovnomerne */
   var areaK = MAP.w * MAP.d / 1000;
@@ -384,7 +407,8 @@ function buildVegetation() {
     G.destructibles.push(entry);
   }
   /* kríky, trsy a skaly — dekorácia, skaly sú priestrelne pevné */
-  var bushMats = [leafMats[0], leafMats[2], pbr("dryBush", "#b59a5e", 0.95, 0)];
+  var bushMats = [leafMats[0], leafMats[2],
+    worldMat("dryBush", function (n) { return pbr(n, "#b59a5e", 0.95, 0); })];
   for (var bs = 0; bs < Math.min(IS_MOBILE ? 95 : 145, areaK * 0.42); bs++) {
     var bx = (Math.random() * 2 - 1) * (MAP.w / 2 - 16), bz = (Math.random() * 2 - 1) * (MAP.d / 2 - 16), bh = terrainH(bx, bz);
     if (bh < 1.05 || bh > 10) continue;
@@ -410,11 +434,20 @@ function buildVegetation() {
 
 function buildBuildings() {
   var facadeCols = ["#8a7a5e", "#7a6248", "#94876a", "#6e7a84", "#86684e", "#9a8a6c", "#74866e", "#8f7458"];
-  var facades = facadeCols.map(function (hex, i) { return facadeMaterial(hex, 7300 + i * 131); });
-  var roofMats = ["#7a3f2e", "#4a4a50", "#5d4a38", "#6e3a30"].map(function (hex, i) {
-    return panelMaterial("roof" + i, hex, 7400 + i * 37, 0.9, 0.05, { size: 128, wear: 0.7 });
+  var facades = facadeCols.map(function (hex, i) {
+    return worldMat("facade" + i, function () { return facadeMaterial(hex, 7300 + i * 131); });
   });
-  var trimMat = pbr("bldTrim", "#3f3a36", 0.8, 0.1);
+  var roofMats = ["#7a3f2e", "#4a4a50", "#5d4a38", "#6e3a30"].map(function (hex, i) {
+    return worldMat("roof" + i, function (n) {
+      return panelMaterial(n, hex, 7400 + i * 37, 0.9, 0.05, { size: 128, wear: 0.7 });
+    });
+  });
+  var trimMat = worldMat("bldTrim", function (n) { return pbr(n, "#3f3a36", 0.8, 0.1); });
+  var tankMat = worldMat("tankMat", function (n) { return pbr(n, "#6e5a44", 0.85, 0.1); });
+  var doorMat = worldMat("doorMat", function (n) { return pbr(n, "#3a2e24", 0.7, 0.1); });
+  var awnMats = ["#b03a2e", "#2e6e8a", "#3a7a44"].map(function (hex, i) {
+    return worldMat("awnMat" + i, function (n) { return pbr(n, hex, 0.8, 0); });
+  });
   function building(x, z, w, hh, d, isCity) {
     var y = terrainH(x, z);
     var grp = node(worldRoot, "building", x, y - 0.35, z);
@@ -436,7 +469,8 @@ function buildBuildings() {
         rx: mesh.rotation.x, ry: mesh.rotation.y, rz: mesh.rotation.z });
       return mesh;
     }
-    var bodyMat = cloneMatShared(facades[Math.floor(Math.random() * facades.length)], "facadeC");
+    /* dom má vlastný klon fasády: v noci svieti a po kolapse očernie sám */
+    var bodyMat = ownWorldMat(cloneMatShared(facades[Math.floor(Math.random() * facades.length)], "facadeC"));
     var body = part(box(null, "bldBody", w, hh, d, 0, hh / 2, 0, bodyMat), true);
     entry.body = body; entry.bodyMat = bodyMat;
     part(box(null, "plinth", w + .35, .7, d + .35, 0, .35, 0, trimMat), false);
@@ -453,12 +487,11 @@ function buildBuildings() {
     }
     if (Math.random() < .3)
       part(cyl(null, "roofTank", 1.3, 1.5, 1.5, -w * .28, hh + 1.05, d * .22,
-        pbr("tankMat", "#6e5a44", 0.85, 0.1), 0, 0, 0, 12), false);
+        tankMat, 0, 0, 0, 12), false);
     part(box(null, "door", 1.15, 2.15, .12, -w * .22, 1.08, d / 2 + .06,
-      pbr("doorMat", "#3a2e24", 0.7, 0.1)), false);
-    var awnCols = ["#b03a2e", "#2e6e8a", "#3a7a44"];
+      doorMat), false);
     part(box(null, "awning", 2.3, .12, 1.0, -w * .22, 2.42, d / 2 + .5,
-      pbr("awnMat", awnCols[Math.floor(Math.random() * 3)], 0.8, 0), .35), false);
+      awnMats[Math.floor(Math.random() * 3)], .35), false);
     if (Math.random() < .45) {
       part(cyl(null, "lampPole", 3.4, 0.12, 0.16, w / 2 + 1.1, 1.7, d / 2 + 1.1, MAT.dark, 0, 0, 0, 8), false);
       var lamp = B.MeshBuilder.CreateSphere("lampHead", { diameter: .34, segments: 10 }, scene);
@@ -835,9 +868,21 @@ function cleanupWorld() {
   debrisBodies.forEach(function (d) { if (d.agg) d.agg.dispose(); d.mesh.dispose(); });
   debrisBodies = [];
   pendingBooms = []; pendingWeaponBooms = [];
-  /* len meshe — fasády/terén/stromy zdieľajú materiály a textúry s cache,
-     dispose(false, true) by ich zabil pre ďalšiu misiu */
-  if (worldRoot) { worldRoot.dispose(false, false); worldRoot = null; }
+  /* len meshe — fasády/stromy zdieľajú materiály a textúry s cache,
+     dispose(false, true) by ich zabil pre ďalšiu misiu. Vlastné (_own)
+     materiály tejto misie sa pozbierajú vopred a zničia po meshoch. */
+  if (worldRoot) {
+    var ownMats = new Set();
+    worldRoot.getChildMeshes(false).forEach(function (m) {
+      if (m.material && m.material._own) ownMats.add(m.material);
+    });
+    worldRoot.dispose(false, false); worldRoot = null;
+    ownMats.forEach(function (m) {
+      if (m._ownTexture) m._ownTexture.dispose();
+      m.dispose();
+    });
+  }
+  waterMat = null;
   terrainMesh = null; waterMesh = null; cloudGroup = null;
   starMesh = null; moonMesh = null;
 }

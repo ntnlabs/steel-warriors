@@ -164,7 +164,11 @@ addEventListener("mouseup",function(e){ if(!sawPointerMouse)mouseFireUp(e); });
 document.addEventListener("mouseleave",resetMouseLast);
 document.addEventListener("mouseout",function(e){ if(!e.relatedTarget)resetMouseLast(); });
 document.addEventListener("pointerout",function(e){ if(!e.relatedTarget)resetMouseLast(); });
-addEventListener("blur",function(){ resetMouseLast(); if(G){G.firing=false;G.firing2=false;} zoomSrc.key=false; zoomSrc.wheel=false; zoomSrc.btn=false; });
+/* Okno stratilo fokus (Alt+Tab): keyup ani mouseup už nepríde, preto
+   sa pustí všetko držané — inak mech po návrate kráča a strieľa sám. */
+addEventListener("blur",function(){ resetMouseLast();
+  if(G){ G.keys={}; G.firing=G.firing2=G.alphaFire=false; G.torsoTouch=0; G.pitchTouch=0; G.joy.x=0; G.joy.y=0; }
+  zoomSrc.key=false; zoomSrc.wheel=false; zoomSrc.btn=false; });
 document.addEventListener("visibilitychange",function(){ if(document.hidden)resetMouseLast(); });
 addEventListener("wheel",function(e){ if(!G||!G.running||G.paused||G.over||IS_MOBILE)return;
   /* počas držaného zoomu koliesko mení priblíženie, inak ako doteraz sklon */

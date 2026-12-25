@@ -148,11 +148,11 @@ var PILOT_COMBOS = {
   "TIGER":    { label: T.pilots_laserova_stena,   mounts: { armR: "laser", armL: "laser", shoulderR: "lrm" } },
   "VLK":      { label: T.pilots_vlci_lov,         mounts: { armR: "laser", armL: "srm", shoulderR: "lrm" } },
   "MEDVEĎ":   { label: T.pilots_strazna_veza,     mounts: { armR: "ac10", armL: "laser", shoulderR: "lrm" } },
-  "BULLS-EYE":    { label: "JEDNA RANA",       mounts: { armR: "ppc", armL: "mg" } },
+  "BULLS-EYE":    { label: T.pilots_jedna_rana,       mounts: { armR: "ppc", armL: "mg" } },
   "ICE":      { label: T.pilots_chladna_palba,    mounts: { armR: "ac10", armL: "ac10", shoulderR: "lrm" } },
   "ROCKET-MAN": { label: T.pilots_dvojity_lrm,      mounts: { armR: "lrm", armL: "srm", shoulderR: "lrm" } },
   "RYS":      { label: T.pilots_dvojity_srm,      mounts: { armR: "laser", armL: "srm", shoulderR: "srm" } },
-  "KLADIVO":  { label: "BARANIDLO",        mounts: { armR: "ac10", armL: "mg", shoulderR: "srm", shoulderL: "srm" } },
+  "KLADIVO":  { label: T.pilots_baranidlo,        mounts: { armR: "ac10", armL: "mg", shoulderR: "srm", shoulderL: "srm" } },
   "DOKTOR":   { label: T.pilots_chladna_palba,    mounts: { armR: "ac10", armL: "ac10", shoulderR: "lrm", shoulderL: "lrm" } },
   "GUNNER":    { label: T.pilots_tatatata,         mounts: { armR: "ac10", armL: "ac10", shoulderR: "mg", shoulderL: "mg" } },
   "GENERÁL":  { label: T.pilots_velitelsky_set,   mounts: { armR: "ppc", armL: "laser", shoulderR: "lrm", shoulderL: "srm" } },
@@ -329,8 +329,8 @@ function pilotStatNums(st) {
     + "<span class='hot'><b>" + st.wins + "–" + st.losses + T.pilots_vyhry_prehry
     + "<span><b>" + st.deaths + " / " + st.survived + T.pilots_padol_prezil
     + "<span class='hot'><b>" + st.kills + T.pilots_zabiti_ntn
-    + "<span><b>" + Math.round(st.dmgDealt) + "</b>DMG NTN</span>"
-    + "<span><b>" + Math.round(st.dmgTaken) + "</b>DMG PRIJAL</span>"
+    + "<span><b>" + Math.round(st.dmgDealt) + T.pilots_dmg_ntn
+    + "<span><b>" + Math.round(st.dmgTaken) + T.pilots_dmg_prijal
     + (st.objDmg > 0 ? "<span><b>" + Math.round(st.objDmg) + T.pilots_dmg_ciel : "")
     + "<span><b>" + st.shots + T.pilots_salv
     + "<span><b>" + st.overheats + T.pilots_prehriati;
@@ -353,8 +353,8 @@ function renderPilotStats() {
   var sum = played.length
     ? T.pilots_odohranych_misii + DRIVER.missions + "</b>"
       + (lw ? T.pilots_najviac_vyhier + lw.name + " (" + lw.v + ")</b>" : "")
-      + (lk ? " · zabil NTN <b>" + lk.name + " (" + lk.v + "×)</b>" : "")
-      + (ld ? T.pilots_najvacsia_hrozba + ld.name + " (" + Math.round(ld.v) + " DMG)</b>" : "")
+      + (lk ? T.pilots_zabil_ntn + lk.name + " (" + lk.v + "×)</b>" : "")
+      + (ld ? T.pilots_najvacsia_hrozba + ld.name + " (" + Math.round(ld.v) + T.pilots_dmg : "")
     : T.pilots_20_pilotov_caka_na_prvu_misiu_statistiky_sa_zacnu_pi;
   var html = "<button type='button' class='ps-toggle' id='pilotStatsToggle' aria-expanded='"
     + (pilotStatsOpen ? "true" : "false") + "'>"
@@ -463,7 +463,7 @@ function pilotEndStatsHtml() {
   }
   awards = awards.slice(0, 6);
   var awardsHtml = awards.length
-    ? "<div class='awards'><h3>★ OCENENIA BOJA</h3><div class='award-grid'>"
+    ? "<div class='awards'><h3>" + T.pilots_ocenenia_boja + "</h3><div class='award-grid'>"
       + awards.map(function (a) {
           return "<div class='award'><span class='a-title'>" + a[0]
             + "</span><span class='a-name'>" + a[1]
@@ -482,9 +482,9 @@ function pilotEndStatsHtml() {
       + (rec.boss ? T.pilots_golias : "")
       + " · " + (rec.alive ? T.pilots_prezil : T.pilots_padol)
       + "</span></div><div class='ps-nums'>"
-      + "<span><b>" + Math.round(rec.dmgDealt) + "</b>DMG NTN</span>"
+      + "<span><b>" + Math.round(rec.dmgDealt) + T.pilots_dmg_ntn
       + (rec.objDmg > 0 ? "<span><b>" + Math.round(rec.objDmg) + T.pilots_dmg_ciel : "")
-      + "<span><b>" + Math.round(rec.dmgTaken) + "</b>DMG PRIJAL</span>"
+      + "<span><b>" + Math.round(rec.dmgTaken) + T.pilots_dmg_prijal
       + "<span><b>" + rec.shots + " / " + rec.hits + T.pilots_salv_zasahov
       + (rec.overheats ? "<span class='hot'><b>" + rec.overheats + T.pilots_prehriati : "")
       + "<span class='hot'><b>" + st.missions + " · " + st.wins + "–" + st.losses

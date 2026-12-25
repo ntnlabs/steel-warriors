@@ -687,19 +687,22 @@ function matsFor(def) {
    Po zabití jedného nepriateľa tak ostatné mechy tej istej definície
    zbieleli alebo úplne zmizli (len nadpis — "cloak device") a hráčovi
    zbieleli zdieľané časti. Preto sa všade dispose-uje len mesh:
-   dispose(false, false). Klonované materiály sa zámerne neničia —
-   trosky (plateFall) ich ešte používajú a únik pár materiálov na
-   spawna je lacnejší než rozbitý render. Rovnako ParticleSystem:
+   dispose(false, false). Klonované materiály mecha uprace zvlášť
+   disposeMechMats() — len materiál, textúry zostávajú, a trosky, ktoré
+   ho ešte nesú, najprv dostanú zdieľaný originál. Rovnako ParticleSystem:
    dispose() predvolene ničí aj particleTexture, takže zdieľaný
    sparkTex by umrel po prvom výbuchu — volať dispose(false). */
 var cloneMatSeq = 0;
 function cloneMatShared(mat, name) {
+  /* textúry sa na chvíľu klonovania odpoja: clone() by inak z každej
+     vyrobil prázdnu kópiu, ktorú už nikto nepoužije ani nezničí */
+  var keys = ["albedoTexture", "bumpTexture", "metallicRoughnessTexture", "emissiveTexture",
+    "ambientTexture", "opacityTexture", "reflectionTexture", "refractionTexture",
+    "lightmapTexture", "diffuseTexture", "specularTexture"].filter(function (k) { return mat[k]; });
+  var shared = keys.map(function (k) { return mat[k]; });
+  keys.forEach(function (k) { mat[k] = null; });
   var c = mat.clone(name + "_" + (++cloneMatSeq));
-  ["albedoTexture", "bumpTexture", "metallicRoughnessTexture", "emissiveTexture",
-   "ambientTexture", "opacityTexture", "reflectionTexture", "refractionTexture",
-   "lightmapTexture", "diffuseTexture", "specularTexture"].forEach(function (k) {
-    if (mat[k] !== undefined) c[k] = mat[k];
-  });
+  keys.forEach(function (k, i) { mat[k] = shared[i]; c[k] = shared[i]; });
   c.alpha = mat.alpha;
   c.transparencyMode = mat.transparencyMode;
   c.maxSimultaneousLights = mat.maxSimultaneousLights || MAX_SIM_LIGHTS;
@@ -708,15 +711,24 @@ function cloneMatShared(mat, name) {
 var ppcLensMat = emissive("ppcLens", "#4db8ff", 1.9);
 var ppcCoilMat = emissive("ppcCoil", "#2a7fd4", 0.55);
 
+/* jeden materiál na farbu záblesku: mení sa len viditeľnosť a mierka meshu */
+var flashMatCache = {};
+function flashMat(color) {
+  var key = color.toHexString();
+  if (!flashMatCache[key]) {
+    var fm = new B.StandardMaterial("flashMat", scene);
+    fm.diffuseColor = new B.Color3(0, 0, 0);
+    fm.emissiveColor = color.scale(2.6);
+    fm.alpha = 0.85; fm.disableLighting = true;
+    flashMatCache[key] = fm;
+  }
+  return flashMatCache[key];
+}
 function muzzleFlash(parent, x, y, z, color, scale) {
   var fn = node(parent, "muzzleFlash", x, y, z);
-  var fm = new B.StandardMaterial("flashMat", scene);
-  fm.diffuseColor = new B.Color3(0, 0, 0);
-  fm.emissiveColor = color.scale(2.6);
-  fm.alpha = 0.85; fm.disableLighting = true;
   var cone = B.MeshBuilder.CreateCylinder("flashCone", { height: 1.25, diameterTop: 0.03, diameterBottom: 0.62, tessellation: 12 }, scene);
   cone.rotation.x = Math.PI / 2; cone.position.z = 0.55;
-  cone.material = fm; cone.parent = fn; cone.isPickable = false;
+  cone.material = flashMat(color); cone.parent = fn; cone.isPickable = false;
   var core = B.MeshBuilder.CreateSphere("flashCore", { diameter: 0.52, segments: 10 }, scene);
   core.material = MAT.tracer; core.parent = fn; core.isPickable = false;
   fn.scaling.set(scale, scale, scale);
@@ -842,6 +854,24 @@ function buildWeapon(kind, mount, side, mats, big) {
     muzzle.position.set(0, 0, 2.0);
   }
   return { muzzle: muzzle, flash: flash, node: w };
+}
+
+/* Zničí materiály, ktoré buildMech naklonoval pre jedného mecha (aj sklo
+   a šošovky lámp). Textúry sú zdieľané, tých sa nedotýka. Pláty a črepy
+   zo zničeného mecha ležia na zemi ešte pár sekúnd s jeho klonom —
+   dostanú preto zdieľaný materiál tej istej definície. */
+function disposeMechMats(refs) {
+  if (!refs || refs.matsDisposed) return;
+  refs.matsDisposed = true;
+  var base = matsFor(refs.def);
+  var own = Object.keys(refs.mats).filter(function (k) { return refs.mats[k] !== base[k]; });
+  debrisBodies.concat(effects).forEach(function (d) {
+    own.forEach(function (k) {
+      if (d.mesh.material === refs.mats[k]) d.mesh.material = base[k];
+    });
+  });
+  own.forEach(function (k) { refs.mats[k].dispose(); });
+  refs.lamps.forEach(function (l) { if (l.lensMat) l.lensMat.dispose(); });
 }
 
 function buildMech(def, loadoutOverride, cloneMats) {
