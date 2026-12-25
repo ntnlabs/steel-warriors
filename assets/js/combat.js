@@ -646,11 +646,12 @@ function projectileHit(p) {
 /* JEDNO pravidlo zásahových zón pre obe strany. ly = výška dopadu na
    mechovi prepočítaná na mech vysoký 7,7 (do 3,3 nohy, od 6,0 hlava),
    off = o koľko dráha strely míňa os mecha (v mierke 1): pody na
-   pleciach sú vo výške hlavy, ale hlava nie sú. meta = zasiahnutý diel;
-   bez neho (tesná minela, výbuch) sa hlava nepočíta. */
+   pleciach sú vo výške hlavy, ale hlava nie sú. meta = zasiahnutý diel:
+   zbraň a hlava platia vždy, aj keď hlava trčí dopredu; bez dielu
+   (tesná minela, výbuch) sa hlava nepočíta. */
 function bodyZone(ly, off, meta) {
   if (meta && meta.mount) return { zone: "weapon", mult: 1 };
-  if (ly >= 6.0 && meta && off <= 1.2) return { zone: "head", mult: 2 };
+  if (meta && (meta.part === "head" || (ly >= 6.0 && off <= 1.2))) return { zone: "head", mult: 2 };
   if (ly < 3.3) return { zone: "legs", mult: .6 };
   return { zone: "torso", mult: 1 };
 }
