@@ -40,9 +40,12 @@ var _hs0=hangarState(MECHS[selMech]);
 var loadout=_hs0.loadout, upgrades=_hs0.upgrades, groups=_hs0.groups; // groups: palebná skupina mountu (0 = SK1, 1 = SK2)
 var startHour=9.5, startCam=0; // 0 = za mechom, 1 = zhora, 2 = v kokpite (vyberá sa v hangári, v hre prepína C)
 
+/* Silueta na karte: všetky mechy sú rovnako vysoké (ART_H px), líšia sa
+   len proporciami. Skutočnú veľkosť ukáže až bojisko. */
+var ART_H=88;
 function mechArt(m){
- var b=m.build||{}, s=m.scale;
- var h=Math.round(38*s*(b.torsoH||1)), w=Math.round(34*s*(b.torsoW||1)), lh=Math.round(26*s*(b.legLen||1));
+ var b=m.build||{}, th=38*(b.torsoH||1), s=(ART_H-7)/(th+26*(b.legLen||1));
+ var h=Math.round(th*s), w=Math.round(34*s*(b.torsoW||1)), lh=ART_H-7-h;
  var stance=Math.round(w*.28*(b.stance||1)), legW=Math.max(6,Math.round(11*(b.legThick||1)));
  var arms=b.arms===false?"":'<div class="arm" style="left:-13px;width:10px;height:'+Math.round(h*.8*(b.armLen||1))+'px"></div>'
    +'<div class="arm" style="right:-13px;width:10px;height:'+Math.round(h*.8*(b.armLen||1))+'px"></div>';
