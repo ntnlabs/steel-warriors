@@ -578,7 +578,8 @@ function setBeams(refs, on) {
 function stabilizeLamps(refs, aimPitch, track) {
   if (!refs || !refs.lamps || !refs.torso) return;
   var torsoRot = refs.torso.rotation.x;
-  var torsoYaw = refs.torso.rotation.y;
+  /* voči smeru jazdy: panva sa pri úkroku natáča a trup to vyrovnáva */
+  var torsoYaw = refs.torso.rotation.y + (refs.gait ? refs.gait.yaw : 0);
   refs.lamps.forEach(function (l) {
     /* go: smer nôh — rig ruší otočenie veže a vonkajšie lampy sa
        rozvejarujú do prednej pologule (yawOff); sklon mieridla

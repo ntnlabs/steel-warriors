@@ -187,12 +187,9 @@ function updateSky() {
 
 /* ---------- animácia mecha (chôdza z laboratória) ---------- */
 /* ---------- chôdza: dlhý ťažký krok, nie slepačie krokovanie ----------
-   Rozkyv bedra rastie s rýchlosťou (tanh: pri pomalej chôdzi už
-   skoro plný krok, pri státí nula), koleno sa ohýba len vo švihu,
-   keď noha ide dopredu, a pri došľape je takmer rovné. Fáza sa
-   odvodzuje z dĺžky kroku a rýchlosti (gaitAdvance), takže chodidlo
-   v postoji stojí na zemi namiesto šmýkania; kadencia má strop
-   podľa tonáže, ťažký mech kráča pomaly a z veľkej výšky. */
+   Fáza sa odvodzuje z dĺžky kroku a rýchlosti (gaitAdvance), kadencia
+   má strop podľa tonáže: ťažký mech kráča pomaly a z veľkej výšky.
+   Kĺby nôh dopočíta stepLegs z miesta, kde má chodidlo stáť. */
 function gaitAmp(speed) { return 0.56 * Math.tanh(Math.abs(speed) / 3.2); }
 function gaitStride(refs, speed) {
   /* Podlaha rozkyvu 0,44 rad: bez nej dĺžka kroku pri pomalej chôdzi
@@ -219,33 +216,87 @@ function turnStepSpeed(yawRate, scale, moveSpeed) {
   var blend = 1 - clamp(Math.abs(moveSpeed) / 4, 0, 1) * 0.75;
   return yawRate * 3.2 * (scale || 1) * blend;
 }
+/* Nohy: chodidlo v postoji stojí na mieste a mech prejde ponad neho,
+   v prenose sa zdvihne a položí o krok ďalej. Bedro a koleno sa z toho
+   dopočítajú (dve kosti, koleno vždy dopredu), takže sa noha nešmýka
+   pri chôdzi, cúvaní, úkroku ani pri otáčaní na mieste.
+   go: move/side = rýchlosť dopredu/doprava (m/s), yaw = otáčanie
+   (rad/s), sag = pokles trupu vypnutého mecha.
+   Vracia natočenie panvy: pri úkroku sa nohy otočia do smeru chôdze. */
+function stepLegs(refs, phase, speed, dt, cr, limp, amp, go) {
+  var L1 = refs.thighLen, L2 = refs.shinLen, L = L1 + L2, scale = refs.gaitL / L;
+  var g = refs.gait || (refs.gait = { yaw: 0, dist: 0, turn: 0, duty: 0.62, on: 0 });
+  var sp = Math.abs(speed), perSec = Math.min(sp / gaitStride(refs, speed), refs.cadenceCap || 2.3);
+  var move = go.move || 0, side = go.side || 0, v = Math.hypot(move, side), dir = 0;
+  if (v > 0.1) {
+    /* smer nôh do strán; dozadu a pri zmene strany úkroku radšej cúvajú */
+    dir = Math.atan2(side, move);
+    var back = dir > 0 ? dir - Math.PI : dir + Math.PI;
+    if (Math.abs(dir) > 1.75 || (Math.abs(dir) > 1.39
+        && Math.abs(back - g.yaw) < Math.abs(dir - g.yaw))) { dir = back; v = -v; }
+  }
+  var k = Math.min(1, dt * 6), moving = sp > 0.02;
+  var dist = moving ? v / perSec / scale : 0, turn = moving ? (go.yaw || 0) / perSec : 0;
+  /* podiel kroku, keď je noha na zemi: pri behu menej než polovica */
+  var duty = clamp(0.52 * L / Math.max(0.01, Math.abs(dist) + refs.hipX * Math.abs(turn)), 0.3, 0.62);
+  g.yaw += (dir - g.yaw) * Math.min(1, dt * 4);
+  g.dist += (dist - g.dist) * k; g.turn += (turn - g.turn) * k;
+  g.duty += (duty - g.duty) * k; g.on += (Math.min(1, sp / 0.7) - g.on) * k;
+  g.step = Math.floor(phase / Math.PI + g.duty);
+  /* panva: v pokluse nižšie, aby noha dočiahla; pri chôdzi najvyššie
+     nad stojnou nohou, pri behu naopak v lete */
+  var roll = Math.sin(phase) * 0.06 * amp + limp * 0.07;
+  var twist = Math.cos(phase) * 0.055 * amp;
+  refs.pelvis.position.y = refs.pelvisY - 0.04
+    - Math.max(0, refs.pelvisY - 0.47 - 0.90 * L) * g.on * (1 - cr)
+    + (Math.abs(Math.cos(phase)) - 0.5) * 0.12 * g.on * clamp((g.duty - 0.42) / 0.08, -1, 1)
+    - limp * 0.16 - 0.85 * cr - (go.sag || 0);
+  refs.pelvis.rotation.z = roll;
+  refs.pelvis.rotation.y = g.yaw + twist;
+  var edge = g.duty * Math.PI;
+  [refs.legL, refs.legR].forEach(function (leg, i) {
+    var sd = i ? 1 : -1, ph = (phase + i * Math.PI) % (2 * Math.PI), at, lift = 0, pitch;
+    if (ph > Math.PI) ph -= 2 * Math.PI; else if (ph < -Math.PI) ph += 2 * Math.PI;
+    var way = 2 * g.duty * g.on * (g.dist - sd * refs.hipX * g.turn);
+    var heel = clamp(way / L, 0, 1);
+    if (Math.abs(ph) <= edge) { /* postoj */
+      var q = (ph / edge + 1) / 2;
+      at = 0.5 - q;
+      pitch = heel * (0.35 * Math.pow(Math.max(0, q - 0.55) / 0.45, 2)
+        - 0.16 * Math.max(0, 1 - q / 0.12));
+    } else { /* prenos */
+      var u = (ph > 0 ? ph - edge : ph + 2 * Math.PI - edge) / (2 * Math.PI - 2 * edge);
+      at = u * u * (3 - 2 * u) - 0.5;
+      lift = Math.sin(u * Math.PI) * 0.34 * g.on;
+      pitch = heel * (0.35 * (1 - u) * (1 - u) - 0.16 * u * u);
+    }
+    /* odraz cez špičku, došľap na pätu: členok sa pritom zdvihne */
+    var arm = refs.footLen * (pitch > 0 ? 1.3 : -0.65);
+    var h = refs.pelvis.position.y - 0.43 + sd * refs.hipX * roll - lift - arm * Math.sin(pitch);
+    var z = way * (at - 0.12) + sd * refs.hipX * twist + arm * (1 - Math.cos(pitch));
+    var d = clamp(Math.hypot(h, z), 0.4 * L, 0.995 * L);
+    var knee = Math.PI - Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1));
+    var hip = Math.atan2(-z, h) - Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    leg.hip.rotation.set(hip, clamp(2 * g.duty * g.on * g.turn, -1, 1) * at - twist, -roll);
+    leg.knee.rotation.x = knee;
+    leg.foot.rotation.x = pitch - hip - knee;
+  });
+  return g.yaw;
+}
+/* došľap: zvuk a prach presne vtedy, keď noha dopadne */
+function footfall(refs) {
+  var g = refs && refs.gait, hit = !!g && g.heard != null && g.step !== g.heard;
+  if (g) g.heard = g.step;
+  return hit;
+}
 function animateMech(refs, phase, speed, limp, torsoYaw, pitch, recoil, armRaise,
-    droopL, droopR, dt, crouch) {
+    droopL, droopR, dt, crouch, go) {
   if (!refs || !refs.legL) return;
   var cr = crouch || 0; /* čupnutie 0..1: bedrá dozadu, kolená ohnuté, panva dole */
   var amp = Math.tanh(Math.abs(speed) / 3.2) * (1 - limp * 0.45);
-  var hipAmp = 0.56 * amp, kneeAmp = 0.58 * amp;
   var swing = Math.sin(phase), swingR = -swing;
-  refs.legL.hip.rotation.x = refs.baseHip + swing * hipAmp - 0.34 * cr;
-  refs.legR.hip.rotation.x = refs.baseHip + swingR * hipAmp - 0.34 * cr;
-  /* koleno: ohyb len vo švihu (vrchol v strede prenosu nohy dopredu),
-     malý pružný ohyb pri došľape, inak noha v postoji nesie váhu rovná */
-  var flexL = Math.pow(Math.max(0, Math.sin(phase - Math.PI / 2)), 1.25);
-  var flexR = Math.pow(Math.max(0, Math.sin(phase + Math.PI / 2)), 1.25);
-  refs.legL.knee.rotation.x = refs.baseKnee + flexL * kneeAmp
-    + Math.pow(Math.max(0, -swing), 3) * 0.08 * amp + 0.62 * cr;
-  refs.legR.knee.rotation.x = refs.baseKnee + flexR * kneeAmp
-    + Math.pow(Math.max(0, swing), 3) * 0.08 * amp + 0.62 * cr;
-  /* chodidlo: drží sa zeme, na konci postoja sa odrazí špičkou */
-  refs.legL.foot.rotation.x = -(refs.legL.hip.rotation.x + refs.legL.knee.rotation.x) * 0.62
-    + Math.pow(Math.max(0, swing), 2) * 0.22 * amp;
-  refs.legR.foot.rotation.x = -(refs.legR.hip.rotation.x + refs.legR.knee.rotation.x) * 0.62
-    + Math.pow(Math.max(0, swingR), 2) * 0.22 * amp;
-  var bob = Math.abs(Math.cos(phase)) * 0.17 * amp;
-  refs.pelvis.position.y = refs.pelvisY - 0.12 + bob - limp * 0.16 - 0.85 * cr;
-  refs.pelvis.rotation.z = swing * 0.06 * amp + limp * 0.07;
-  refs.pelvis.rotation.y = Math.cos(phase) * 0.055 * amp; /* protirotácia panvy */
-  refs.torso.rotation.y = torsoYaw;
+  var pelvisYaw = stepLegs(refs, phase, speed, dt, cr, limp, amp, go || {});
+  refs.torso.rotation.y = torsoYaw - pelvisYaw; /* trup mieri nezávisle od nôh */
   refs.torso.rotation.x = refs.hunch - pitch + recoil + 0.10 * cr;
   refs.torso.rotation.z = Math.sin(phase + Math.PI / 2) * 0.028 * amp;
   if (refs.armL.shoulder) {
@@ -270,7 +321,6 @@ function emitterRates(ref, part, pct) {
 }
 
 /* ---------- hráč: pohyb, veža, teplo ---------- */
-var stepAcc = 0;
 function updatePlayer(dt) {
   var k = G.keys, mechDef = G.mech;
   /* power down/up: vypnutý mech nereaguje na nič; počas štartu už veža
@@ -402,12 +452,10 @@ function updatePlayer(dt) {
   /* chôdza + presľapovanie pri točení na mieste (A/D, joystick, WW):
      nohy sa hýbu a kroky znejú aj bez jazdy dopredu */
   var yawRate = dt > 0 ? (G.heading - heading0) / dt : 0;
-  var gaitSpeed = G.speed + turnStepSpeed(yawRate, mechDef.scale, G.speed);
+  var gaitSpeed = Math.abs(G.speed) + Math.abs(turnStepSpeed(yawRate, mechDef.scale, G.speed));
   G.gaitSpeed = gaitSpeed;
   G.walk += gaitAdvance(playerRefs, gaitSpeed, dt);
-  stepAcc += Math.abs(gaitSpeed) * dt;
-  if (stepAcc > gaitStride(playerRefs, gaitSpeed) && Math.abs(gaitSpeed) > 1.2) {
-    stepAcc = 0;
+  if (footfall(playerRefs) && gaitSpeed > 1.2) {
     var runAmt = clamp((Math.abs(G.speed) / Math.max(1, mechDef.speed * 0.25) - 1) / 0.5, 0, 1);
     sndStep(Math.min(1, Math.abs(gaitSpeed) / 8), inWater, runAmt);
     var bio = biomeAt(G.px, G.pz, groundH);
@@ -496,9 +544,7 @@ function updatePlayer(dt) {
   animateMech(playerRefs, G.walk, gaitSpeed, G.legWear, -G.torso,
     G.pitch - G.droop * 0.20, G.recoil, 0,
     1 - G.parts.la + G.droop * 0.85, 1 - G.parts.ra + G.droop * 0.85, dt,
-    G.crouchAmt);
-  if (playerRefs && playerRefs.pelvis)
-    playerRefs.pelvis.position.y -= G.droop * 0.22;
+    G.crouchAmt, { move: G.speed, yaw: yawRate, sag: G.droop * 0.22 });
   if (playerRefs && playerRefs.head)
     playerRefs.head.rotation.x = G.droop * 0.32;
   mech.weapons.forEach(function (w) {
@@ -842,7 +888,7 @@ function updateFallenFight(e, dt) {
   var targetYaw = inArc ? clamp(diff, -0.55, 0.55) : 0;
   f.yaw += clamp(targetYaw - f.yaw, -0.3 * dt, 0.3 * dt);
   f.raise += ((inArc ? 1 : 0) - f.raise) * Math.min(1, dt * 2.2);
-  e.refs.torso.rotation.y = f.yaw;
+  e.refs.torso.rotation.y = f.yaw - e.refs.pelvis.rotation.y;
   if (e.refs.armR.shoulder) e.refs.armR.shoulder.rotation.x = -0.55 * f.raise;
   if (e.refs.armL.shoulder) e.refs.armL.shoulder.rotation.x = -0.35 * f.raise;
   f.timer -= dt;
@@ -1235,15 +1281,10 @@ function updateEnemies(dt) {
       }
     });
     /* aj nepriateľ pri točení na mieste presľapuje a kroky mu znejú */
-    var gaitSpeed = mv + strafe * 0.45
-      + turnStepSpeed(dt > 0 ? dHead / dt : 0, e.esc, mv);
+    var yawRate = dt > 0 ? dHead / dt : 0;
+    var gaitSpeed = Math.hypot(mv, strafe) + Math.abs(turnStepSpeed(yawRate, e.esc, mv));
     e.walk += gaitAdvance(e.refs, gaitSpeed, dt);
-    e.stepAcc = (e.stepAcc || 0) + Math.abs(gaitSpeed) * dt;
-    if (Math.abs(gaitSpeed) > 1.2
-        && e.stepAcc > gaitStride(e.refs, gaitSpeed)) {
-      e.stepAcc = 0;
-      sndEnemyStep(e, gaitSpeed);
-    }
+    if (footfall(e.refs) && gaitSpeed > 1.2) sndEnemyStep(e, gaitSpeed);
     e.torsoAng += clamp(torsoTarget - e.torsoAng, -e.twistRate * dt, e.twistRate * dt);
     /* paľba len na trackingom držaný cieľ (2x senzor, na dohľad,
        nie cez hustý les); vzdialenosť potom rozhoduje dosah
@@ -1262,7 +1303,8 @@ function updateEnemies(dt) {
       -0.8, 0.8)) * 0.5; /* naklonenie do svahu */
     e.ref.x = e.x; e.ref.z = e.z; e.ref.heading = e.heading; e.ref.baseY = gy;
     animateMech(e.refs, e.walk + e.phase, gaitSpeed, e.legWear, e.torsoAng, 0,
-      e.flashT * 0.12, 0, 1 - e.parts.la, 1 - e.parts.ra, dt);
+      e.flashT * 0.12, 0, 1 - e.parts.la, 1 - e.parts.ra, dt, 0,
+      { move: mv, side: strafe, yaw: yawRate });
     var hpF = clamp(e.hp / e.maxHp, 0, 1);
     var tint = 0.45 + 0.55 * hpF;
     if (e.refs.mats) Object.keys(e.refs.mats).forEach(function (k) {

@@ -322,7 +322,9 @@ function updateFall(ref, dt) {
   refs.pivot.position.x = ref.x + f.dir.x * roll * 0.85 * ref.def.scale;
   refs.pivot.position.z = ref.z + f.dir.z * roll * 0.85 * ref.def.scale;
   /* končatiny sa lámu pod váhou — žiadna socha, žiadne vstávanie */
-  refs.torso.rotation.y = 0.16 * e * (f.dir.x >= 0 ? 1 : -1);
+  /* pád z úkroku: panva sa počas pádu dotočí pod trup */
+  refs.pelvis.rotation.y = (refs.gait ? refs.gait.yaw : 0) * (1 - e);
+  refs.torso.rotation.y = 0.16 * e * (f.dir.x >= 0 ? 1 : -1) - refs.pelvis.rotation.y;
   refs.torso.rotation.x = refs.hunch + 0.4 * e;
   refs.head.rotation.x = 0.52 * e;
   refs.head.rotation.z = 0.38 * e * (f.dir.x >= 0 ? -1 : 1);

@@ -1321,7 +1321,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     primarySide: primary ? primary.side : -1, primaryWeapon: primaryWeapon,
     weapons: weapons, builtByMount: builtByMount,
     headY: pelvisY + 0.48 + 3.12 * th, pelvisY: pelvisY,
-    thighLen: thighLen, shinLen: shinLen, hipX: hipX,
+    thighLen: thighLen, shinLen: shinLen, hipX: hipX, footLen: B_.foot,
     baseHip: baseHip, baseKnee: baseKnee, hunch: B_.hunch,
     /* svetová dĺžka nohy a strop kadencie (krokov/s) podľa tonáže:
        z nich sa počíta fáza kroku, aby nohy nešmýkali a nekrokali ako sliepka */
