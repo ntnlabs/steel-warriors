@@ -63,7 +63,7 @@ function updateTorsoDial(force) {
 }
 
 /* ---------- tabuľky v kokpite (3D, z laboratória) ---------- */
-function drawCockpitScreens3D(e) {
+function drawCockpitScreens3D(e) { /* e = G.targetView alebo null */
   if (typeof screenL === "undefined") return;
   var armorPct = Math.round(G.hp / G.hpMax * 100);
   var weapons = mech.weapons || [];
@@ -77,21 +77,21 @@ function drawCockpitScreens3D(e) {
   ];
   var targetRows, corner = "";
   if (e) {
-    var hp = e.hp / e.maxHp, cells = targetWeapons(e); /* zbrane po dve v riadku */
-    corner = Math.round(Math.hypot(e.x - G.px, e.z - G.pz)) + " m";
+    corner = e.dist;
     targetRows = [
-      [e.pilot ? e.pilot.name : T.sim_mech, e.name],
-      [T.armor, Math.max(0, Math.ceil(hp * 100)) + " %", hp < .35 ? "#ff7a5c" : undefined]
+      [e.pilot || T.sim_mech, e.name],
+      [T.armor, Math.ceil(e.hp * 100) + " %", e.hp < .35 ? "#ff7a5c" : undefined]
     ];
-    for (var ci = 0; ci < cells.length; ci += 2) targetRows.push(cells.slice(ci, ci + 2));
-    targetRows.push([T.sim_stav, targetState(e)]);
+    for (var ci = 0; ci < e.weapons.length; ci += 2) targetRows.push(e.weapons.slice(ci, ci + 2)); /* zbrane po dve v riadku */
+    targetRows.push([T.sim_stav, e.state, e.live ? undefined : "#ffb000"]);
   } else targetRows = [[T.sim_stav, T.input_bez_ciela],
     [T.input_senzor.trim(), playerSensorRange() + " m"]];
   /* jeden displej (Locust): s cieľom patrí celý cieľu, aj nadpisom */
   if (playerDef.cockpit.screens !== 1 || !e)
     drawScreen(screenL, playerDef.name, ownRows, playerDef.cockpit.accent);
   if (playerDef.cockpit.screens !== 1 || e)
-    drawScreen(playerDef.cockpit.screens === 1 ? screenL : screenR, T.sim_ciel, targetRows, "#ffa642", corner);
+    drawScreen(playerDef.cockpit.screens === 1 ? screenL : screenR, T.sim_ciel, targetRows,
+      e && !e.live ? "#8f7452" : "#ffa642", corner); /* bez kontaktu zašednutý */
 }
 var SKY_PRESETS=null;
 function skyPreset(h){
@@ -1557,7 +1557,7 @@ function updateHUD(dt, inWater) {
   updateCockpitMfd(dt);
   updateHealthBars(dt);
   updateTorsoDial(false);
-  paintStatRows("ar", G.parts, playerRefs);
+  paintStatRows("ar", G.parts, lampStats(playerRefs));
   paintDoll(ownDollRefs[0], ownDollParts());
   var armorPct = Math.round(G.hp / G.hpMax * 100);
   document.querySelector("#armorPanel h4").textContent = G.mech.name + " · " + armorPct + " %"; /* v čom idem — názov mecha priamo v paneli, aj v kokpite */

@@ -247,7 +247,7 @@ function updateCockpitMfd(dt){
   var ll=document.getElementById("cockLockLight");
   if(ll){ var nearD=1e9; G.enemies.forEach(function(en){ if(sensorContact(en))nearD=Math.min(nearD,Math.hypot(en.x-G.px,en.z-G.pz)); });
     ll.setAttribute("fill",nearD<18?"#ff4fd8":nearD<45?"#ffb000":"#3a4a5a"); }
-  var e=G.target; /* pickTarget: na koho mieriš, inak najbližší kontakt */
+  var view=G.targetView, e=view&&view.live?G.target:null; /* pickTarget */
   if(!e){
     txt("mfdTgtState",T.input_bez_ciela); txt("mfdTgtName",T.input_ziadny_kontakt);
     mfdBar("mfdTgtHpBar",0); txt("mfdTgtHpTxt","—");
@@ -257,7 +257,7 @@ function updateCockpitMfd(dt){
     txt("mfdTgtLaserTxt","—"); txt("mfdTgtAcTxt","—"); txt("mfdTgtLegsTxt","—"); txt("mfdTgtWaistTxt","—");
     paintDoll(tgtDollRefs,{head:0,ct:0,la:0,ra:0,wl:0,wr:0,waist:0,ll:0,rl:0});
     txt("mfdTgtNote",G.power==="off"?T.input_pasivny_radar+playerPassive()+" M":G.power==="boot"?T.input_start_reaktora:T.input_senzor+playerSensor()+" M");
-    drawCockpitScreens3D(null);
+    drawCockpitScreens3D(view);
     return;
   }
   var dist=Math.hypot(e.x-G.px,e.z-G.pz);
@@ -311,7 +311,7 @@ function updateCockpitMfd(dt){
   if(isRearArc(e.x,e.z,e.heading+(e.torsoAng||0),G.px,G.pz))notes.push(T.input_chrbat_vystaveny+fmtMult(e.rear||1.4));
   if(e.parts&&e.parts.head<.45)notes.push(T.input_hlava_kriticka);
   txt("mfdTgtNote",notes.join(" · "));
-  drawCockpitScreens3D(e);
+  drawCockpitScreens3D(view);
 }
 /* POWER DOWN / POWER UP — tlačidlo ⏻ hore vľavo alebo klávesa V.
    Vypnutý mech nerobí nič: zostane v polohe, v ktorej ho vypneš —

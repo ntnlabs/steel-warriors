@@ -114,38 +114,51 @@ function statRowsHTML(pre){
   return [[T.part_torso,"ct"],[T.hud_l_ruka,"la"],[T.hud_p_ruka,"ra"],[T.hud_l_noha,"ll"],[T.hud_p_noha,"rl"],[T.playerview_svetla,"lamp"]].map(function(r){
     return "<div class='arow'><span class='nm'>"+r[0]+"</span><span class='bar'><i id='"+pre+"_"+r[1]+"' style='width:100%'></i></span><span class='pct' id='"+pre+"p_"+r[1]+"'>100%</span></div>";}).join("");
 }
-function paintStatRows(pre,parts,refs){
+function lampStats(refs){
+  var all=refs&&refs.lamps?refs.lamps.length:0;
+  return {all:all,alive:all?lampAliveCount(refs):0,hp:all?lampHpFrac(refs):0};
+}
+function paintStatRows(pre,parts,lamps){
   function row(key,frac,txt,col){
     var bar=document.getElementById(pre+"_"+key), pct=document.getElementById(pre+"p_"+key);
     if(!bar||!pct)return;
     bar.style.width=Math.round(frac*100)+"%"; bar.style.background=col;
     if(pct.textContent!==txt)pct.textContent=txt;
-    pct.style.color=col;
+    pct.style.color=frac>0?col:"#ff5347"; /* zničená časť má v diagrame čiernu, číslo musí byť vidno */
   }
   ["ct","la","ra","ll","rl"].forEach(function(k){ row(k,parts[k],Math.round(parts[k]*100)+"%",partColor(parts[k])); });
   /* reflektory: pruh = zdravie lámp, údaj = živé/celkom */
-  var all=refs&&refs.lamps?refs.lamps.length:0, alive=all?lampAliveCount(refs):0, hp=all?lampHpFrac(refs):0;
-  row("lamp",hp,alive+"/"+all,!alive?"#ff5347":hp<.6?"#ffb000":"#ffe9a0");
+  row("lamp",lamps.hp,lamps.alive+"/"+lamps.all,!lamps.alive?"#ff5347":lamps.hp<.6?"#ffb000":"#ffe9a0");
 }
 function buildArmorHUD(){
   initDolls();
   document.getElementById("armorRows").innerHTML=statRowsHTML("ar");
   document.getElementById("targetRows").innerHTML=statRowsHTML("tg");
 }
-/* CIEĽ = mech, na ktorého mieriš. Drží sa, kým nezamieriš na iného
-   alebo kým ho nestratíš zo senzora; bez neho najbližší kontakt.
-   Spoločný pre panel cieľa aj pravý displej v kokpite. */
+/* CIEĽ = mech, na ktorého si naposledy zamieril; drží sa, kým nezamieriš
+   na iného. Kým si nezamieril na nikoho, je to najbližší kontakt.
+   G.targetView je to, čo o ňom vieš: bez kontaktu senzora ostáva
+   posledný známy stav (live: false). Spoločné pre panel cieľa aj
+   pravý displej v kokpite. */
 function pickTarget(){
-  var yaw=G.heading-G.torso, near=null, nd=1e9, aimed=null, bestOff=1e9, keep=false;
-  G.enemies.forEach(function(en){
-    if(!sensorContact(en))return;
-    var dx=en.x-G.px, dz=en.z-G.pz, d=Math.max(1,Math.hypot(dx,dz));
-    var off=Math.abs(Math.atan2(Math.sin(Math.atan2(dx,dz)-yaw),Math.cos(Math.atan2(dx,dz)-yaw)));
+  var yaw=G.heading-G.torso, near=null, nd=1e9, aimed=null, bestOff=1e9;
+  var seen=G.enemies.filter(sensorContact);
+  seen.forEach(function(en){
+    var dx=en.x-G.px, dz=en.z-G.pz, d=Math.max(1,Math.hypot(dx,dz)), a=Math.atan2(dx,dz)-yaw;
+    var off=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));
     if(d<nd){ nd=d; near=en; }
-    if(en===G.target)keep=true;
     if(off<.03+2.5/d&&off<bestOff){ bestOff=off; aimed=en; }
   });
-  G.target=aimed||(keep?G.target:near);
+  if(aimed)G.targetAimed=true;
+  if(aimed||!G.targetAimed)G.target=aimed||near;
+  var e=G.target, v=G.targetView;
+  if(!e){ G.targetView=null; return; }
+  if(seen.indexOf(e)>=0||(e.dead&&v&&v.e===e&&!v.dead))
+    G.targetView={ e:e, live:!e.dead, dead:e.dead, name:e.name, pilot:e.pilot?e.pilot.name:"", star:!!e.pilotMatch,
+      hp:e.dead?0:clamp(e.hp/e.maxHp,0,1), dist:e.dead?"":Math.round(Math.hypot(e.x-G.px,e.z-G.pz))+" m",
+      parts:Object.assign({},e.parts), doll:enemyDollParts(e), lamps:e.dead?v.lamps:lampStats(e.refs),
+      weapons:targetWeapons(e), state:e.dead?T.hud_ciel_zniceny:targetState(e) };
+  else if(v&&v.live){ v.live=false; v.dist=""; v.state=T.hud_ciel_bez_kontaktu; }
 }
 function targetWeapons(e){
   var names={laser:T.sim_las,ppc:"PPC",ac10:"AC",lrm:"LRM",srm:"SRM",mg:"MG"};
@@ -165,17 +178,17 @@ var tgtPanelT=0;
 function updateTargetPanel(dt){
   tgtPanelT-=dt; if(tgtPanelT>0)return; tgtPanelT=.12;
   pickTarget();
-  var e=G.target, box=document.getElementById("targetPanel");
-  box.hidden=!e;
-  document.getElementById("game").classList.toggle("has-target",!!e);
-  if(!e)return;
-  function txt(el,v){ if(el.textContent!==v)el.textContent=v; }
-  txt(box.querySelector("h4"),e.name+" · "+Math.max(0,Math.ceil(e.hp/e.maxHp*100))+" %");
-  txt(document.getElementById("targetInfo"),(e.pilotMatch?"★ ":"")+(e.pilot?e.pilot.name+" · ":"")
-    +Math.round(Math.hypot(e.x-G.px,e.z-G.pz))+" m");
-  paintStatRows("tg",e.parts,e.refs);
-  paintDoll(targetDollRefs,enemyDollParts(e));
-  var st=targetState(e), html=targetWeapons(e).concat(st==="OK"?[]:[["",st,"#ffb000"]]).map(function(w){
+  var v=G.targetView, box=document.getElementById("targetPanel");
+  box.hidden=!v;
+  document.getElementById("game").classList.toggle("has-target",!!v);
+  if(!v)return;
+  function txt(el,s){ if(el.textContent!==s)el.textContent=s; }
+  box.classList.toggle("lost",!v.live);
+  txt(box.querySelector("h4"),v.name+" · "+Math.ceil(v.hp*100)+" %");
+  txt(document.getElementById("targetInfo"),(v.star?"★ ":"")+[v.pilot,v.live?v.dist:v.state].filter(Boolean).join(" · "));
+  paintStatRows("tg",v.parts,v.lamps);
+  paintDoll(targetDollRefs,v.doll);
+  var html=v.weapons.concat(!v.live||v.state==="OK"?[]:[["",v.state,"#ffb000"]]).map(function(w){
     return "<span"+(w[2]?" style='color:"+w[2]+"'":"")+">"+(w[0]+" "+w[1]).trim()+"</span>";}).join("");
   var we=document.getElementById("targetWeaps");
   if(we._h!==html){ we._h=html; we.innerHTML=html; }
