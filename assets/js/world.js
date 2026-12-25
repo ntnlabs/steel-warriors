@@ -420,21 +420,44 @@ function buildVegetation() {
     bush.parent = worldRoot; bush.isPickable = false;
     bush.receiveShadows = true; bush.freezeWorldMatrix();
   }
-  for (var rk = 0; rk < Math.min(85, areaK * 0.24); rk++) {
-    var rx = (Math.random() * 2 - 1) * (MAP.w / 2 - 16), rz = (Math.random() * 2 - 1) * (MAP.d / 2 - 16), rh = terrainH(rx, rz);
-    if (rh < 1 || inCity(rx, rz, 2) || routeDist(rx, rz) < 8) continue;
-    /* medzi dvoma kameňmi vždy prejde aj najširší mech, inak by tvorili pascu */
-    if (G.rocks.some(function (o) { return Math.hypot(rx - o.x, rz - o.z) < 12; })) continue;
-    var rock = B.MeshBuilder.CreatePolyhedron("rock", { type: 2, size: .7 + Math.random() * 1.9 }, scene);
-    rock.position.set(rx, rh + .25, rz);
+  function addRock(x, z, size, lift) {
+    var rock = B.MeshBuilder.CreatePolyhedron("rock", { type: 2, size: size }, scene);
+    rock.position.set(x, terrainH(x, z) + .25 + lift, z);
     rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
     rock.scaling.y = .75; rock.material = MAT.rock; rock.parent = worldRoot;
     reg(rock, true, true, true);
     rock.freezeWorldMatrix();
-    /* pevná prekážka pre mechy (collideSolids): kruh o niečo menší než
-       obrys, lebo kameň je hranatý a pri zemi užší */
-    var rext = rock.getBoundingInfo().boundingBox.extendSizeWorld;
+    return rock.getBoundingInfo().boundingBox.extendSizeWorld;
+  }
+  /* G.rocks = pevné prekážky pre mechy (collideSolids): kruh o niečo
+     menší než obrys, lebo kameň je hranatý a pri zemi užší */
+  for (var rk = 0; rk < Math.min(85, areaK * 0.24); rk++) {
+    var rx = (Math.random() * 2 - 1) * (MAP.w / 2 - 16), rz = (Math.random() * 2 - 1) * (MAP.d / 2 - 16), rh = terrainH(rx, rz);
+    if (rh < 1 || inCity(rx, rz, 2) || routeDist(rx, rz) < 8) continue;
+    var rext = addRock(rx, rz, .7 + Math.random() * 1.9, 0);
     G.rocks.push({ x: rx, z: rz, r: (rext.x + rext.z) / 2 * 0.85 });
+  }
+  /* kopy skál, 2 až 4 na mapu: veľký balvan, veniec okolo neho a zopár
+     kameňov navrchu; pre pohyb sú jedna okrúhla prekážka */
+  var piles = 2 + Math.floor(Math.random() * 3);
+  for (var pt = 0; pt < 80 && piles > 0; pt++) {
+    var px = (Math.random() * 2 - 1) * (MAP.w / 2 - 60), pz = (Math.random() * 2 - 1) * (MAP.d / 2 - 60), ph = terrainH(px, pz);
+    if (ph < 1.05 || ph > 24 || inCity(px, pz, 14) || routeDist(px, pz) < 18 || lakeQ(px, pz) < 1.15) continue;
+    if (Math.hypot(px - MAP.start[0], pz - MAP.start[1]) < 45) continue;
+    if ((MAP.farms || []).some(function (f) { return Math.hypot(px - f[0], pz - f[1]) < 22; })) continue;
+    if (G.destructibles.some(function (d) { return Math.hypot(px - d.x, pz - d.z) < 8; })) continue; /* stromy */
+    piles--;
+    addRock(px, pz, 2.7, 0.4);
+    var ringN = 6 + Math.floor(Math.random() * 3), pa = Math.random() * 6;
+    for (var ri = 0; ri < ringN; ri++) {
+      var ra = pa + ri / ringN * Math.PI * 2, rd = 3 + Math.random() * 1.1;
+      addRock(px + Math.sin(ra) * rd, pz + Math.cos(ra) * rd, 1.1 + Math.random() * 0.8, 0);
+    }
+    for (var ti = 0; ti < 3; ti++) {
+      var ta = pa + 0.5 + ti * 2.1;
+      addRock(px + Math.sin(ta) * 1.5, pz + Math.cos(ta) * 1.5, 1 + Math.random() * 0.5, 2.6);
+    }
+    G.rocks.push({ x: px, z: pz, r: 4.8 });
   }
 }
 

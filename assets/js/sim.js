@@ -367,7 +367,7 @@ function updatePlayer(dt) {
     * (1 - 0.3 * G.crouchAmt);
   var run = (k["ShiftLeft"] || k["ShiftRight"]) && G.crouchAmt < 0.5 ? 1.5 : 1;
   var groundH = terrainH(G.px, G.pz);
-  var inWater = groundH < 0.75;
+  var inWater = isWater(G.px, G.pz);
   G.inWater = inWater; mech.inWater = inWater;
   /* čupiaci mech kráča o polovicu pomalšie — cena za menšiu signatúru */
   var targetSpeed = fwd * mechDef.speed * 0.25 * run * Math.max(0.38, 1 - G.legWear)
@@ -397,7 +397,7 @@ function updatePlayer(dt) {
     }
   });
   groundH = terrainH(G.px, G.pz);
-  inWater = groundH < 0.75; G.inWater = inWater;
+  inWater = isWater(G.px, G.pz); G.inWater = inWater;
 
   /* chôdza + presľapovanie pri točení na mieste (A/D, joystick, WW):
      nohy sa hýbu a kroky znejú aj bez jazdy dopredu */
@@ -411,7 +411,7 @@ function updatePlayer(dt) {
     var runAmt = clamp((Math.abs(G.speed) / Math.max(1, mechDef.speed * 0.25) - 1) / 0.5, 0, 1);
     sndStep(Math.min(1, Math.abs(gaitSpeed) / 8), inWater, runAmt);
     var bio = biomeAt(G.px, G.pz, groundH);
-    spawnDust(G.px, Math.max(groundH, WATER_Y), G.pz, inWater ? "water" : bio, 3, 1.2);
+    spawnDust(G.px, inWater ? WATER_Y : groundH, G.pz, inWater ? "water" : bio, 3, 1.2);
     if (inWater && waterMesh) {
       var ripple = B.MeshBuilder.CreateTorus("ripple",
         { diameter: 2.2, thickness: 0.07, tessellation: 28 }, scene);
@@ -584,7 +584,7 @@ function enemySpendShot(e, wp) {
 function updateEnemyHeat(e, dt) {
   var coolRate = e.overheated ? 16 : (e.def.heat || 14) * 0.5;
   coolRate *= (e.strat ? e.strat.coolingMul : 1) * (e.pilotMul || 1);
-  if (terrainH(e.x, e.z) < 0.75) coolRate *= 1.5; /* voda chladí aj nepriateľa, rovnaký prah ako hráč */
+  if (isWater(e.x, e.z)) coolRate *= 1.5; /* voda chladí aj nepriateľa, rovnaký prah ako hráč */
   e.heat = Math.max(0, e.heat - coolRate * dt);
   if (e.overheated && e.heat <= 28) {
     e.overheated = false;
@@ -789,7 +789,8 @@ function enemyFire(e, dist) {
     var toP = new B.Vector3(G.px - from.x, terrainH(G.px, G.pz) + 3.4 - from.y, G.pz - from.z);
     var along = B.Vector3.Dot(toP, dir);
     var perp = along > 0 ? toP.subtract(dir.scale(along)).length() : 999;
-    var blocked = segmentBuilding(from.x, from.z, G.px, G.pz);
+    var blocked = segmentBuilding(from.x, from.z, G.px, G.pz)
+      || (hit && hit.pickedMesh.name === "rock" && hit.distance < along); /* kameň kryje ako pred strelou */
     var pHit = (dist < 45 ? 0.55 : dist < 100 ? 0.42 : dist < 180 ? 0.34 : dist < 260 ? 0.27 : 0.22) + (e.ai ? e.ai.pHitAdd : 0)
       + (e.strat ? e.strat.pHitAdd : 0) + (e.pilotMatch ? 0.03 : 0)
       - (e.coverW || 0) * 0.05; /* stromy kryjú aj pred laserom */
@@ -1188,6 +1189,10 @@ function updateEnemies(dt) {
         : Math.sin(G.elapsed * 0.35 + e.phase) * 0.75 * e.twist;
     }
     if (e.torsoJam && e.state === "combat") headTarget -= e.torsoJamAng;
+    if (e.detourT > 0) { /* obchádzka: najprv od prekážky, potom popri nej */
+      e.detourT -= dt;
+      headTarget += e.detourDir * (e.detourT > 2 ? 2.1 : 1.2);
+    }
     var dh = ((headTarget - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     /* otáčanie nôh podľa štatistiky mecha presne ako u hráča
        (turn × 0,85, poškodené nohy spomaľujú rovnako); veža má
@@ -1202,6 +1207,20 @@ function updateEnemies(dt) {
     e.x = clamp(e.x + (efx * mv + erx * strafe) * dt, -MAP.w / 2 + 16, MAP.w / 2 - 16);
     e.z = clamp(e.z + (efz * mv + erz * strafe) * dt, -MAP.d / 2 + 16, MAP.d / 2 - 16);
     var pc = collideSolids(e.x, e.z, 1.7);
+    /* zaprel sa (kapsa medzi kameňmi, stena domu)? Nakráčal 5 m a skoro
+       sa nepohol: skúsi to bokom, nabudúce z druhej strany a väčším
+       oblúkom. Po snímkach sa to merať nedá, v kapse sa mech chveje. */
+    e.tryD = (e.tryD || 0) + Math.hypot(efx * mv + erx * strafe, efz * mv + erz * strafe) * dt;
+    if (pc[0] !== e.x || pc[1] !== e.z) e.tryHit = true;
+    if (e.tryD > 5 || e.detourT > 2) {
+      if (e.tryD > 5 && e.tryHit && Math.hypot(pc[0] - e.tryX, pc[1] - e.tryZ) < 1.5) {
+        e.detourN = G.elapsed - (e.detourAt || -99) < 20 ? Math.min(4, e.detourN + 1) : 0;
+        e.detourAt = G.elapsed;
+        e.detourT = 4.5 + e.detourN * 2;
+        e.detourDir = -(e.detourDir || e.strafeDir);
+      }
+      e.tryD = 0; e.tryHit = false; e.tryX = pc[0]; e.tryZ = pc[1];
+    }
     e.x = pc[0]; e.z = pc[1];
     G.destructibles.forEach(function (d) {
       if (d.dead || d.type !== "tree") return;
@@ -1249,8 +1268,9 @@ function updateEnemies(dt) {
     emitterRates(e.ref, "torso", hpF);
     if (Math.abs(mv) > 4 && Math.random() < dt * 1.6) {
       var eGround = terrainH(e.x, e.z);
-      spawnDust(e.x, Math.max(eGround, WATER_Y), e.z,
-        eGround < 0.75 ? "water" : biomeAt(e.x, e.z, eGround), 2, 1);
+      var eWater = isWater(e.x, e.z);
+      spawnDust(e.x, eWater ? WATER_Y : eGround, e.z,
+        eWater ? "water" : biomeAt(e.x, e.z, eGround), 2, 1);
     }
   }
 }

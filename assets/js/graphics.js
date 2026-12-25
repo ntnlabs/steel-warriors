@@ -557,6 +557,9 @@ function terrainH(x,z){
    1,9× mierku mecha, hlbšie už neklesá. Predtým boli chodidlá upnuté na
    0,55 m, tesne pod hladinou 0,78 m, a mech kráčal po vode ako Ježiš. */
 var WATER_Y = 0.78;
+/* Voda je len tam, kde je jazero: suchá priehlbina rovnako nízko je
+   stále súš. Jediné miesto, ktoré o tom rozhoduje. */
+function isWater(x, z) { return lakeQ(x, z) < 1 && terrainH(x, z) < 0.75; }
 function mechBaseY(x, z, scale) {
   return Math.max(terrainH(x, z), WATER_Y - 1.9 * (scale || 1));
 }
@@ -567,7 +570,7 @@ function mechBaseY(x, z, scale) {
    pre hráča aj nepriateľov. */
 function waterSpeedMul(x, z, scale) {
   var groundH = terrainH(x, z);
-  if (groundH >= 0.75) return 1;
+  if (!isWater(x, z)) return 1;
   var sc = scale || 1;
   var depthFrac = Math.min(1, Math.max(0, (WATER_Y - groundH) / (1.9 * sc)));
   var full = Math.min(0.95, Math.max(0.6, 0.38 + 0.42 * sc));

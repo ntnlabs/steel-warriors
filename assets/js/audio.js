@@ -1491,7 +1491,7 @@ function sndStep(vol, inWater, runAmt) {
 function sndEnemyStep(e, speed) {
   if (!audio() || !e || !e.def) return;
   var prof = stepProfile(e.def);
-  var inWater = terrainH(e.x, e.z) < 0.75;
+  var inWater = isWater(e.x, e.z);
   var pos = new B.Vector3(e.x, terrainH(e.x, e.z) + 1, e.z);
   var sp = spatial(pos);
   var range = 60 + (e.def.tons || 55) * 1.15;
