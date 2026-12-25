@@ -43,8 +43,8 @@ function spawnEnemy(x, z, alerted, opts) {
   var pilot = pickPilot(def, opts);
   var load = enemyLoadoutFor(def, pilot);
   var levels = enemyWeaponLevels(def, load.keys, cls, ai, opts, load.combo);
-  var levelByMount = {};
-  def.mounts.forEach(function (m, i) { levelByMount[m.id] = levels[i]; });
+  var levelByMount = {}, mountById = {};
+  def.mounts.forEach(function (m, i) { levelByMount[m.id] = levels[i]; mountById[m.id] = m; });
   var esc = opts.duel ? def.scale : def.scale * (0.92 + Math.random() * 0.16);
   var loadMap = {};
   def.mounts.forEach(function (m, i) {
@@ -127,7 +127,8 @@ function spawnEnemy(x, z, alerted, opts) {
     e.weapons.push({ type: type, key: w.weapon, int: 100, side: side,
       label: (WEAPONS[w.weapon] || {}).name || w.weapon.toUpperCase(),
       mount: w.mount, muzzle: w.muzzle, boom: false,
-      level: levelByMount[w.mount] || 0,
+      level: levelByMount[w.mount] || 0, reach: mountById[w.mount].reach || 1,
+      range: weaponRange(w.weapon, mountById[w.mount]),
       ammo: ammo0, ammoMax: ammo0, hot: false });
     weaponState[w.mount] = { weapon: w.weapon, part: w.part, side: w.side,
       node: w.node, muzzle: w.muzzle, label: w.label,

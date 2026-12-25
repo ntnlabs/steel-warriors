@@ -53,12 +53,15 @@ function aimRay() {
 }
 /* dosah zameriavača: musí stačiť aj na najdlhší dostrel (LRM na CATAPULTE 720 m) */
 var AIM_MAX = 760;
+/* za okrajom mapy už terén nie je vidieť: strela ani mieridlo sa oň neoprú */
+function onMap(x, z) { return Math.abs(x) <= MAP.w / 2 && Math.abs(z) <= MAP.d / 2; }
 function aimRange(from, dir) {
   /* analytický pochod lúča nad terénom — pickWithRay proti 28k
      trojuholníkom každý frame by bol zbytočne drahý */
   var prevD = 0, prevGap = from.y - terrainH(from.x, from.z);
   for (var d = 4; d <= AIM_MAX; d += 4) {
     var x = from.x + dir.x * d, y = from.y + dir.y * d, z = from.z + dir.z * d;
+    if (!onMap(x, z)) break;
     var gap = y - terrainH(x, z);
     if (gap <= 0) {
       var lo = prevD, hi = d;
@@ -71,13 +74,13 @@ function aimRange(from, dir) {
     }
     prevD = d; prevGap = gap;
   }
-  return 320;
+  return 0; /* do neba */
 }
 /* Vzdialenosť bodu zameriavača: najbližší priesečník mieridla
    s terénom, budovou, stromom alebo mechom (valec okolo trupu).
    Analyticky, bez pickWithRay — volá sa každý frame pre HUD aj pri
    každom výstrele pre konvergenciu, výsledok sa cachuje na frame. */
-var frameNo = 0, aimCache = { f: -1, d: 320, p: null };
+var frameNo = 0, aimCache = { f: -1, d: 320, p: null, sky: false };
 function rayCylDist(from, dir, cx, cz, r, y0, y1) {
   var ox = from.x - cx, oz = from.z - cz;
   var a = dir.x * dir.x + dir.z * dir.z;
@@ -96,7 +99,7 @@ function aimDist() {
   var ray = aimRay(), from = ray.from, dir = ray.dir;
   /* zameriavač aj číslo pod ním musia dosiahnuť celý dosah podu,
      inak lock na diaľku nikdy nepípne */
-  var best = clamp(aimRange(from, dir), 4, AIM_MAX);
+  var land = aimRange(from, dir), best = clamp(land || 320, 4, AIM_MAX);
   G.enemies.forEach(function (e) {
     if (e.dead) return;
     var gy = mechBaseY(e.x, e.z, e.esc);
@@ -135,6 +138,7 @@ function aimDist() {
     prev = t2;
   }
   aimCache.f = frameNo;
+  aimCache.sky = !land && best === 320;
   aimCache.p = from.add(dir.scale(best));
   /* vzdialenosť pre HUD a LRM sa meria od mecha, nie od kamery za ním */
   aimCache.d = Math.max(1, aimCache.p.subtract(aimFromVec()).length());
@@ -153,23 +157,21 @@ function mountPosPlayer(idx) {
   return aimFromVec();
 }
 function isRocketKey(k) { return k === "lrm" || k === "srm"; }
-function missileTypes() {
-  var has = {};
-  G.loadout.forEach(function (k, i) {
-    /* len funkčný raketový pod so salvami: mech bez rakiet — aj ten,
-       ktorému pod v boji vybuchol (integrita 0) alebo sa vyprázdnil —
-       varovanie o minimálnom dosahu ani pípanie locku nesmie dostať */
-    if (isRocketKey(k) && (G.wInt[i] == null || G.wInt[i] > 0)
-        && !(G.ammo && G.ammo[i] != null && G.ammo[i] <= 0)) has[k] = true;
+/* Pozície funkčných raketových podov so salvami: mech bez rakiet — aj
+   ten, ktorému pod v boji vybuchol (integrita 0) alebo sa vyprázdnil —
+   varovanie o minimálnom dosahu ani pípanie locku nesmie dostať. */
+function rocketPods() {
+  return G.loadout.map(function (k, i) { return i; }).filter(function (i) {
+    return isRocketKey(G.loadout[i]) && (G.wInt[i] == null || G.wInt[i] > 0)
+      && !(G.ammo && G.ammo[i] != null && G.ammo[i] <= 0);
   });
-  return Object.keys(has);
 }
 function updateMissileHUD() {
   var hud = document.getElementById("lockHud"), mk = document.getElementById("lockMarker");
   mk.style.display = "none";
-  var types = missileTypes();
-  if (!types.length || G.over || G.power !== "on") { hud.style.display = "none"; return; }
-  var minR = Math.min.apply(null, types.map(function (k) { return WEAPONS[k].minRange || 0; }));
+  var pods = rocketPods();
+  if (!pods.length || G.over || G.power !== "on") { hud.style.display = "none"; return; }
+  var minR = Math.min.apply(null, pods.map(function (i) { return WEAPONS[G.loadout[i]].minRange || 0; }));
   var yaw = G.heading - G.torso, fx = Math.sin(yaw), fz = Math.cos(yaw),
       near = null, nearD = 1e9;
   G.enemies.forEach(function (e) {
@@ -312,10 +314,15 @@ function fireWeapon(idx) {
   var from = mountPosPlayer(idx);
   /* konvergencia: hlavne mieria do bodu zameriavača, nie rovnobežne
      s ním — zásah pristane tam, kam ukazuješ, aj na blízko. Bod je
-     priesečník mieridla so svetom, nie zámok na cieľ. */
+     priesečník mieridla so svetom, nie zámok na cieľ. Sklon hlavne
+     dopočíta počítač: do účinného dostrelu strela dopadne na kríž, ďalej
+     už padá pod neho a mieridlo treba nadvihnúť. */
+  var mt = G.mech.mounts[idx], reach = mt.reach || 1, range = weaponRange(key, mt);
   var aimP = aimPointVec();
+  if (aimCache.sky) { var sky = aimRay(); aimP = sky.from.add(sky.dir.scale(range)); }
   var dir = aimP.subtract(from);
   dir = dir.length() > 0.5 ? dir.normalize() : aimDirVec();
+  if (w.arc) dir = elevDir(Math.atan2(dir.x, dir.z), shotElev(key, from, aimP, reach));
   if (pw) pw.recoil = 1;
   G.recoil = Math.min(.06, (G.recoil || 0) +
     (key === "ppc" ? .05 : key === "ac10" ? .04 : key === "laser" ? .014 : key === "mg" ? .007 : .026));
@@ -324,8 +331,8 @@ function fireWeapon(idx) {
   var ownPan = slotSide(idx) === "ra" ? 0.3 : -0.3;
   if (key === "laser") {
     sndWeapon("laser", null, G.upg[idx], { pan: ownPan });
-    var hit = pickShootable(from, dir, weaponRange(key, G.mech));
-    var end = hit ? hit.pickedPoint : from.add(dir.scale(weaponRange(key, G.mech)));
+    var hit = pickShootable(from, dir, range);
+    var end = hit ? hit.pickedPoint : from.add(dir.scale(range));
     if (hit) {
       var meta = hit.pickedMesh.metadata || {};
       if (meta.enemyRef) damageEnemy(meta.enemyRef, dmg, hit.pickedPoint, null, "laser", meta);
@@ -343,15 +350,14 @@ function fireWeapon(idx) {
     sndWeapon("lrm", null, G.upg[idx], { pan: ownPan });
     scheduleRocketSounds(idx, "lrm", G.cds[idx]);
     var yaw2 = Math.atan2(aimP.x - G.px, aimP.z - G.pz);
-    var elev = lrmArc(aimDist(), G.mech) + clamp(G.pitch, -.15, .45);
+    var elev = Math.asin(dir.y);
     var gid = gameId, lvl = G.upg[idx];
     for (var i = 0; i < w.count; i++) (function (i) {
       setTimeout(function () {
         if (gid !== gameId || !G || !G.running || G.over) return;
         if (G.wInt[idx] <= 0) return; /* pod zničený uprostred salvy */
         var el = elev + (Math.random() - .5) * .035, az = yaw2 + (Math.random() - .5) * .045;
-        var d2 = new B.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
-        spawnProjectile("missile", from.clone(), d2, dmg, false, lvl);
+        spawnProjectile("missile", from.clone(), elevDir(az, el), dmg, false, lvl, null, reach);
       }, i * 90);
     })(i);
   } else if (key === "srm") {
@@ -361,18 +367,34 @@ function fireWeapon(idx) {
       var d3 = dir.clone();
       d3.x += (Math.random() - .5) * .07; d3.z += (Math.random() - .5) * .07;
       d3.y += (Math.random() - .5) * .03; d3.normalize();
-      spawnProjectile("srm", from.clone(), d3, dmg, false, G.upg[idx]);
+      spawnProjectile("srm", from.clone(), d3, dmg, false, G.upg[idx], null, reach);
     }
   }
 }
 
 /* ---------- projektily ---------- */
-/* Sklon, pri ktorom LRM dopadne vo vzdialenosti dist. Mech s dlhším
-   dostrelom (reach) má rakety, ktoré padajú pomalšie. */
-var LRM_GRAV = 13, SRM_GRAV = 5;
-function lrmArc(dist, def) {
-  var r = def.reach || 1, v = WEAPONS.lrm.speed;
-  return .5 * Math.asin(clamp(LRM_GRAV / r * clamp(dist, 55, 560 * r) / (v * v), 0, 1));
+/* Guľky aj rakety padajú po oblúku (arc) a letia, kým do niečoho
+   nenarazia; PPC je energia, letí rovno a za dostrelom sa rozplynie.
+   shotElev = sklon (rad), pri ktorom strela z from dopadne do bodu to.
+   Ďalej než na účinný dostrel počítač sklon nepridáva: strela pretne
+   zámernú práve na dostrele a potom padá pod ňu. */
+var GRAV = 9.81, PPC_FADE = .15;
+function shotElev(key, from, to, reach) {
+  var w = WEAPONS[key], x = Math.hypot(to.x - from.x, to.z - from.z), y = to.y - from.y;
+  if (!w.arc || x < .5) return Math.atan2(y, x);
+  var k = Math.min(1, w.range * reach / Math.hypot(x, y)), v2 = w.speed * w.speed * reach;
+  x *= k; y *= k;
+  var q = v2 * v2 - GRAV * (GRAV * x * x + 2 * y * v2); /* < 0: tam už nedoletí, sklon na najväčší dolet */
+  return Math.atan((v2 - Math.sqrt(Math.max(0, q))) / (GRAV * x));
+}
+function elevDir(az, el) {
+  return new B.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+}
+/* Sila strely po dist metroch: do účinného dostrelu plná, na jeho
+   dvojnásobku polovičná; PPC sa krátko za dostrelom rozplynie. */
+function rangePower(p, dist) {
+  if (dist <= p.range) return 1;
+  return p.kind === "ppc" ? Math.max(0, 1 - (dist / p.range - 1) / PPC_FADE) : p.range / dist;
 }
 var projMats = null;
 function ensureProjMats() {
@@ -386,16 +408,16 @@ function ensureProjMats() {
   };
   return projMats;
 }
-function spawnProjectile(kind, from, dir, dmg, fromEnemy, level, attacker) {
+function spawnProjectile(kind, from, dir, dmg, fromEnemy, level, attacker, reach) {
+  reach = reach || 1; /* mount s dlhším dostrelom: raketa má silnejší motor */
+  var def = WEAPONS[kind === "missile" ? "lrm" : kind === "ac" ? "ac10" : kind];
   var mats = ensureProjMats();
   var grp = node(worldRoot, "projectile", from.x, from.y, from.z);
-  var speed;
   if (kind === "ppc") {
     var core = B.MeshBuilder.CreateSphere("ppcCore", { diameter: 0.8, segments: 12 }, scene);
     core.material = mats.ppc; core.parent = grp; core.isPickable = false;
     var halo = B.MeshBuilder.CreateSphere("ppcHalo", { diameter: 1.35, segments: 12 }, scene);
     halo.material = mats.ppcHalo; halo.parent = grp; halo.isPickable = false;
-    speed = WEAPONS.ppc.speed;
   } else if (kind === "missile" || kind === "srm") {
     var body = B.MeshBuilder.CreateCylinder("missileBody",
       { height: 0.95, diameterTop: 0.06, diameterBottom: 0.3, tessellation: 10 }, scene);
@@ -405,26 +427,19 @@ function spawnProjectile(kind, from, dir, dmg, fromEnemy, level, attacker) {
       { height: 0.6, diameterTop: 0.16, diameterBottom: 0.03, tessellation: 10 }, scene);
     flame.rotation.x = Math.PI / 2; flame.position.z = -0.75;
     flame.material = mats.flame; flame.parent = grp; flame.isPickable = false;
-    speed = kind === "missile" ? WEAPONS.lrm.speed : WEAPONS.srm.speed;
   } else {
     var tr = B.MeshBuilder.CreateBox("tracerProj",
       { width: 0.11, height: 0.11, depth: 1.5 }, scene);
     tr.material = kind === "mg" ? mats.mg : mats.ac;
     tr.parent = grp; tr.isPickable = false;
-    speed = kind === "mg" ? WEAPONS.mg.speed : WEAPONS.ac10.speed;
   }
   grp.lookAt(from.add(dir));
   burst(from.clone().add(dir.scale(1.2)), 7,
     new B.Color4(1, 0.72, 0.3, 1), new B.Color4(1, 0.45, 0.12, 1), 3, 0.55, 0.18, 0);
-  var minR = kind === "missile" ? (WEAPONS.lrm.minRange || 0)
-    : kind === "srm" ? (WEAPONS.srm.minRange || 0) : 0;
-  /* dlhší dostrel mecha: strela letí dlhšie a rakety padajú pomalšie, takže
-     aj oblúk je o toľko dlhší; rýchlosť strely sa nemení */
-  var reach = ((fromEnemy ? attacker && attacker.def : G.mech) || {}).reach || 1;
-  var grav = kind === "missile" ? LRM_GRAV / reach : kind === "srm" ? SRM_GRAV / (reach * reach) : 0;
-  projectiles.push({ mesh: grp, vel: dir.clone().scale(speed), dmg: dmg,
-    fromEnemy: fromEnemy, life: (kind === "missile" ? 10 : 3.4) * reach, kind: kind,
-    grav: grav, t: 0, trailT: 0, minRange: minR, traveled: 0,
+  var minR = def.minRange || 0;
+  projectiles.push({ mesh: grp, vel: dir.scale(def.speed * Math.sqrt(reach)), dmg: dmg, dmg0: dmg,
+    fromEnemy: fromEnemy, kind: kind, range: def.range * reach,
+    grav: def.arc ? GRAV : 0, t: 0, trailT: 0, minRange: minR, traveled: 0,
     armed: minR <= 0, ox: from.x, oz: from.z, level: level || 0,
     attacker: attacker || null }); /* kto strieľal — pre životné štatistiky pilota */
 }
@@ -457,7 +472,7 @@ function collectProjNear(p, reach) {
 function updateProjectiles(dt) {
   for (var pi = projectiles.length - 1; pi >= 0; pi--) {
     var p = projectiles[pi];
-    p.t += dt; p.life -= dt;
+    p.t += dt;
     p.trailT -= dt;
     if (p.trailT <= 0 && (p.kind === "missile" || p.kind === "srm" || p.kind === "ppc")) {
       p.trailT = p.kind === "ppc" ? .05 : .07;
@@ -467,7 +482,8 @@ function updateProjectiles(dt) {
         new B.Color4(0.5, 0.47, 0.43, 0.4), 0.55, isPpc ? 0.7 : 0.6,
         isPpc ? 0.3 : 0.7, 0.7, isPpc ? undefined : "standard");
     }
-    if (p.grav) p.vel.y -= p.grav * dt;
+    /* stred kroku: oblúk je rovnaký pri každom FPS */
+    p.vel.y -= p.grav * dt / 2;
     var speed = p.vel.length(), frameLen = speed * dt;
     if (speed > 0.01) p.mesh.lookAt(p.mesh.position.add(p.vel));
     collectProjNear(p, frameLen);
@@ -479,9 +495,14 @@ function updateProjectiles(dt) {
         p.traveled += frameLen / steps;
         if (!p.armed && p.traveled >= p.minRange) p.armed = true;
       }
-      hit = projectileHit(p);
+      hit = onMap(p.mesh.position.x, p.mesh.position.z) ? projectileHit(p)
+        : p.mesh.position.y < 0; /* zapadla za okrajové hory */
     }
-    if (hit || p.life < 0) {
+    p.vel.y -= p.grav * dt / 2;
+    var pp = p.mesh.position, power = rangePower(p, Math.hypot(pp.x - p.ox, pp.z - p.oz));
+    p.dmg = p.dmg0 * power;
+    if (p.kind === "ppc") p.mesh.scaling.setAll(power);
+    if (hit || !power || Math.hypot(pp.x - G.px, pp.z - G.pz) > camera.maxZ) {
       p.mesh.dispose(false, false); /* materiály projektilov sú zdieľané z cache */
       projectiles.splice(pi, 1);
     }

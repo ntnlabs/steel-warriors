@@ -80,8 +80,8 @@ window.STEEL_LEGION = (function () {
               (inak 0,34), lift = o koľko vyššie dvíha nohy v behu, bob =
               zvislé hojdanie (inak 0,12), roll = násobok kolísania do
               strán, rigid = zbrane sú pevne na trupe a nekývu sa.
-     reach  = násobok dostrelu všetkých zbraní mecha (CATAPULT 1,2),
-              mounts[].only = zbrane, ktoré mount vezme (inak všetky). */
+     mounts[].only = zbrane, ktoré mount vezme (inak všetky),
+     mounts[].reach = násobok ich dostrelu (horné pody CATAPULTA 1,2). */
   var MECHS = [
     {
       id: "locust", name: "LOCUST", desig: "LCT-1V", tons: 20, cls: "ĽAHKÝ · SKAUT",
@@ -199,16 +199,15 @@ window.STEEL_LEGION = (function () {
       twist: 105, twistRate: 1.0, rear: 1.25, turn: 0.72, sensor: 184,
       colHex: "#6a5a7c", col2Hex: "#453a52", accent: "#d98a2b", marking: "13",
       desc: "65 ton a dva raketové pody na pleciach. Z diaľky dážď rakiet, zblízka lasery — a nohy ako vták, čo sa práve rozhodol neodletieť.",
-      profile: "každá zbraň dostrelí o 20 % ďalej, horné pody sú len na rakety",
+      profile: "horné pody sú len na rakety a dostrelia o 20 % ďalej",
       unlock: { type: "special-pair", missions: ["blackbox", "carnage"] },
       primary: "laser",
       limits: { weight: 26, energy: 14 },
-      reach: 1.2,
       mounts: [
         { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 7 },
         { id: "armL", kind: "arm", label: "ĽAVÁ RUKA", maxWeight: 7 },
-        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"] },
-        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"] }
+        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"], reach: 1.2 },
+        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"], reach: 1.2 }
       ],
       loadout: { armR: "laser", armL: "laser", shoulderR: "lrm", shoulderL: "lrm" },
       build: {

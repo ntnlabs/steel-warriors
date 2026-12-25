@@ -25,7 +25,7 @@
    rakety (22 t / 8 energie), asymetria je hlavne na BATTLEMASTEROVI
    (2 ruky + 2 plecia, akákoľvek kombinácia), scout raketový pod nedostane. */
 var DEFS=window.STEEL_LEGION||{MECHS:[],WEAPONS:{}};
-var WEAPON_EXTRA={laser:{speed:0},ppc:{speed:190},ac10:{speed:260},lrm:{speed:78,count:6},srm:{speed:125,count:4},mg:{speed:300}};
+var WEAPON_EXTRA={laser:{speed:0},ppc:{speed:190},ac10:{speed:260,arc:true},lrm:{speed:80,arc:true,count:6},srm:{speed:125,arc:true,count:4},mg:{speed:300,arc:true}}; /* arc = padá po oblúku */
 /* Rakety su konecne na kazdom mechovi a zasoba sa riadi velkostou:
    maly mech mala zasoba, velky mech vela rakiet. Pocita sa v salvach
    na jeden pod (SRM salva = 4 rakety, LRM salva = 6), rovnaky zaklad
@@ -64,9 +64,9 @@ var WKEYS=Object.keys(WEAPONS);
     if(t.name)WEAPONS[k].name=t.name; if(t.type)WEAPONS[k].type=t.type; if(t.desc)WEAPONS[k].desc=t.desc;
   });
 })();
-/* Dostrel zbrane v metroch na danom mechovi: def.reach (CATAPULT 1,2)
-   predlžuje každú zbraň, rovnako hráčovi aj nepriateľovi. */
-function weaponRange(key,mech){ return Math.round(WEAPONS[key].range*(mech&&mech.reach||1)); }
+/* Účinný dostrel zbrane v metroch na danom mounte: mount.reach (horné
+   pody CATAPULTA 1,2) ho predlžuje, rovnako hráčovi aj nepriateľovi. */
+function weaponRange(key,mt){ return Math.round(WEAPONS[key].range*(mt&&mt.reach||1)); }
 function mountTakes(mt,key){ return !mt.only||mt.only.indexOf(key)>=0; }
 function defaultLoadout(mech){ return mech.mounts.map(function(mt){ return mech.loadout[mt.id]||null; }); }
 /* Validácia osadenia voči mountom a limitom — rovnaké pravidlá ako v deme:

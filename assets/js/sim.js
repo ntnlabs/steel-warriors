@@ -603,7 +603,7 @@ function enemyUsableWeapons(e, dist) {
     if (!enemyWeaponReady(w)) return false;
     var wd = WEAPONS[w.key];
     if (!wd) return false;
-    if (dist > weaponRange(w.key, e.def)) return false;
+    if (dist > w.range) return false;
     if (wd.minRange && dist < wd.minRange + 4) return false;
     return true;
   });
@@ -703,6 +703,9 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
   var spr = clamp(8.5 / Math.max(40, dist), 0.022, 0.05) * (e.ai ? e.ai.spreadMul : 1)
     * (e.strat ? e.strat.spreadMul : 1) / (e.pilotMul || 1)
     * (1 + (e.coverW || 0) * 0.3) / blind; /* stromy medzi vami rozptyľujú paľbu */
+  /* o koľko vyššie než rovno na cieľ treba mieriť, aby tam strela dopadla */
+  var elev = shotElev(key, from, aim, wp.reach);
+  var lift = elev - Math.atan2(aim.y - from.y, Math.hypot(aim.x - from.x, aim.z - from.z));
   for (var i = 0; i < n; i++) (function (i) {
     setTimeout(function () {
       if (gid !== gameId || !G || !G.running || G.over || e.dead) return;
@@ -710,10 +713,6 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
       if (key === "mg" || key === "ac10") sndWeapon(key, from, lvl);
       var d;
       if (key === "lrm") {
-        /* oblúk vráti raketu do výšky hlavne; sklon ju dovedie na cieľ,
-           ako sklon mieridla u hráča */
-        var elev = lrmArc(dist, e.def)
-          + clamp((aim.y - from.y) / Math.max(55, dist), -.15, .45);
         var az = Math.atan2(aim.x - from.x, aim.z - from.z)
           + (Math.random() - .5) * .05 * (e.ai ? e.ai.spreadMul : 1) / blind;
         var el = elev + (Math.random() - .5) * .04 / blind;
@@ -723,10 +722,10 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
         d = dir.clone();
         d.x += (Math.random() - .5) * spr * 1.6;
         d.z += (Math.random() - .5) * spr * 1.6;
-        d.y += (Math.random() - .5) * 0.025 / blind;
+        d.y += lift + (Math.random() - .5) * 0.025 / blind;
         d.normalize();
       }
-      spawnProjectile(kind, from.clone(), d, dmg, true, lvl, e);
+      spawnProjectile(kind, from.clone(), d, dmg, true, lvl, e, wp.reach);
     }, i * (key === "lrm" ? 90 : key === "mg" ? 55 : 80));
   })(i);
 }
@@ -739,7 +738,7 @@ function enemyPreferredRange(e) {
     return enemyWeaponReady(w) && WEAPONS[w.key];
   });
   if (!alive.length) return 40; /* bez zbraní/munície tlačí nablízko */
-  var longest = Math.max.apply(null, alive.map(function (w) { return weaponRange(w.key, e.def); }));
+  var longest = Math.max.apply(null, alive.map(function (w) { return w.range; }));
   var pref = (e.cls === "heavy" ? 175 : e.cls === "medium" ? 145 : 105)
     * (e.strat ? e.strat.prefMul : 1);
   /* bojová vzdialenosť nikdy za tracking radar (2x senzor) */
@@ -774,11 +773,11 @@ function enemyFire(e, dist) {
      (nie SRM na hranici dosahu, keď má laser/AC/PPC/LRM) */
   var pool = alive;
   if (dist > 165) {
-    var longPool = alive.filter(function (w) { return weaponRange(w.key, e.def) >= dist + 45; });
+    var longPool = alive.filter(function (w) { return w.range >= dist + 45; });
     if (longPool.length) pool = longPool;
   }
   if (dist > 300) {
-    var vLongPool = pool.filter(function (w) { return weaponRange(w.key, e.def) >= 420; });
+    var vLongPool = pool.filter(function (w) { return w.range >= 420; });
     if (vLongPool.length) pool = vLongPool;
   }
   /* preferencia zbrane podľa stratégie pilota */
@@ -844,7 +843,7 @@ function enemyFire(e, dist) {
     bf.z + (Math.random() - .5) * spr).normalize();
   if (wp.key === "laser") {
     sndWeapon("laser", from, wp.level || 0);
-    var range = weaponRange("laser", e.def);
+    var range = wp.range;
     var hit = pickShootable(from, dir, range);
     var end = hit ? hit.pickedPoint : from.add(dir.scale(range));
     /* zásah hráča: vzdialenosť od lúča + pravdepodobnosť podľa diaľky */
@@ -1564,7 +1563,7 @@ function updateHUD(dt, inWater) {
     if (e.dead) return;
     var dx = e.x - aimF.x, dy = terrainH(e.x, e.z) + 3.1 * (e.esc || 1) - aimF.y,
         dz = e.z - aimF.z, d = Math.hypot(dx, dy, dz);
-    if (d < 1 || d > 640) return; /* celý dosah LRM (600 m) + rezerva */
+    if (d < 1 || d > AIM_MAX) return; /* celý dosah LRM */
     var cosA = (dx * aimD.x + dy * aimD.y + dz * aimD.z) / d;
     if (cosA > Math.cos(Math.atan(4.6 / d) + 0.035) && d < nearDist) {
       nearEnemy = e;

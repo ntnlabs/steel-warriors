@@ -1334,10 +1334,10 @@ function scheduleRocketSounds(idx, type, cd) {
    svietiaceho v noci) — inak by LRM za tracking dosahom
    (312–400 m) nikdy nezamerala, hoci dostrelí 600 m. Je to len
    zvuk zameriavača — rakety letia ďalej balisticky bez navádzania. */
-function rocketLockEligible(types, dist) {
-  return (types || []).some(function (k) {
-    var w = WEAPONS[k];
-    return w && dist >= (w.minRange || 0) && dist <= weaponRange(k, G.mech);
+function rocketLockEligible(pods, dist) {
+  return pods.some(function (i) {
+    var k = G.loadout[i];
+    return dist >= (WEAPONS[k].minRange || 0) && dist <= weaponRange(k, G.mech.mounts[i]);
   });
 }
 function rocketLockContact(e, dist, aimD) {
@@ -1369,7 +1369,7 @@ var rocketLock = { target: null, t: 0, locked: false, beepT: 0, tickT: 0 };
 function updateRocketLock(dt, enemy, dist, aimD) {
   var ok = enemy && typeof G !== "undefined" && G && G.running && !G.over
     && G.power === "on" && rocketLockContact(enemy, dist, aimD)
-    && rocketLockEligible(missileTypes(), dist);
+    && rocketLockEligible(rocketPods(), dist);
   if (!ok) {
     rocketLock.target = null; rocketLock.t = 0; rocketLock.locked = false;
     return;
