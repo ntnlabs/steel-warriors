@@ -64,7 +64,9 @@ window.STEEL_LEGION = (function () {
               track lampy a žiadne iné, Locust 1+1. Každá
               lampa má vlastné hp a dá sa rozstrieľať. Platí symetricky.
               goTilt = sklon trupových (go) lámp nadol v radiánoch,
-              ak je uvedený (BattleMaster 0,56 ≈ 32°); inak mierny.
+              ak je uvedený (BattleMaster 0,47 ≈ 27°); inak mierny.
+              goFan = natočenie krajnej go lampy do strany v radiánoch
+              (BattleMaster 1,17 ≈ 67°, štyri lampy tak pokryjú 180°).
      build  = proporcie siluety; cockpit = rám a displeje kabíny. */
   var MECHS = [
     {
@@ -171,7 +173,7 @@ window.STEEL_LEGION = (function () {
       cockpit: { style: "armored", pillar: 1.7, screens: 2, dash: 1.25, accent: "#ff7a5c" },
       /* svetelná rampa so štyrmi lampami pod hlavou: veliteľský stroj
          svieti aj po dvoch zásahoch, každá lampa zvlášť je krehkejšia */
-      lights: { hp: 11, go: 4, aim: 2, goTilt: 0.56 }
+      lights: { hp: 11, go: 4, aim: 2, goTilt: 0.47, goFan: 1.17 }
     },
     {
       /* extra mech: odomkne sa až po splnení oboch špeciálnych

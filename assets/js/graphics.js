@@ -49,17 +49,38 @@ var MAT = {
   blockB: pbr("blockB", "#8f8271", 0.85, 0.05)
 };
 
-/* kužeľ reflektora: aditívny, priesvitný, bez zápisu hĺbky — viditeľný
-   lúč v tme aj hmle; skutočné osvetlenie robia SpotLighty (updateLights) */
-var beamMat = (function () {
-  var m = new B.StandardMaterial("beamMat", scene);
+/* kužeľ reflektora: len jemný opar v tme, skutočné osvetlenie robia
+   SpotLighty (updateLights). Okraje sa rozplývajú (fresnel), do diaľky
+   mizne (alfa vrcholov). beamGoMat = lampy pod nohy, tie sú najslabšie. */
+function beamMaterial(name) {
+  var m = new B.StandardMaterial(name, scene);
   m.emissiveColor = B.Color3.FromHexString("#ffdf9e").scale(0.55);
   m.diffuseColor = new B.Color3(0, 0, 0);
   m.alpha = 0.04; m.disableLighting = true; m.backFaceCulling = false;
   m.disableDepthWrite = true; m.fogEnabled = false;
   m.alphaMode = B.Engine.ALPHA_ADD;
+  m.emissiveFresnelParameters = new B.FresnelParameters({
+    leftColor: B.Color3.Black(), rightColor: B.Color3.White(), bias: 0, power: 1.6 });
   return m;
-})();
+}
+var beamMat = beamMaterial("beamMat"), beamGoMat = beamMaterial("beamGoMat");
+/* kužeľ pozdĺž osi z, začína v bode [x, y, z] rodiča */
+function beamCone(parent, len, nearDia, farDia, x, y, z, mat) {
+  var m = B.MeshBuilder.CreateCylinder("beam", { height: len, diameterTop: farDia,
+    diameterBottom: nearDia, tessellation: 24, subdivisions: 6, cap: B.Mesh.NO_CAP }, scene);
+  var pos = m.getVerticesData("position"), col = [];
+  for (var i = 1; i < pos.length; i += 3)
+    col.push(1, 1, 1, Math.pow(Math.max(0, 0.5 - pos[i] / len), 1.5));
+  m.setVerticesData("color", col);
+  m.hasVertexAlpha = true;
+  m.position.set(x, y, z + len / 2);
+  m.rotation.x = Math.PI / 2;
+  m.material = mat; m.parent = parent;
+  m.isPickable = false; m.receiveShadows = false;
+  m.metadata = { shootable: false, beam: true };
+  m.setEnabled(false);
+  return m;
+}
 var lampGlowMat = (function () {
   var m = new B.StandardMaterial("lampGlowMat", scene);
   m.emissiveColor = B.Color3.FromHexString("#ffe9b0").scale(2.4);
@@ -1054,7 +1075,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     for (var gi = 0; gi < goN; gi++) {
       var gt = goN === 1 ? 0 : gi / (goN - 1) * 2 - 1; /* -1..1 */
       specs.push({ role: "go", x: gt * (goN >= 4 ? 0.95 : goN === 3 ? 0.78 : 0.62) * tw,
-        y: 2.02 * th, z: 1.10 * td, r: 0.27, yawOff: gt * (goN >= 4 ? 0.55 : goN === 3 ? 0.38 : 0.22),
+        y: 2.02 * th, z: 1.10 * td, r: 0.27, yawOff: gt * (lampLayout.goFan || (goN === 3 ? 0.38 : 0.22)),
         tilt: lampLayout.goTilt != null ? lampLayout.goTilt : 0.055, aimFollow: 0, beamLen: 74, beamDia: 30, angle: 0.85, range: 125 });
     }
     for (var ai = 0; ai < aimN; ai++) {
@@ -1129,15 +1150,8 @@ function buildMech(def, loadoutOverride, cloneMats) {
       var lamp = own ? modelLamp(li, own, model.at["lamp_" + li]) : blockLamp(li, spec);
       var rig = lamp.rig, r = lamp.r;
       var beamLen = spec.beamLen / def.scale;
-      var beam = B.MeshBuilder.CreateCylinder("beam", {
-        height: beamLen, diameterTop: spec.beamDia / def.scale,
-        diameterBottom: r * 1.7, tessellation: 18, cap: B.Mesh.NO_CAP }, scene);
-      beam.position.set(0, 0, 0.24 + beamLen / 2);
-      beam.rotation.x = Math.PI / 2;
-      beam.material = beamMat; beam.parent = rig;
-      beam.isPickable = false; beam.receiveShadows = false;
-      beam.metadata = { shootable: false, beam: true };
-      beam.setEnabled(false);
+      var beam = beamCone(rig, beamLen, r * 1.7, spec.beamDia / def.scale, 0, 0, 0.24,
+        spec.role === "go" ? beamGoMat : beamMat);
       beamMeshes.push(beam);
       var glowBall = null; /* sklo z modelu svieti samo, guľa žiary by ho zakryla */
       if (!own) {

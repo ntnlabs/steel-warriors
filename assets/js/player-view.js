@@ -101,6 +101,11 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
   };
   if (typeof cockpit !== "undefined" && cockpit) attachCockpit();
   if (typeof layoutCockpit === "function") layoutCockpit();
+  /* vejár svieti aj do strán a nahor: vlastné ruky by tesne pri lampe
+     prepálil a v kabíne by rozsvietil strop */
+  [playerSpotGo, playerSpotTrack].forEach(function (sp) {
+    sp.excludedMeshes = refs.lampLayout.goFan ? refs.root.getChildMeshes() : [];
+  });
   return refs;
 }
 
@@ -492,7 +497,8 @@ function makeSpot(name) {
 }
 var playerSpotGo = makeSpot("playerSpotGo");   /* trup: kam idem, široký slabší */
 var playerSpotAim = makeSpot("playerSpotAim"); /* pri hlave: kam mierim, úzky silnejší */
-var playerSpotTrack = makeSpot("playerSpotTrack"); /* Wolverine plece: stále na cieľ */
+var playerSpotTrack = makeSpot("playerSpotTrack"); /* Wolverine plece: stále na cieľ;
+   mech s vejárom lámp (goFan) ním svieti na pravú stranu */
 var enemySpots = [makeSpot("enemySpot0"), makeSpot("enemySpot1")];
 /* Stav lámp mecha: každá zvlášť živá/rozbitá. Podiel živých určuje
    silu svetla aj to, o koľko ťa zapnuté svetlá prezradia senzoru. */
@@ -617,36 +623,38 @@ function stabilizeLamps(refs, aimPitch, track) {
 }
 /* Parametre skupiny lámp jednej úlohy (go/aim) zo živých lámp:
    podiel živých v skupine, priemerný sklon/sledovanie mierenia a
-   uhol/dosah skutočného svetla. null = skupina nesvieti. */
-function lampGroup(refs, role) {
+   uhol/dosah skutočného svetla. null = skupina nesvieti.
+   side (-1/1) = len lampy na tejto strane, yaw je potom ich smer. */
+function lampGroup(refs, role, side) {
   if (!refs || !refs.lamps) return null;
   var total = 0, alive = [];
   refs.lamps.forEach(function (l) {
-    if (l.role !== role) return;
+    if (l.role !== role || (side && l.x * side < 0)) return;
     total++;
     if (l.alive) alive.push(l);
   });
   if (!total || !alive.length) return null;
-  var g = { role: role, frac: alive.length / total, tilt: 0, aimFollow: 0, angle: 0, range: 0 };
+  var g = { role: role, frac: alive.length / total, tilt: 0, aimFollow: 0, angle: 0, range: 0, yaw: 0 };
   alive.forEach(function (l) {
     g.tilt += l.tilt; g.aimFollow += l.aimFollow;
     g.angle += l.angle; g.range += l.range;
+    if (side) g.yaw += l.yawOff || 0;
   });
   g.tilt /= alive.length; g.aimFollow /= alive.length;
-  g.angle /= alive.length; g.range /= alive.length;
+  g.angle /= alive.length; g.range /= alive.length; g.yaw /= alive.length;
   alive.forEach(function (l) {
-    g.angle = Math.max(g.angle, (l.angle || 0) + Math.abs(l.yawOff || 0));
+    g.angle = Math.max(g.angle, (l.angle || 0) + Math.abs((l.yawOff || 0) - g.yaw));
   });
   return g;
 }
 /* Svetová poloha stredu živých lámp — skutočné svetlo vychádza
    presne odtiaľ, kde lampy na modeli sú, nie z vymysleného bodu. */
-function lampWorldPos(refs, role) {
+function lampWorldPos(refs, role, side) {
   if (!refs || !refs.lamps) return null;
   var sum = null, n = 0;
   refs.lamps.forEach(function (l) {
     if (!l.alive) return;
-    if (role && l.role !== role) return;
+    if ((role && l.role !== role) || (side && l.x * side < 0)) return;
     l.rig.computeWorldMatrix(true);
     var p = l.rig.getAbsolutePosition();
     sum = sum ? sum.add(p) : p.clone(); n++;
@@ -718,6 +726,7 @@ function updateLights() {
   }
   var night = nightFactor();
   beamMat.alpha = 0.02 + night * 0.075;
+  beamGoMat.alpha = beamMat.alpha * 0.4;
   var flick = G.power === "boot" ? (Math.random() < 0.55 ? 1 : 0.15) : 1;
   var pFrac = lampFrac(playerRefs);
   var pOn = playerLightsOn() && pFrac > 0;
@@ -758,21 +767,30 @@ function updateLights() {
       * Math.pow(trackGrp.frac, 0.7);
   } else playerSpotTrack.intensity = 0;
   /* go svieti kam idem (smer nôh), aim kam mierim (veža) */
-  [["go", playerSpotGo, 1700, G.heading],
-   ["aim", playerSpotAim, 6500, G.heading - G.torso]]
-    .forEach(function (cfg) {
-      var grp = pOn ? lampGroup(playerRefs, cfg[0]) : null;
-      var sp = cfg[1], yaw = cfg[3];
-      if (!grp) { sp.intensity = 0; return; }
-      var beamPitch = G.pitch * grp.aimFollow - grp.tilt;
-      sp.direction.set(Math.sin(yaw) * Math.cos(beamPitch),
-        Math.sin(beamPitch), Math.cos(yaw) * Math.cos(beamPitch));
-      var pos = lampWorldPos(playerRefs, cfg[0]);
-      if (pos) sp.position.copyFrom(pos);
-      sp.angle = grp.angle; sp.range = grp.range;
-      sp.intensity = cfg[2] * (0.3 + 0.7 * night) * flick
-        * Math.pow(grp.frac, 0.7);
-    });
+  var fan = playerRefs && playerRefs.lampLayout.goFan;
+  function aimSpot(sp, role, power, yaw, side) {
+    var grp = pOn ? lampGroup(playerRefs, role, side) : null;
+    if (!grp) { sp.intensity = 0; return; }
+    var pos = lampWorldPos(playerRefs, role, side);
+    var pitch = G.pitch * grp.aimFollow - grp.tilt;
+    sp.angle = grp.angle; sp.range = grp.range;
+    if (side) {
+      /* Vejár do 180°: každá strana má svoje svetlo s veľkým rozptylom.
+         Také by bolo najjasnejšie tesne pri nohách, preto svieti z bodu
+         2 m pred lampami a mieri vyššie než samotné lampy. Hodnoty sú
+         vyrátané na rovnomerný jas v celom oblúku. */
+      pos.x += Math.sin(yaw) * 2 + Math.cos(yaw) * side * 1.5;
+      pos.z += Math.cos(yaw) * 2 - Math.sin(yaw) * side * 1.5;
+      yaw += grp.yaw; pitch += 0.57; sp.angle = 5.15;
+    }
+    sp.position.copyFrom(pos);
+    sp.direction.set(Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    sp.intensity = power * (0.3 + 0.7 * night) * flick * Math.pow(grp.frac, 0.7);
+  }
+  aimSpot(playerSpotGo, "go", fan ? 2400 : 1700, G.heading, fan ? -1 : 0);
+  if (fan) aimSpot(playerSpotTrack, "go", 2400, G.heading, 1);
+  aimSpot(playerSpotAim, "aim", 6500, G.heading - G.torso);
   /* nepriatelia: kužele všetkým svietiacim, skutočné svetlo len
      dvom najbližším; mech s rozbitými lampami nesvieti vôbec */
   var lit = [];

@@ -452,15 +452,8 @@ function buildConvoyWorld() {
       lamp.material = lampGlowMat;
       lamp.isPickable = false; lamp.parent = grp;
       lamp.metadata = { shootable: false, beam: true };
-      var beam = B.MeshBuilder.CreateCylinder("beam",
-        { height: 46, diameterTop: 9.5, diameterBottom: 0.3, tessellation: 16,
-          cap: B.Mesh.NO_CAP }, scene);
-      beam.position.set(side * 1.15, 0.35, 3.8 + 23.6);
-      beam.rotation.x = Math.PI / 2 + 0.04;
-      beam.material = beamMat; beam.parent = grp;
-      beam.isPickable = false; beam.receiveShadows = false;
-      beam.metadata = { shootable: false, beam: true };
-      beam.setEnabled(false);
+      var beam = beamCone(grp, 46, 0.3, 9.5, side * 1.15, 0.35, 4.4, beamMat);
+      beam.rotation.x += 0.04;
       v.beams.push(beam, lamp);
       var tail = B.MeshBuilder.CreateBox("truckTail",
         { width: 0.4, height: 0.22, depth: 0.1 }, scene);
