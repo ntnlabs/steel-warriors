@@ -64,11 +64,13 @@ window.STEEL_LEGION = (function () {
               track lampy a žiadne iné, Locust 1+1. Každá
               lampa má vlastné hp a dá sa rozstrieľať. Platí symetricky.
               goTilt = sklon trupových (go) lámp nadol v radiánoch,
-              ak je uvedený (BattleMaster 0,47 ≈ 27°, Jenner 0,2 ≈ 11°); inak mierny.
+              ak je uvedený (BattleMaster 0,47 ≈ 27°, Jenner 0,2 ≈ 11°,
+              Locust 0,1 ≈ 6°); inak mierny.
+              goAngle = šírka kužeľa go lampy v radiánoch (inak 0,85).
               goFan = natočenie krajnej go lampy do strany v radiánoch
               (BattleMaster 1,17 ≈ 67°, štyri lampy tak pokryjú 180°).
               goHp, goPower = vlastné hp a násobok jasu trupových lámp,
-              ak sa líšia od ostatných (Jenner).
+              ak sa líšia od ostatných (Jenner, Locust).
      build  = proporcie siluety; cockpit = rám a displeje kabíny.
               hunch = predklon trupu v stoji (rad).
               motion = pohyb trupu podľa rýchlosti (len LOCUST): top =
@@ -99,8 +101,10 @@ window.STEEL_LEGION = (function () {
         motion: { top: 14, lean: 0.192, brake: 0.244, lift: 0.5, bob: 0.09 }
       },
       cockpit: { style: "wide", pillar: 0.55, screens: 1, dash: 0.8, accent: "#37e0c8" },
-      /* jedna pod nosom na cestu, jedna pri kabíne mieri */
-      lights: { hp: 13, go: 1, aim: 1 }
+      /* jedna pod nosom na cestu, jedna pri kabíne mieri. Bežec potrebuje
+         vidieť ďaleko pred seba: cestná je užšia, jasnejšia a drží sklon,
+         aj keď sa trup v šprinte nakláňa */
+      lights: { hp: 13, go: 1, aim: 1, goPower: 2, goTilt: 0.1, goAngle: 0.55 }
     },
     {
       id: "jenner", name: "JENNER", desig: "JR7-D", tons: 35, cls: "ĽAHKÝ · ÚTOČNÝ",

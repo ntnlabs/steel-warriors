@@ -1080,11 +1080,12 @@ function buildMech(def, loadoutOverride, cloneMats) {
     var goN = lampLayout.go != null ? lampLayout.go : 2,
         aimN = lampLayout.aim != null ? lampLayout.aim : 2,
         trackN = lampLayout.track || 0;
+    var goAngle = lampLayout.goAngle || 0.85;
     for (var gi = 0; gi < goN; gi++) {
       var gt = goN === 1 ? 0 : gi / (goN - 1) * 2 - 1; /* -1..1 */
       specs.push({ role: "go", x: gt * (goN >= 4 ? 0.95 : goN === 3 ? 0.78 : 0.62) * tw,
         y: 2.02 * th, z: 1.10 * td, r: 0.27, yawOff: gt * (lampLayout.goFan || (goN === 3 ? 0.38 : 0.22)),
-        tilt: lampLayout.goTilt != null ? lampLayout.goTilt : 0.055, aimFollow: 0, beamLen: 74, beamDia: 30, angle: 0.85, range: 125 });
+        tilt: lampLayout.goTilt != null ? lampLayout.goTilt : 0.055, aimFollow: 0, beamLen: 74, beamDia: goAngle / 0.85 * 30, angle: goAngle, range: 125 });
     }
     for (var ai = 0; ai < aimN; ai++) {
       /* Jediná aim lampa (Locust) patrí vedľa hlavy, nie do stredu:
