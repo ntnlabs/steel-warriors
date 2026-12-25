@@ -289,7 +289,7 @@ function pilotStatsOf(name) {
 }
 function pilotMechName(id) {
   for (var i = 0; i < MECHS.length; i++)
-    if (MECHS[i].id === id) return MECHS[i].name;
+    if (MECHS[i].id === id) return enemyMechName(MECHS[i]);
   return String(id || "").toUpperCase();
 }
 function fmtPilotTime(sec) {
@@ -315,7 +315,7 @@ function registerPilotDeployment(e, def, opts) {
     if (e.pilotMatch) st.prefDeployments++;
   }
   var rec = { name: e.pilot.name, strat: e.pilot.strat, mechId: def.id,
-    mechName: def.name, match: !!e.pilotMatch, boss: !!opts.boss,
+    mechName: opts.duel ? def.name : enemyMechName(def), match: !!e.pilotMatch, boss: !!opts.boss,
     duel: !!opts.duel, spawnT: G.elapsed || 0, deathT: null, alive: true,
     shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, objDmg: 0,
     overheats: 0, kills: 0, enteredCombat: false, timeAlive: 0 };

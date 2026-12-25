@@ -15,6 +15,9 @@ function enemyAmmoFor(e, key) {
     * (e.duel ? 1.4 : 1) * (e.boss ? 1.6 : 1);
   return Math.max(1, Math.round(base * mul));
 }
+/* CATAPULT medzi nepriateľmi bežných misií: v priemere jeden z 20.
+   Kým ho hráč neodomkne, všade je to len NEZNÁMY (enemyMechName). */
+var SPECIAL_CHANCE = 1 / 20;
 function spawnEnemy(x, z, alerted, opts) {
   opts = opts || {};
   var ai = DIFFS[opts.diff != null ? opts.diff : 1]; /* PILOT = doterajšie správanie */
@@ -23,17 +26,20 @@ function spawnEnemy(x, z, alerted, opts) {
        zvoleného stroja, žiadny skrytý koeficient; obtiažnosť škáluje
        len deklarovane cez ai.hpMul (PILOT = presne armor) */
     def = MECHS[opts.mechIdx];
-    /* špeciálny mech nedostane AI pilot v bežnej misii;
-       v dueli len keď ho hráč už odomkol a sám si ho vybral */
+    /* v dueli špeciálny mech len keď ho hráč už odomkol a sám si ho vybral */
     if (def.unlock && def.unlock.type !== "start"
         && !(opts.duel && mechUnlocked(def))) def = MECHS[3];
     cls = def.tons <= 35 ? "light" : def.tons <= 60 ? "medium" : "heavy";
     hp = def.armor * ai.hpMul;
-  } else { /* bežné misie: AI piloti len na štyroch štartovacích mechoch */
+  } else { /* bežné misie: štyri štartovacie mechy, vzácne špeciálny */
     hp = (opts.cls === "heavy" ? 310 + Math.random() * 50
       : 140 + Math.random() * 120 + G.wave * 30) * ai.hpMul;
     cls = opts.cls || (hp < 190 ? "light" : hp < 275 ? "medium" : "heavy");
     def = cls === "light" ? MECHS[Math.random() < .5 ? 0 : 1] : cls === "heavy" ? MECHS[3] : MECHS[2];
+    if (!opts.cls && Math.random() < SPECIAL_CHANCE) {
+      def = MECHS[4]; cls = "heavy";
+      hp = (275 + Math.random() * 50) * ai.hpMul; /* pancier ako iné ťažké mechy v misiách */
+    }
   }
   /* Pilot sa vyberá pred stavbou mecha, lebo loadout je jeho:
      stratégia + limity mecha, na preferovanom mechovi podpísané
@@ -85,7 +91,8 @@ function spawnEnemy(x, z, alerted, opts) {
     homeX: x, homeZ: z, patrolX: x, patrolZ: z, patrolT: 0,
     waitT: Math.random() * 2.5,
     strafeDir: Math.random() < .5 ? 1 : -1, strafeT: 2 + Math.random() * 3,
-    name: opts.name || names[Math.floor(Math.random() * names.length)], cls: cls,
+    name: opts.name || (def.unlock.type !== "start" ? enemyMechName(def)
+      : names[Math.floor(Math.random() * names.length)]), cls: cls,
     boss: !!opts.boss, raid: !!opts.raid, raidCd: 2 + Math.random() * 2, flareSeen: 0,
     weaponLevel: Math.max.apply(null, levels.concat([0])),
     loadoutKeys: load.keys, combo: load.combo,

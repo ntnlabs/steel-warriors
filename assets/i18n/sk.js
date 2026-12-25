@@ -224,6 +224,7 @@ window.SL_TEXTS = {
     data_horske_hrebene: "Horské hrebene",
     data_huste_lesy_pri_velkom_jazere_zacinas_vypnuty_a_cupia: "Husté lesy pri veľkom jazere. Začínaš vypnutý a čupiaci — pasívny radar, žiadna signatúra. Hliadky prejdú okolo, kým sa neprezradíš. Ale pozor: štart reaktora je výboj, ktorý okolité mechy zachytia na dvojnásobný dosah senzora a pôjdu za ním. Znič 4 mechy.",
     data_je_na: " je na ",
+    data_neznamy_mech: "NEZNÁMY",
     data_len_rakety: ": tam idú len rakety (LRM, SRM)",
     data_nejde_na: " nejde na ",
     data_jeden_proti_jednemu_vyber_si_mapu_protivnikoveho_mec: "Jeden proti jednému. Vyber si mapu, protivníkoveho mecha a jeho obtiažnosť v paneli pod misiami. Protivník je rovnocenný mech: plný pancier, všetky zbrane vrátane plecných a skutočné poškodenie podľa levelu Mk. Vie, že duel beží, a bude ťa hľadať — boj však začne až kontaktom senzora, ako vždy. Vyššia obtiažnosť znamená presnejšiu a rýchlejšiu paľbu aj bonusové body.",

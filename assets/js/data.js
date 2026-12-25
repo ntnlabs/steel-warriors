@@ -474,12 +474,17 @@ var DRIVER={name:"NTN",points:0,kills:0,missions:0,wins:0,best:0,byMission:{},by
 /* DOČASNE pre testovanie: true = všetky mechy sú odomknuté pre hráča aj
    v dueli. Pred vydaním vrátiť na false. */
 var TEST_UNLOCK_ALL=true;
-function mechUnlocked(m){
-  if(TEST_UNLOCK_ALL||!m||!m.unlock||m.unlock.type==="start")return true;
+function mechUnlocked(m){ return TEST_UNLOCK_ALL||mechEarned(m); }
+/* naozaj získaný mech, bez testovacieho prepínača */
+function mechEarned(m){
+  if(!m||!m.unlock||m.unlock.type==="start")return true;
   if(m.unlock.type==="special-pair")
     return (m.unlock.missions||[]).every(function(id){return !!DRIVER.won[id];});
   return true;
 }
+/* Meno mecha nepriateľa: špeciálny mech je tajomstvo, kým ho hráč
+   nezíska. Každý výpis typu nepriateľa ide cez túto funkciu. */
+function enemyMechName(m){ return mechEarned(m)?m.name:T.data_neznamy_mech; }
 var RANKS=[[0,T.rank_cadet],[600,T.rank_pilot],[1800,T.rank_veteran],[4000,T.rank_ace],[8000,T.rank_legend]];
 function driverRank(p){
   var cur=RANKS[0],next=null;
@@ -509,9 +514,9 @@ function commitDriver(won,aborted){
   DRIVER.best=Math.max(DRIVER.best,G.score);
   var mid=G.mission.id;
   if(won){
-    var wasLocked=!mechUnlocked(MECHS[MECHS.length-1]);
+    var wasLocked=!mechEarned(MECHS[MECHS.length-1]);
     DRIVER.won[mid]=true;
-    if(wasLocked&&mechUnlocked(MECHS[MECHS.length-1]))G.justUnlocked=true;
+    if(wasLocked&&mechEarned(MECHS[MECHS.length-1]))G.justUnlocked=true;
   }
   DRIVER.byMission[mid]=Math.max(DRIVER.byMission[mid]||0,G.score);
   DRIVER.byMech[G.mech.id]=(DRIVER.byMech[G.mech.id]||0)+G.kills;

@@ -410,7 +410,7 @@ var DECAL = {
   })
 };
 function decal(parent, mat, w, hgt, x, y, z, rx, ry, rz) {
-  if (BUILD_BARE) return null;
+  if (BUILD_BARE || !mat) return null;
   var m = B.MeshBuilder.CreatePlane("decal", { width: w, height: hgt }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -936,6 +936,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
   var B_ = def.build;
   var model = mechModels[def.id]; /* hotový 3D model, ak ho mech má (mech-models.js) */
   var baseMats = Object.assign({}, matsFor(def), model ? model.mats : null);
+  if (!mechEarned(def)) baseMats.label = null; /* menovka na trupe by prezradila tajný mech */
   var metal = model ? model.metal : MECH; /* kov lámp a zbraní z kociek ladí s mechom */
   var mats = { armor: baseMats.armor, armorDark: baseMats.armorDark, accent: baseMats.accent,
     number: baseMats.number, label: baseMats.label, glass: cloneMatShared(baseMats.glass, def.id + "Glass") };
