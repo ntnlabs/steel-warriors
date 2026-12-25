@@ -24,6 +24,11 @@
    - mech: uzly kĺbov majú extras.gamePivot podľa MODEL_PIVOTS,
      stred uzla = os otáčania; anténu mať nemusí, mech bez rúk
      (build.arms: false) ani lakte,
+   - poloha hlavy sa berie z modelu, kamera pilota ide s ňou,
+   - lampy: uzly lamp_0, lamp_1… pod trupom, stred uzla = stred skla,
+     najprv lampy na cestu, potom mieriace (počty: lights v
+     mech-defs.js); v uzle je len sklo s vlastným materiálom, kryt
+     patrí k trupu. Bez nich postaví hra lampy z valcov,
    - zbraň: koreň má extras.gamePivot weapon_<id> a stred v mieste
      úchytu, uzol muzzle_<id> je ústie; tvar musí sedieť vľavo aj
      vpravo,
@@ -34,14 +39,16 @@
    ============================================================ */
 "use strict";
 var MODEL_DIR = "assets/models/";
-/* antenna, lamps: miesta súčiastok, ktoré na model dáva hra */
+/* rovnaké ?v= ako tento skript, aby po výmene modelu neostal starý v pamäti prehliadača */
+var MODEL_VER = (/\?.*/.exec((document.currentScript || {}).src || "") || [""])[0];
+/* antenna, lamps: miesta súčiastok, ktoré na model dáva hra (lamps len
+   mech, ktorý nemá lampy priamo v modeli) */
 var MODEL_MECHS = {
   wolverine: { antenna: [-0.84, 2.43, -0.70], lamps: [null, [-1.14, 3.06, 0.52]] },
   locust: { lamps: [null, [0.60, 2.10, 0.90]] },
   jenner: { antenna: [-0.25, 2.76, -0.48],
     lamps: [[-0.40, 1.65, 1.19], [0.40, 1.65, 1.19], [-0.31, 2.38, 0.83], [0.31, 2.38, 0.83]] },
-  battlemaster: { antenna: [-0.29, 3.04, -0.48],
-    lamps: [[-1.05, 1.82, 1.35], [-0.35, 1.82, 1.40], [0.35, 1.82, 1.40], [1.05, 1.82, 1.35], [-0.44, 2.57, 0.90], [0.44, 2.57, 0.90]] },
+  battlemaster: { antenna: [-0.29, 3.04, -0.48] },
   catapult: { antenna: [-0.26, 2.84, -0.48],
     lamps: [[-0.60, 1.60, 1.49], [0.60, 1.60, 1.49], [-0.34, 2.44, 0.85], [0.34, 2.44, 0.85]] }
 };
@@ -90,9 +97,10 @@ function modelEnv() {
 /* Vyberie z .glb diely podľa kĺbov. glTF je pravotočivé (x doprava voči
    kamere, hra má x naopak), preto sa vrcholy raz prepočítajú do súradníc
    hry a ďalej je to obyčajný Babylon mesh bez prevodného koreňa.
-   Vráti { parts: {pivot: [diel]}, mats: {číslo: materiál}, muzzle }. */
+   Vráti { parts: {pivot: [diel]}, at: {pivot: poloha voči rodičovi},
+   mats: {číslo: materiál}, muzzle }. */
 function takeModelParts(container) {
-  var out = { parts: {}, mats: {}, muzzle: null };
+  var out = { parts: {}, at: {}, mats: {}, muzzle: null };
   function toGameFrom(n, pivot) {
     return n.computeWorldMatrix(true)
       .multiply(B.Matrix.Invert(pivot.computeWorldMatrix(true)))
@@ -127,7 +135,7 @@ function takeModelParts(container) {
       m.reflectionTexture = modelEnv();
       if (num === "W8") modelLens = { mat: m, glow: m.emissiveColor.clone() };
     }
-    out.mats[num] = m;
+    if (!out.mats[num]) out.mats[num] = m; /* viac odtieňov jednej úlohy: hlavný je prvý */
     var part = new B.Mesh("model_" + name + "_" + num, scene);
     vd.applyToMesh(part);
     part.material = m;
@@ -135,6 +143,9 @@ function takeModelParts(container) {
     (out.parts[name] = out.parts[name] || []).push({ mesh: part, num: num });
   });
   container.transformNodes.forEach(function (n) {
+    var ex = n.metadata && n.metadata.gltf && n.metadata.gltf.extras;
+    if (ex && ex.gamePivot && n.parent)
+      out.at[ex.gamePivot] = B.Vector3.TransformCoordinates(B.Vector3.Zero(), toGameFrom(n, n.parent));
     if (/^muzzle_/.test(n.name) && n.parent)
       out.muzzle = B.Vector3.TransformCoordinates(B.Vector3.Zero(), toGameFrom(n, n.parent));
   });
@@ -154,7 +165,7 @@ function takeMechModel(id, m) {
     if (k !== "antenna" && (arms || k.indexOf("elbow_") !== 0)) throw new Error("chýba " + k);
     m.parts[k] = [];
   });
-  var model = { cfg: MODEL_MECHS[id], parts: m.parts, mats: {},
+  var model = { cfg: MODEL_MECHS[id], parts: m.parts, at: m.at, mats: {},
     metal: { gunmetal: m.mats["05"], steel: m.mats["03"], rubber: m.mats["06"] } };
   Object.keys(MODEL_MATS).forEach(function (n) { if (m.mats[n]) model.mats[MODEL_MATS[n]] = m.mats[n]; });
   mechModels[id] = model;
@@ -169,7 +180,7 @@ function loadModels() {
   function load(dir, take) {
     return function (id) {
       return Promise.resolve().then(function () {
-        return B.SceneLoader.LoadAssetContainerAsync(MODEL_DIR + dir, id + ".glb", scene);
+        return B.SceneLoader.LoadAssetContainerAsync(MODEL_DIR + dir, id + ".glb" + MODEL_VER, scene);
       }).then(function (c) { take(id, takeModelParts(c)); })
         .catch(function (err) { if (window.console) console.warn("model " + dir + id + ":", err); });
     };
@@ -188,9 +199,10 @@ function modelPartMat(p, mats, base) {
   if (!mats[key]) { base[key] = m; mats[key] = cloneMatShared(m, m.name); }
   return mats[key];
 }
-/* Zavesí kópie dielov na uzol mecha. Volá sa s nastaveným BUILD_CTX. */
+/* Zavesí kópie dielov na uzol mecha. Volá sa s nastaveným BUILD_CTX,
+   vráti zavesené kópie. */
 function hangModelParts(parts, parent, mats, base) {
-  parts.forEach(function (p) {
+  return parts.map(function (p) {
     var flat = !!MODEL_FLAT[p.num];
     var m = p.mesh.clone(p.mesh.name, parent, true);
     m.metadata = null;
@@ -198,5 +210,6 @@ function hangModelParts(parts, parent, mats, base) {
     m.setEnabled(true);
     m.isPickable = !flat;
     reg(m, !flat, true, false);
+    return m;
   });
 }

@@ -246,7 +246,7 @@ function cbox(name, w, h, d, x, y, z, mat, rx, ry, rz) {
 function attachCockpit() {
   if (!cockpit || !torso || !playerDef) return;
   cockpit.parent = torso;
-  cockpit.position.set(0, 3.12 * playerDef.build.torsoH + 0.2, 0.52);
+  cockpit.position.copyFrom(playerRefs.head.position).addInPlaceFromFloats(0, 0.2, 0.34); /* oči pilota v hlave */
   cockpit.rotation.set(-playerDef.build.hunch, 0, 0);
   cockpit.scaling.set(1, 1, 1);
   cockpit.setEnabled(typeof G !== "undefined" && G && G.camMode === 2);
@@ -540,6 +540,18 @@ function nightBlindMul(e) {
   var frac = (e && e.refs && !enemyLightsOn(e)) ? 0 : lampFrac(refs);
   return 1 - 0.5 * dark * (1 - frac);
 }
+/* Sklo lampy: svieti / zhasnuté / rozbité. Sklo z 3D modelu (lensOff)
+   má PBR materiál a vlastnú farbu zhasnutého skla, z valcov obyčajný. */
+function paintLens(l, on) {
+  var m = l.lensMat;
+  if (l.lensOff) {
+    m.emissiveColor = on ? new B.Color3(1.6, 1.15, 0.55) : new B.Color3(0, 0, 0);
+    m.albedoColor = l.lensOff.scale(l.alive ? 1 : 0.15);
+    return;
+  }
+  m.emissiveColor = on ? B.Color3.FromHexString("#ffb340").scale(0.95) : new B.Color3(0.06, 0.03, 0.02);
+  m.diffuseColor = on ? new B.Color3(0.05, 0.05, 0.05) : new B.Color3(0.02, 0.02, 0.02);
+}
 function setBeams(refs, on) {
   if (!refs) return;
   if (refs.lamps) {
@@ -563,16 +575,10 @@ function setBeams(refs, on) {
          ani rozbitý mech nesmie žiariť do tmy */
       if (l._lensOn !== en) {
         l._lensOn = en;
-        if (en) {
-          l.lensMat.emissiveColor = B.Color3.FromHexString("#ffb340").scale(0.95);
-          l.lensMat.diffuseColor = new B.Color3(0.05, 0.05, 0.05);
-        } else {
-          l.lensMat.emissiveColor = new B.Color3(0.06, 0.03, 0.02);
-          l.lensMat.diffuseColor = new B.Color3(0.02, 0.02, 0.02);
-        }
+        paintLens(l, en);
       }
       var glowEn = en && !ownCockpit;
-      if (l.glow.isEnabled() !== glowEn) l.glow.setEnabled(glowEn);
+      if (l.glow && l.glow.isEnabled() !== glowEn) l.glow.setEnabled(glowEn);
       if (refs === playerRefs && l.body)
         l.body.forEach(function (m) {
           if (m.isEnabled() === ownCockpit) m.setEnabled(!ownCockpit);
@@ -654,9 +660,8 @@ function breakLamp(refs, lamp, point) {
   lamp.alive = false; lamp.hp = 0;
   lamp.brokenTilt = 0.38;
   lamp.brokenRoll = lamp.idx % 2 ? -0.22 : 0.22;
-  lamp.lensMat.emissiveColor = new B.Color3(0.06, 0.03, 0.02);
-  lamp.lensMat.diffuseColor = new B.Color3(0.02, 0.02, 0.02);
-  lamp.beam.setEnabled(false); lamp.glow.setEnabled(false);
+  paintLens(lamp, false);
+  lamp.beam.setEnabled(false); if (lamp.glow) lamp.glow.setEnabled(false);
   var pos = point;
   if (!pos) { lamp.rig.computeWorldMatrix(true); pos = lamp.rig.getAbsolutePosition(); }
   burst(pos.clone(), 22, new B.Color4(1, 0.85, 0.45, 1),

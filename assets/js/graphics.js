@@ -1084,7 +1084,17 @@ function buildMech(def, loadoutOverride, cloneMats) {
     if (model) (model.cfg.lamps || []).forEach(function (at, i) {
       if (at && specs[i]) { specs[i].x = at[0]; specs[i].y = at[1]; specs[i].z = at[2]; }
     });
-    specs.forEach(function (spec, li) {
+    /* lampa z modelu: v trupe sedí len sklo, natáča sa iba kužeľ svetla.
+       Kryt je súčasťou trupu, v kokpite sa preto nič neskrýva. */
+    function modelLamp(li, parts, at) {
+      var lensMat = cloneMatShared(parts[0].mesh.material, "lampLens" + def.id + li);
+      var glass = hangModelParts(parts, node(torsoN, "lampSeat", at.x, at.y, at.z), mats, baseMats);
+      glass.forEach(function (m) { m.material = lensMat; m.metadata.lampIndex = li; });
+      return { rig: node(torsoN, "lampRig", at.x, at.y, at.z), lensMat: lensMat, body: [],
+        lensOff: lensMat.albedoColor.clone(),
+        r: parts[0].mesh.getBoundingInfo().boundingBox.extendSize.x / 0.925 };
+    }
+    function blockLamp(li, spec) {
       var lx = spec.x, ly = spec.y, lz = spec.z, r = spec.r;
       /* držiak: go na platni hrude, aim na stĺpiku vedľa hlavy */
       var bracketH = spec.bracketH != null ? spec.bracketH
@@ -1112,6 +1122,12 @@ function buildMech(def, loadoutOverride, cloneMats) {
         dcyl(rig, "lampPivot", r * 2.7, 0.13, 0.13, 0, 0, -0.10,
           metal.steel, 0, 0, Math.PI / 2, 10)
       ].filter(Boolean);
+      return { rig: rig, lensMat: lensMat, body: bodyMeshes, r: r };
+    }
+    specs.forEach(function (spec, li) {
+      var own = model && model.parts["lamp_" + li];
+      var lamp = own ? modelLamp(li, own, model.at["lamp_" + li]) : blockLamp(li, spec);
+      var rig = lamp.rig, r = lamp.r;
       var beamLen = spec.beamLen / def.scale;
       var beam = B.MeshBuilder.CreateCylinder("beam", {
         height: beamLen, diameterTop: spec.beamDia / def.scale,
@@ -1122,16 +1138,20 @@ function buildMech(def, loadoutOverride, cloneMats) {
       beam.isPickable = false; beam.receiveShadows = false;
       beam.metadata = { shootable: false, beam: true };
       beam.setEnabled(false);
-      var glowBall = B.MeshBuilder.CreateSphere("lampGlow",
-        { diameter: r * 2.6, segments: 10 }, scene);
-      glowBall.position.set(0, 0, 0.30);
-      glowBall.material = lampGlowMat; glowBall.parent = rig;
-      glowBall.isPickable = false; glowBall.receiveShadows = false;
-      glowBall.metadata = { shootable: false, beam: true };
-      glowBall.setEnabled(false);
-      beamMeshes.push(beam, glowBall);
-      lampObjs.push({ idx: li, x: spec.x, hp: lampLayout.hp, max: lampLayout.hp,
-        alive: true, rig: rig, lens: lens, lensMat: lensMat, body: bodyMeshes,
+      beamMeshes.push(beam);
+      var glowBall = null; /* sklo z modelu svieti samo, guľa žiary by ho zakryla */
+      if (!own) {
+        glowBall = B.MeshBuilder.CreateSphere("lampGlow",
+          { diameter: r * 2.6, segments: 10 }, scene);
+        glowBall.position.set(0, 0, 0.30);
+        glowBall.material = lampGlowMat; glowBall.parent = rig;
+        glowBall.isPickable = false; glowBall.receiveShadows = false;
+        glowBall.metadata = { shootable: false, beam: true };
+        glowBall.setEnabled(false);
+        beamMeshes.push(glowBall);
+      }
+      lampObjs.push({ idx: li, x: rig.position.x, hp: lampLayout.hp, max: lampLayout.hp,
+        alive: true, rig: rig, lensMat: lamp.lensMat, lensOff: lamp.lensOff, body: lamp.body,
         beam: beam, glow: glowBall, brokenTilt: 0, brokenRoll: 0,
         role: spec.role, yawOff: spec.yawOff, tilt: spec.tilt,
         aimFollow: spec.aimFollow, angle: spec.angle, range: spec.range });
@@ -1168,7 +1188,8 @@ function buildMech(def, loadoutOverride, cloneMats) {
   BUILD_CTX = { part: "head" };
   cyl(torsoN, "collar", 0.36, 1.18 * tw, 1.34 * tw, 0, 2.62 * th, 0.1, MECH.gunmetal);
   taperedBox(torsoN, "collarPlate", 1.5 * tw, 0.42, 0.24, [0.9, 1], [1, 1], 0, 2.52 * th, 0.78 * td, mats.armorDark, 0.34);
-  var head = node(torsoN, "head", 0, 3.12 * th, 0.18);
+  var headAt = model && model.at.head || new B.Vector3(0, 3.12 * th, 0.18);
+  var head = node(torsoN, "head", headAt.x, headAt.y, headAt.z);
   dcyl(head, "neck", 0.34, 0.62, 0.72, 0, -0.48, 0, MECH.gunmetal);
   if (B_.head === "sensor") {
     taperedBox(head, "headBox", 0.78, 0.62, 1.05, [0.82, 0.88], [0.95, 1], 0, 0, 0, mats.armor);
@@ -1320,7 +1341,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     elbowPrimary: primary ? primary.elbow : armL_.elbow,
     primarySide: primary ? primary.side : -1, primaryWeapon: primaryWeapon,
     weapons: weapons, builtByMount: builtByMount,
-    headY: pelvisY + 0.48 + 3.12 * th, pelvisY: pelvisY,
+    headY: pelvisY + 0.48 + headAt.y, pelvisY: pelvisY,
     thighLen: thighLen, shinLen: shinLen, hipX: hipX, footLen: B_.foot,
     /* čupnutie: bedrá klesnú na polovicu dĺžky nohy */
     crouchDrop: pelvisY - 0.47 - 0.5 * (thighLen + shinLen),
