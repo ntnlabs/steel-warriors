@@ -33,6 +33,7 @@ assets/
   js/engine.js              Babylon engine, scéna, svetlá, post-processing
   js/data.js                mapy, misie, senzorové pravidlá, profil pilota
   js/hangar.js              hangár (výber mecha / výzbroje / misie, DUEL)
+  js/mech-models.js         hotové 3D modely mechov (glTF) — načítanie a zavesenie na kĺby
   js/graphics.js            grafika: materiály, procedurálne textúry, stavba mechov
   js/player-view.js         hráčov mech, kamery, interiér kokpitu, reflektory
   js/audio.js               zvuky: DSP recepty + priestorové prehrávanie
@@ -46,7 +47,8 @@ assets/
   js/combat.js              paľba, projektily, poškodenie, náraz, špeciály
   js/sim.js                 simulácia: pohyb, AI, kamery, aktualizácia HUD
   js/main.js                hlavná slučka, inicializácia, minimapa
-  vendor/                   Babylon.js + Havok Physics (cudzí kód)
+  models/<mech>/            3D modely: chassis.glb + zbrane, každá zvlášť
+  vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód)
   img/                      obrázky
 ```
 
@@ -55,6 +57,18 @@ a načítavajú sa v poradí uvedenom v `index.html` — poradie je dôležité,
 neskoršie súbory používajú veci z skorších. Po úprave niektorého
 súboru zvýš verziu `?v=` v odkazoch v `index.html`, inak si prehliadač
 môže držať starý súbor z cache.
+
+## 3D modely mechov
+
+Mech, ktorý má priečinok v `assets/models/` a záznam v `MECH_MODELS`
+(`assets/js/mech-models.js`), sa zobrazí ako hotový model; ostatné sa
+stavajú z kociek v `graphics.js`. Model mení len vzhľad — kĺby, zbrane,
+lampy, zásahy a poškodenie robí hra rovnako pre oba druhy. Pravidlá pre
+`.glb` (mená kĺbov a materiálov) sú na začiatku `mech-models.js`.
+
+- Starý vzhľad na porovnanie: `http://localhost:8000/?stary`
+- Keď sa model nenačíta (chýba súbor, otvorenie cez file://), hra použije
+  starý vzhľad a beží ďalej.
 
 ## Preklad
 

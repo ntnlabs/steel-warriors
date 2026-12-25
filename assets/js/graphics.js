@@ -83,6 +83,7 @@ function reg(mesh, cast, receive, shootable) {
   return mesh;
 }
 function box(parent, name, w, h, d, x, y, z, mat, rx, ry, rz) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -90,6 +91,7 @@ function box(parent, name, w, h, d, x, y, z, mat, rx, ry, rz) {
   return reg(m, true, true, false);
 }
 function cyl(parent, name, h, dTop, dBot, x, y, z, mat, rx, ry, rz, tess) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreateCylinder(name, { height: h, diameterTop: dTop, diameterBottom: dBot, tessellation: tess || 20 }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -387,6 +389,7 @@ var DECAL = {
   })
 };
 function decal(parent, mat, w, hgt, x, y, z, rx, ry, rz) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreatePlane("decal", { width: w, height: hgt }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -396,6 +399,7 @@ function decal(parent, mat, w, hgt, x, y, z, rx, ry, rz) {
 
 /* detailed-geometry helpers: tapered armor, bolts, cables, slats */
 function taperedBox(parent, name, w, hgt, d, taperTop, taperBot, x, y, z, mat, rx, ry, rz) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreateBox(name, { width: w, height: hgt, depth: d }, scene);
   var pos = m.getVerticesData(B.VertexBuffer.PositionKind);
   var idx = m.getIndices();
@@ -413,6 +417,7 @@ function taperedBox(parent, name, w, hgt, d, taperTop, taperBot, x, y, z, mat, r
   return reg(m, true, true, false);
 }
 function dbox(parent, name, w, hgt, d, x, y, z, mat, rx, ry, rz) {
+  if (BUILD_BARE) return null;
   if (typeof BUILD_LITE !== "undefined" && BUILD_LITE && Math.max(w, hgt, d) < 0.22) return null;
   var m = B.MeshBuilder.CreateBox(name, { width: w, height: hgt, depth: d }, scene);
   m.position.set(x, y, z);
@@ -421,6 +426,7 @@ function dbox(parent, name, w, hgt, d, x, y, z, mat, rx, ry, rz) {
   return reg(m, false, false, false);
 }
 function dcyl(parent, name, hgt, dTop, dBot, x, y, z, mat, rx, ry, rz, tess) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreateCylinder(name, { height: hgt, diameterTop: dTop, diameterBottom: dBot, tessellation: tess || 16 }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -438,6 +444,7 @@ function plateBolts(parent, w, hgt, cx, cy, z) {
   bolt(parent, cx - w / 2, cy + hgt / 2, z, "z"); bolt(parent, cx + w / 2, cy + hgt / 2, z, "z");
 }
 function cable(parent, points, radius, mat) {
+  if (BUILD_BARE) return null;
   if (typeof BUILD_LITE !== "undefined" && BUILD_LITE) return null;
   var pts = points.map(function (p) { return new B.Vector3(p[0], p[1], p[2]); });
   var curve = B.Curve3.CreateCatmullRomSpline(pts, 24, false);
@@ -446,6 +453,7 @@ function cable(parent, points, radius, mat) {
   return reg(m, true, false, false);
 }
 function ring(parent, diameter, thickness, x, y, z, mat, rx, ry, rz) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreateTorus("ring", { diameter: diameter, thickness: thickness, tessellation: 24 }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -696,7 +704,7 @@ var cloneMatSeq = 0;
 function cloneMatShared(mat, name) {
   /* textúry sa na chvíľu klonovania odpoja: clone() by inak z každej
      vyrobil prázdnu kópiu, ktorú už nikto nepoužije ani nezničí */
-  var keys = ["albedoTexture", "bumpTexture", "metallicRoughnessTexture", "emissiveTexture",
+  var keys = ["albedoTexture", "bumpTexture", "metallicRoughnessTexture", "metallicTexture", "emissiveTexture",
     "ambientTexture", "opacityTexture", "reflectionTexture", "refractionTexture",
     "lightmapTexture", "diffuseTexture", "specularTexture"].filter(function (k) { return mat[k]; });
   var shared = keys.map(function (k) { return mat[k]; });
@@ -737,73 +745,79 @@ function muzzleFlash(parent, x, y, z, color, scale) {
 }
 
 /* Tvary zbraní podľa definície — tvar sa presúva so zbraňou na jej montáž. */
-function buildWeapon(kind, mount, side, mats, big) {
+function buildWeapon(kind, mount, side, mats, big, model) {
   var w = node(mount, "weapon_" + kind, 0, 0, 0);
+  /* zbraň z modelu: ústie, záblesk a posun plecného podu platia ďalej */
+  var skin = model && model.weapons[kind];
+  var metal = model ? model.metal : MECH; /* kov ladí s mechom, na ktorom zbraň visí */
+  BUILD_BARE = !!skin;
   var s = big ? 1.18 : 1;
   w.scaling.set(s, s, s);
   var muzzle = node(w, "muzzle", 0, 0, 3);
   var flash = null, i, r, c;
   if (kind === "ac10") {
-    box(w, "acHousing", 0.82, 0.94, 2.05, 0, -0.12, 0.78, MECH.gunmetal);
+    box(w, "acHousing", 0.82, 0.94, 2.05, 0, -0.12, 0.78, metal.gunmetal);
     taperedBox(w, "acTop", 0.88, 0.2, 1.55, [0.92, 0.9], [1, 1], 0, 0.44, 0.66, mats.armor, -0.05);
     taperedBox(w, "acSideOut", 0.16, 0.78, 1.7, [1, 0.92], [1, 0.85], side * 0.47, -0.12, 0.78, mats.armorDark);
     taperedBox(w, "acSideIn", 0.16, 0.78, 1.7, [1, 0.92], [1, 0.85], -side * 0.47, -0.12, 0.78, mats.armorDark);
     dbox(w, "acStripe", 0.18, 0.18, 1.3, side * 0.56, 0.18, 0.7, mats.accent);
     decal(w, mats.label, 0.95, 0.36, side * 0.565, -0.28, 0.82, 0, side * Math.PI / 2);
     box(w, "acRear", 0.7, 0.8, 0.42, 0, -0.12, -0.42, mats.armorDark);
-    ventSlats(w, 0.5, 3, 0, -0.34, -0.66, 0.2, MECH.steel);
+    ventSlats(w, 0.5, 3, 0, -0.34, -0.66, 0.2, metal.steel);
     cyl(w, "ammoDrum", 0.52, 0.82, 0.82, side * 0.72, -0.2, 0.1, mats.armorDark, 0, 0, Math.PI / 2);
     ring(w, 0.84, 0.06, side * 0.95, -0.2, 0.1, mats.accent, 0, Math.PI / 2);
-    dcyl(w, "drumHub", 0.14, 0.34, 0.34, side * 1.0, -0.2, 0.1, MECH.steel, 0, 0, Math.PI / 2);
+    dcyl(w, "drumHub", 0.14, 0.34, 0.34, side * 1.0, -0.2, 0.1, metal.steel, 0, 0, Math.PI / 2);
     for (i = 0; i < 5; i++) {
       var fa = i / 4;
-      dbox(w, "feedBelt", 0.3, 0.13, 0.24, side * (0.62 - fa * 0.34), 0.22 + Math.sin(fa * Math.PI) * 0.16, 0.12 + fa * 0.3, MECH.rubber, 0, 0.5, -0.4 + fa * 0.5);
+      dbox(w, "feedBelt", 0.3, 0.13, 0.24, side * (0.62 - fa * 0.34), 0.22 + Math.sin(fa * Math.PI) * 0.16, 0.12 + fa * 0.3, metal.rubber, 0, 0.5, -0.4 + fa * 0.5);
     }
     cable(w, [[-side * 0.3, 0.3, -0.3], [-side * 0.55, 0.55, 0.5], [-side * 0.4, 0.42, 1.4]], 0.055);
-    cyl(w, "acShroud", 0.9, 0.38, 0.44, 0, -0.12, 1.98, MECH.gunmetal, Math.PI / 2);
+    cyl(w, "acShroud", 0.9, 0.38, 0.44, 0, -0.12, 1.98, metal.gunmetal, Math.PI / 2);
     ring(w, 0.44, 0.055, 0, -0.12, 2.36, mats.accent);
     [-0.18, 0.18].forEach(function (bx) {
-      cyl(w, "acBarrel", 1.8, 0.155, 0.185, bx, -0.12, 2.62, MECH.steel, Math.PI / 2);
-      dcyl(w, "barrelRing", 0.16, 0.23, 0.23, bx, -0.12, 2.2, MECH.gunmetal, Math.PI / 2);
-      dcyl(w, "barrelRing2", 0.16, 0.23, 0.23, bx, -0.12, 3.05, MECH.gunmetal, Math.PI / 2);
-      dcyl(w, "bore", 0.05, 0.11, 0.11, bx, -0.12, 3.62, MECH.rubber, Math.PI / 2);
+      cyl(w, "acBarrel", 1.8, 0.155, 0.185, bx, -0.12, 2.62, metal.steel, Math.PI / 2);
+      dcyl(w, "barrelRing", 0.16, 0.23, 0.23, bx, -0.12, 2.2, metal.gunmetal, Math.PI / 2);
+      dcyl(w, "barrelRing2", 0.16, 0.23, 0.23, bx, -0.12, 3.05, metal.gunmetal, Math.PI / 2);
+      dcyl(w, "bore", 0.05, 0.11, 0.11, bx, -0.12, 3.62, metal.rubber, Math.PI / 2);
     });
-    cyl(w, "acBrake", 0.46, 0.46, 0.46, 0, -0.12, 3.42, MECH.gunmetal, Math.PI / 2);
+    cyl(w, "acBrake", 0.46, 0.46, 0.46, 0, -0.12, 3.42, metal.gunmetal, Math.PI / 2);
     for (i = 0; i < 6; i++) {
       var ba = i / 6 * Math.PI * 2;
-      dbox(w, "brakeSlot", 0.1, 0.1, 0.3, Math.cos(ba) * 0.24, -0.12 + Math.sin(ba) * 0.24, 3.42, MECH.rubber, 0, 0, ba);
+      dbox(w, "brakeSlot", 0.1, 0.1, 0.3, Math.cos(ba) * 0.24, -0.12 + Math.sin(ba) * 0.24, 3.42, metal.rubber, 0, 0, ba);
     }
     dcyl(w, "brakeHeat", 0.06, 0.3, 0.3, 0, -0.12, 3.66, MECH.heat, Math.PI / 2);
     muzzle.position.set(0, -0.12, 3.72);
     flash = muzzleFlash(w, 0, -0.12, 3.72, new B.Color3(1, 0.55, 0.16), 1);
   } else if (kind === "laser") {
-    box(w, "laserBox", 0.48, 0.48, 1.7, 0, 0, 0.8, MECH.gunmetal);
+    box(w, "laserBox", 0.48, 0.48, 1.7, 0, 0, 0.8, metal.gunmetal);
     for (i = 0; i < 6; i++) dbox(w, "laserFin", 0.62, 0.66, 0.06, 0, 0, 0.24 + i * 0.24, mats.armorDark);
     dbox(w, "laserStripe", 0.5, 0.12, 1.1, 0, 0.28, 0.8, mats.accent);
     decal(w, mats.number, 0.34, 0.34, side * 0.32, 0, 0.8, 0, side * Math.PI / 2);
-    cyl(w, "laserBarrel", 1.2, 0.14, 0.18, 0, 0, 2.1, MECH.steel, Math.PI / 2);
-    cyl(w, "laserEmitter", 0.44, 0.32, 0.38, 0, 0, 2.72, MECH.gunmetal, Math.PI / 2);
+    cyl(w, "laserBarrel", 1.2, 0.14, 0.18, 0, 0, 2.1, metal.steel, Math.PI / 2);
+    cyl(w, "laserEmitter", 0.44, 0.32, 0.38, 0, 0, 2.72, metal.gunmetal, Math.PI / 2);
     ring(w, 0.36, 0.045, 0, 0, 2.9, mats.accent);
-    var lens = B.MeshBuilder.CreateSphere("laserLens", { diameter: 0.2, segments: 12 }, scene);
-    lens.position.set(0, 0, 2.96); lens.material = MECH.laserLens; lens.parent = w;
-    reg(lens, false, false, false);
+    if (!skin) {
+      var lens = B.MeshBuilder.CreateSphere("laserLens", { diameter: 0.2, segments: 12 }, scene);
+      lens.position.set(0, 0, 2.96); lens.material = MECH.laserLens; lens.parent = w;
+      reg(lens, false, false, false);
+    }
     cable(w, [[-side * 0.2, 0.25, -0.1], [-side * 0.4, 0.45, 0.7], [-side * 0.25, 0.3, 1.5]], 0.045);
     muzzle.position.set(0, 0, 3.05);
     flash = muzzleFlash(w, 0, 0, 3.05, new B.Color3(1, 0.2, 0.12), 0.45);
   } else if (kind === "ppc") {
-    box(w, "ppcHousing", 0.95, 1.05, 2.1, 0, 0, 0.75, MECH.gunmetal);
+    box(w, "ppcHousing", 0.95, 1.05, 2.1, 0, 0, 0.75, metal.gunmetal);
     taperedBox(w, "ppcTop", 1.0, 0.24, 1.7, [0.9, 0.9], [1, 1], 0, 0.62, 0.65, mats.armor, -0.04);
     taperedBox(w, "ppcSide", 0.18, 0.85, 1.8, [1, 0.92], [1, 0.85], side * 0.55, 0, 0.75, mats.armorDark);
     dbox(w, "ppcStripe", 0.2, 0.2, 1.4, side * 0.62, 0.3, 0.7, mats.accent);
     decal(w, DECAL.warning, 0.5, 0.5, side * 0.66, -0.2, 0.75, 0, side * Math.PI / 2);
     box(w, "ppcRear", 0.8, 0.9, 0.45, 0, 0, -0.45, mats.armorDark);
-    ventSlats(w, 0.55, 4, 0, -0.3, -0.7, 0.2, MECH.steel);
-    cyl(w, "ppcBarrel", 1.9, 0.34, 0.42, 0, 0, 2.6, MECH.steel, Math.PI / 2);
+    ventSlats(w, 0.55, 4, 0, -0.3, -0.7, 0.2, metal.steel);
+    cyl(w, "ppcBarrel", 1.9, 0.34, 0.42, 0, 0, 2.6, metal.steel, Math.PI / 2);
     for (i = 0; i < 4; i++) {
       ring(w, 0.52, 0.09, 0, 0, 2.0 + i * 0.42, ppcCoilMat);
-      dcyl(w, "ppcCoilBase", 0.14, 0.46, 0.46, 0, 0, 2.0 + i * 0.42, MECH.gunmetal, Math.PI / 2);
+      dcyl(w, "ppcCoilBase", 0.14, 0.46, 0.46, 0, 0, 2.0 + i * 0.42, metal.gunmetal, Math.PI / 2);
     }
-    cyl(w, "ppcMuzzle", 0.4, 0.5, 0.44, 0, 0, 3.6, MECH.gunmetal, Math.PI / 2);
+    cyl(w, "ppcMuzzle", 0.4, 0.5, 0.44, 0, 0, 3.6, metal.gunmetal, Math.PI / 2);
     var plens = B.MeshBuilder.CreateSphere("ppcLens", { diameter: 0.3, segments: 12 }, scene);
     plens.position.set(0, 0, 3.82); plens.material = ppcLensMat; plens.parent = w;
     reg(plens, false, false, false);
@@ -811,16 +825,16 @@ function buildWeapon(kind, mount, side, mats, big) {
     muzzle.position.set(0, 0, 3.9);
     flash = muzzleFlash(w, 0, 0, 3.9, new B.Color3(0.35, 0.65, 1), 1.25);
   } else if (kind === "mg") {
-    box(w, "mgHousing", 0.55, 0.6, 1.5, 0, 0, 0.6, MECH.gunmetal);
+    box(w, "mgHousing", 0.55, 0.6, 1.5, 0, 0, 0.6, metal.gunmetal);
     taperedBox(w, "mgTop", 0.6, 0.16, 1.2, [0.92, 0.9], [1, 1], 0, 0.36, 0.55, mats.armor, -0.04);
     dbox(w, "mgStripe", 0.14, 0.14, 1.0, side * 0.32, 0.12, 0.55, mats.accent);
     cyl(w, "mgDrum", 0.4, 0.55, 0.55, side * 0.48, -0.15, 0.15, mats.armorDark, 0, 0, Math.PI / 2);
     ring(w, 0.57, 0.05, side * 0.66, -0.15, 0.15, mats.accent, 0, Math.PI / 2);
     [[0, 0.13], [-0.12, -0.08], [0.12, -0.08]].forEach(function (bp) {
-      cyl(w, "mgBarrel", 1.5, 0.07, 0.09, bp[0], bp[1], 1.95, MECH.steel, Math.PI / 2);
-      dcyl(w, "mgBore", 0.04, 0.05, 0.05, bp[0], bp[1], 2.71, MECH.rubber, Math.PI / 2);
+      cyl(w, "mgBarrel", 1.5, 0.07, 0.09, bp[0], bp[1], 1.95, metal.steel, Math.PI / 2);
+      dcyl(w, "mgBore", 0.04, 0.05, 0.05, bp[0], bp[1], 2.71, metal.rubber, Math.PI / 2);
     });
-    cyl(w, "mgShroud", 0.55, 0.34, 0.4, 0, 0, 1.45, MECH.gunmetal, Math.PI / 2);
+    cyl(w, "mgShroud", 0.55, 0.34, 0.4, 0, 0, 1.45, metal.gunmetal, Math.PI / 2);
     muzzle.position.set(0, 0, 2.78);
     flash = muzzleFlash(w, 0, 0, 2.78, new B.Color3(1, 0.6, 0.2), 0.55);
   } else { /* lrm / srm — raketový pod */
@@ -839,20 +853,22 @@ function buildWeapon(kind, mount, side, mats, big) {
     taperedBox(w, "podSide", 0.16, ph - 0.2, 1.65, [1, 0.92], [1, 0.85], side * (pw / 2 + 0.06), 0, 0.72, mats.armorDark);
     dbox(w, "podStripe", 0.18, 0.18, 1.35, side * (pw / 2 + 0.1), ph / 2 - 0.15, 0.68, mats.accent);
     decal(w, DECAL.warning, 0.5, 0.5, side * (pw / 2 + 0.155), -0.15, 0.72, 0, side * Math.PI / 2);
-    box(w, "podFace", pw - 0.08, ph - 0.08, 0.18, 0, 0, 1.68, MECH.gunmetal);
+    box(w, "podFace", pw - 0.08, ph - 0.08, 0.18, 0, 0, 1.68, metal.gunmetal);
     plateBolts(w, pw - 0.28, ph - 0.28, 0, 0, 1.79);
     for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) {
       var tx = -0.24 + c * 0.48, ty = (rows - 1) * 0.17 - r * 0.34;
-      dcyl(w, "tubeRim", 0.2, 0.36, 0.36, tx, ty, 1.8, MECH.steel, Math.PI / 2);
-      dcyl(w, "tubeDark", 0.06, 0.28, 0.28, tx, ty, 1.89, MECH.rubber, Math.PI / 2);
+      dcyl(w, "tubeRim", 0.2, 0.36, 0.36, tx, ty, 1.8, metal.steel, Math.PI / 2);
+      dcyl(w, "tubeDark", 0.06, 0.28, 0.28, tx, ty, 1.89, metal.rubber, Math.PI / 2);
       dcyl(w, "missileTip", 0.36, 0.03, 0.21, tx, ty, 1.92, mats.accent, Math.PI / 2);
-      ring(w, 0.3, 0.03, tx, ty, 1.84, MECH.gunmetal);
+      ring(w, 0.3, 0.03, tx, ty, 1.84, metal.gunmetal);
     }
     box(w, "podRear", 0.84, ph - 0.2, 0.4, 0, 0, -0.38, mats.armorDark);
-    ventSlats(w, 0.56, 3, 0, -ph / 2 + 0.25, -0.6, 0.2, MECH.steel);
+    ventSlats(w, 0.56, 3, 0, -ph / 2 + 0.25, -0.6, 0.2, metal.steel);
     cable(w, [[-side * 0.35, ph / 2 - 0.1, -0.3], [-side * 0.6, ph / 2 + 0.15, 0.5], [-side * 0.45, ph / 2, 1.35]], 0.055);
     muzzle.position.set(0, 0, 2.0);
   }
+  BUILD_BARE = false;
+  if (skin) hangModelParts(skin, w, mats);
   return { muzzle: muzzle, flash: flash, node: w };
 }
 
@@ -863,7 +879,7 @@ function buildWeapon(kind, mount, side, mats, big) {
 function disposeMechMats(refs) {
   if (!refs || refs.matsDisposed) return;
   refs.matsDisposed = true;
-  var base = matsFor(refs.def);
+  var base = refs.baseMats;
   var own = Object.keys(refs.mats).filter(function (k) { return refs.mats[k] !== base[k]; });
   debrisBodies.concat(effects).forEach(function (d) {
     own.forEach(function (k) {
@@ -876,7 +892,9 @@ function disposeMechMats(refs) {
 
 function buildMech(def, loadoutOverride, cloneMats) {
   var B_ = def.build;
+  var model = mechModels[def.id]; /* hotový 3D model, ak ho mech má (mech-models.js) */
   var baseMats = matsFor(def);
+  if (model) baseMats = Object.assign({}, baseMats, model.mats);
   var mats = { armor: baseMats.armor, armorDark: baseMats.armorDark, accent: baseMats.accent,
     number: baseMats.number, label: baseMats.label, glass: cloneMatShared(baseMats.glass, def.id + "Glass") };
   if (cloneMats) { /* vlastné kópie materiálov: scorch stmavnutie a auto-priehľadnosť
@@ -894,6 +912,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
   var pelvisN = node(root, "pelvis", 0, pelvisY, 0);
   var tw = B_.torsoW, th = B_.torsoH, td = B_.torsoD, lt = B_.legThick;
 
+  BUILD_BARE = !!model;
   BUILD_CTX = { part: "torso" };
   cyl(pelvisN, "waistRing", 0.36, 1.5 * tw, 1.66 * tw, 0, 0.44, 0, MECH.gunmetal);
   ring(pelvisN, 1.58 * tw, 0.09, 0, 0.58, 0, MECH.steel, Math.PI / 2);
@@ -1009,6 +1028,8 @@ function buildMech(def, loadoutOverride, cloneMats) {
   var lampLayout = def.lights || { hp: 14, go: 2, aim: 2 };
   var beamMeshes = [], lampObjs = [];
   (function buildLamps() {
+    BUILD_BARE = false; /* lampy sú herné súčiastky, má ich aj mech s modelom */
+    var metal = model ? model.metal : MECH;
     var specs = [];
     var goN = lampLayout.go != null ? lampLayout.go : 2,
         aimN = lampLayout.aim != null ? lampLayout.aim : 2,
@@ -1042,6 +1063,10 @@ function buildMech(def, loadoutOverride, cloneMats) {
           r: 0.23, yawOff: 0, tilt: 0, aimFollow: 1, bracketH: 0.62,
           beamLen: 165, beamDia: 17, angle: 0.5, range: 245 });
     }
+    /* iný tvar trupu = lampa môže sedieť inde (napr. mimo skla kabíny) */
+    if (model) (model.cfg.lamps || []).forEach(function (at, i) {
+      if (at && specs[i]) { specs[i].x = at[0]; specs[i].y = at[1]; specs[i].z = at[2]; }
+    });
     specs.forEach(function (spec, li) {
       var lx = spec.x, ly = spec.y, lz = spec.z, r = spec.r;
       /* držiak: go na platni hrude, aim na stĺpiku vedľa hlavy */
@@ -1049,11 +1074,11 @@ function buildMech(def, loadoutOverride, cloneMats) {
         : spec.role === "aim" ? 0.62 : r * 1.7;
       var bracket = box(torsoN, "lampBracket", r * 1.7, bracketH, 0.30,
         lx, ly - (spec.role === "go" ? 0 : bracketH / 2 - 0.01),
-        lz - 0.30, MECH.gunmetal);
+        lz - 0.30, metal.gunmetal);
       bracket.metadata.lampIndex = li;
       var rig = node(torsoN, "lampRig", lx, ly, lz);
       var housing = cyl(rig, "lampHouse", 0.40, r * 2.15, r * 2.55,
-        0, 0, -0.06, MECH.gunmetal, Math.PI / 2, 0, 0, 18);
+        0, 0, -0.06, metal.gunmetal, Math.PI / 2, 0, 0, 18);
       housing.metadata.lampIndex = li;
       var lensMat = emissive("lampLens" + def.id + li, "#ffb340", 0.95);
       var lens = cyl(rig, "lampLens", 0.09, r * 1.85, r * 1.85,
@@ -1064,11 +1089,11 @@ function buildMech(def, loadoutOverride, cloneMats) {
          spolu s ním (setBeams), inak by stĺpik pri hlave zostal
          trčať do výhľadu aj bez puzdra. */
       var bodyMeshes = [bracket, housing, lens,
-        ring(rig, r * 2.05, 0.055, 0, 0, 0.22, MECH.steel),
-        dbox(rig, "lampGuardV", 0.05, r * 2.0, 0.05, 0, 0, 0.23, MECH.steel),
-        dbox(rig, "lampGuardH", r * 2.0, 0.05, 0.05, 0, 0, 0.23, MECH.steel),
+        ring(rig, r * 2.05, 0.055, 0, 0, 0.22, metal.steel),
+        dbox(rig, "lampGuardV", 0.05, r * 2.0, 0.05, 0, 0, 0.23, metal.steel),
+        dbox(rig, "lampGuardH", r * 2.0, 0.05, 0.05, 0, 0, 0.23, metal.steel),
         dcyl(rig, "lampPivot", r * 2.7, 0.13, 0.13, 0, 0, -0.10,
-          MECH.steel, 0, 0, Math.PI / 2, 10)
+          metal.steel, 0, 0, Math.PI / 2, 10)
       ].filter(Boolean);
       var beamLen = spec.beamLen / def.scale;
       var beam = B.MeshBuilder.CreateCylinder("beam", {
@@ -1094,6 +1119,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
         role: spec.role, yawOff: spec.yawOff, tilt: spec.tilt,
         aimFollow: spec.aimFollow, angle: spec.angle, range: spec.range });
     });
+    BUILD_BARE = !!model;
   })();
   dbox(torsoN, "chestHazard", 1.7 * tw, 0.16, 0.07, 0, 0.78 * th, 0.92 * td, MECH.hazard, 0.13);
   /* batoh: reaktor, nádrže, výfuky — veľkosť podľa triedy */
@@ -1103,7 +1129,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
   ventSlats(torsoN, 1.15 * tw * pk, 4, 0, 1.1 * th, -(1.14 * td + 0.58 * pk), 0.19, MECH.gunmetal);
   decal(torsoN, DECAL.warning, 0.46, 0.46, 0, 2.04 * th, -(1.14 * td + 0.58 * pk), -0.05, Math.PI);
   var tankSides = B_.tanks === 2 ? [-1, 1] : B_.tanks === 1 ? [1] : [];
-  tankSides.forEach(function (side) {
+  if (!model) tankSides.forEach(function (side) {
     cyl(torsoN, "tank", 1.52 * th, 0.54, 0.54, side * 0.66 * tw, 1.52 * th, -(1.14 * td + 0.72 * pk), mats.armorDark);
     var capT = B.MeshBuilder.CreateSphere("tankCap", { diameter: 0.54, segments: 14 }, scene);
     capT.position.set(side * 0.66 * tw, 1.52 * th + 0.76 * th, -(1.14 * td + 0.72 * pk)); capT.scaling.y = 0.55;
@@ -1184,7 +1210,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     dbox(head, "finLamp", 0.09, 0.09, 0.09, 0.42, 0.84, -0.34, MAT.glass);
     decal(head, mats.number, 0.4, 0.4, -0.715, -0.1, 0.14, 0, -Math.PI / 2);
   }
-  head.scaling.set(0.9, 0.92, 0.95);
+  if (!model) head.scaling.set(0.9, 0.92, 0.95);
 
   /* ramená a montážne body */
   var shoulderX = 1.58 * tw + 0.3;
@@ -1226,6 +1252,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     return { shoulder: sh, elbow: elbow, baseShoulderX: -0.24 - B_.hunch };
   }
   var armL_ = buildArm(-1), armR_ = buildArm(1);
+  BUILD_BARE = false;
 
   var mountNodes = {
     armL: { node: armL_.elbow, side: -1, part: "armL" },
@@ -1243,7 +1270,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     var mn = mountNodes[m.id];
     if (!mn) return;
     BUILD_CTX = { part: mn.part, mount: m.id, weapon: weapon };
-    var built = buildWeapon(weapon, mn.node, mn.side, mats, m.kind === "shoulder");
+    var built = buildWeapon(weapon, mn.node, mn.side, mats, m.kind === "shoulder", model);
     builtByMount[m.id] = { weapon: weapon, muzzle: built.muzzle, flash: built.flash,
       elbow: mn.node, side: mn.side, mount: m.id, part: mn.part, node: built.node,
       label: m.label, kind: m.kind };
@@ -1267,9 +1294,9 @@ function buildMech(def, loadoutOverride, cloneMats) {
     }
   });
   BUILD_CTX = null;
-  return {
+  var refs = {
     def: def, root: root, pelvis: pelvisN, torso: torsoN, head: head, antenna: antenna,
-    legL: legL_, legR: legR_, armL: armL_, armR: armR_, mats: mats,
+    legL: legL_, legR: legR_, armL: armL_, armR: armR_, mats: mats, baseMats: baseMats,
     beams: beamMeshes, lamps: lampObjs, lampLayout: lampLayout,
     muzzle: primary ? primary.muzzle : armL_.elbow,
     flashNode: primary ? primary.flash : null,
@@ -1284,6 +1311,15 @@ function buildMech(def, loadoutOverride, cloneMats) {
     gaitL: (thighLen + shinLen) * def.scale,
     cadenceCap: def.tons <= 35 ? 2.8 : def.tons <= 55 ? 2.3 : 1.9
   };
+  if (model) {
+    antenna.position.fromArray(model.cfg.antenna);
+    Object.keys(MODEL_PIVOTS).forEach(function (name) {
+      BUILD_CTX = { part: MODEL_PART[name] || "torso" };
+      hangModelParts(model.parts[name], MODEL_PIVOTS[name](refs), mats);
+    });
+    BUILD_CTX = null;
+  }
+  return refs;
 }
 
 /* ---------- hráčov mech (Babylon model z laboratória) ----------

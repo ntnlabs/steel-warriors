@@ -117,9 +117,14 @@ camera.setTarget(new B.Vector3(0, 4, -110));
 renderHangar();
 (function initPhysics() {
   var btn = document.getElementById("launchBtn");
+  /* štart čaká aj na modely mechov, ale najviac 20 s — potom sa hrá so starými */
+  var models = Promise.race([loadMechModels(),
+    new Promise(function (done) { setTimeout(done, 20000); })]);
   function ready(ok) {
     physicsReady = ok;
-    if (btn) { btn.disabled = false; btn.innerHTML = T.launch_ready; }
+    models.then(function () {
+      if (btn) { btn.disabled = false; btn.innerHTML = T.launch_ready; }
+    });
   }
   if (typeof HavokPhysics === "undefined") { ready(false); return; }
   HavokPhysics({ locateFile: function (f) { return "assets/vendor/" + f; } }).then(function (hk) {
