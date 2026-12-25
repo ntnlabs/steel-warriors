@@ -52,11 +52,9 @@ function disposeEnemy(e) {
   if (e.hpEl) { e.hpEl.remove(); e.hpEl = null; }
   /* len mesh, NIE materiály/textúry — sú zdieľané s ostatnými mechmi
      (dispose(false, true) tu robil z ostatných bielych/neviditeľných);
-     výnimka: materiál šošovky má každá lampa vlastný, ten sa uprace */
-  if (e.refs && e.refs.lamps) e.refs.lamps.forEach(function (l) {
-    if (l.lensMat) l.lensMat.dispose();
-  });
+     vlastné klony tohto mecha uprace disposeMechMats */
   if (e.refs && e.refs.pivot) e.refs.pivot.dispose(false, false);
+  disposeMechMats(e.refs);
 }
 function cleanupGame() {
   gameId++;
@@ -119,7 +117,7 @@ function startGameInner() {
     kills: 0, bldDestroyed: 0, treesDestroyed: 0, wave: 0, spawned: 0,
     score: 0, committed: false, winBonus: 0, bossDown: false, /* body a profil pilota */
     cityTotal: 0, cityLost: 0, loseReason: null, toSpawn: 0,
-    startT: Date.now(), elapsed: 0, graceUntil: 6, spawnQueue: 0, spawnT: 0,
+    elapsed: 0, graceUntil: 6, spawnQueue: 0, spawnT: 0,
     spawnPts: [], waveT: null, /* posledné spawn body + čakanie na ďalšiu vlnu */
     enemies: [], destructibles: [], craters: [], anims: [], keys: {},
     pilotRecs: [], killerName: null, pilotStatsFinalized: false, /* životné štatistiky pilotov tejto misie */

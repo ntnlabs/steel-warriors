@@ -73,10 +73,10 @@ function validateLoadout(mech,keys){
     var k=keys[i]; if(!k)return;
     var w=WEAPONS[k]; if(!w)return;
     count++; weight+=w.weight; energy+=w.energy;
-    if(w.weight>mt.maxWeight)reasons.push(w.name+" je na "+mt.label.toLowerCase()+T.data_prilis_tazke+w.weight+" t > limit mountu "+mt.maxWeight+" t)");
+    if(w.weight>mt.maxWeight)reasons.push(w.name+T.data_je_na+mt.label.toLowerCase()+T.data_prilis_tazke+w.weight+T.data_t_limit_mountu+mt.maxWeight+" t)");
   });
-  if(weight>mech.limits.weight)reasons.push(T.data_prekrocena_vaha_zbrani+weight+" t > limit "+mech.limits.weight+" t");
-  if(energy>mech.limits.energy)reasons.push(T.data_prekroceny_odber_energie+energy+" > limit "+mech.limits.energy);
+  if(weight>mech.limits.weight)reasons.push(T.data_prekrocena_vaha_zbrani+weight+T.data_t_limit+mech.limits.weight+" t");
+  if(energy>mech.limits.energy)reasons.push(T.data_prekroceny_odber_energie+energy+T.data_limit+mech.limits.energy);
   return {ok:reasons.length===0,weight:weight,energy:energy,count:count,reasons:reasons};
 }
 /* Naklad hybe rychlostou o -10/+30 %: podla vahy nesenych zbrani voci
