@@ -94,8 +94,8 @@ window.STEEL_LEGION = (function () {
       primary: "laser",
       limits: { weight: 6, energy: 6 },
       mounts: [
-        { id: "torsoR", kind: "torso", label: "PRAVÝ BOK TRUPU", maxWeight: 3.5 },
-        { id: "torsoL", kind: "torso", label: "ĽAVÝ BOK TRUPU", maxWeight: 3.5 }
+        { id: "torsoL", kind: "torso", label: "ĽAVÝ BOK TRUPU", maxWeight: 3.5 },
+        { id: "torsoR", kind: "torso", label: "PRAVÝ BOK TRUPU", maxWeight: 3.5 }
       ],
       loadout: { torsoR: "laser", torsoL: "mg" },
       build: {
@@ -122,8 +122,8 @@ window.STEEL_LEGION = (function () {
       primary: "laser",
       limits: { weight: 11, energy: 15 },
       mounts: [
-        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 6 },
         { id: "armL", kind: "arm", label: "ĽAVÁ RUKA", maxWeight: 6 },
+        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 6 },
         { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 5.5 }
       ],
       loadout: { armL: "laser", armR: "mg", shoulderR: "lrm" },
@@ -149,8 +149,8 @@ window.STEEL_LEGION = (function () {
       primary: "ac10",
       limits: { weight: 22, energy: 8 },
       mounts: [
-        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 8 },
         { id: "armL", kind: "arm", label: "ĽAVÁ RUKA", maxWeight: 8 },
+        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 8 },
         { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 6 }
       ],
       loadout: { armL: "ac10", armR: "laser", shoulderR: "srm" },
@@ -175,10 +175,10 @@ window.STEEL_LEGION = (function () {
       primary: "ppc",
       limits: { weight: 40, energy: 40 },
       mounts: [
-        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 12 },
         { id: "armL", kind: "arm", label: "ĽAVÁ RUKA", maxWeight: 12 },
-        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 12 },
-        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 12 }
+        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 12 },
+        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 12 },
+        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 12 }
       ],
       loadout: { armR: "ppc", armL: "mg", shoulderL: "lrm", shoulderR: "laser" },
       build: {
@@ -204,10 +204,10 @@ window.STEEL_LEGION = (function () {
       primary: "laser",
       limits: { weight: 26, energy: 14 },
       mounts: [
-        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 7 },
         { id: "armL", kind: "arm", label: "ĽAVÁ RUKA", maxWeight: 7 },
-        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"], reach: 1.2 },
-        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"], reach: 1.2 }
+        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 7 },
+        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"], reach: 1.2 },
+        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"], reach: 1.2 }
       ],
       loadout: { armR: "laser", armL: "laser", shoulderR: "lrm", shoulderL: "lrm" },
       build: {

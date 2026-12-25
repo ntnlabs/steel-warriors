@@ -1597,15 +1597,12 @@ function updateHUD(dt, inWater) {
   var armorPct = Math.round(G.hp / G.hpMax * 100);
   document.querySelector("#armorPanel h4").textContent = G.mech.name + " · " + armorPct + " %"; /* v čom idem — názov mecha priamo v paneli, aj v kokpite */
   var alphaHud = G.alphaFire || G.keys["KeyG"], f1Hud = G.firing || G.keys["Space"];
-  var singleHud = function (i) {
-    return !!(G.keys["Digit" + (i + 1)] || G.keys["Numpad" + (i + 1)]);
-  };
   G.loadout.forEach(function (w, i) {
     if (!w) return;
     var grp = G.groups[i] || 0, integ = G.wInt[i];
     var emptyPod = G.ammo && G.ammo[i] != null && G.ammo[i] <= 0;
     var act = !G.overheated && G.power === "on" && integ > 0 && !emptyPod &&
-      (alphaHud || singleHud(i) || (grp === 0 && f1Hud) || (grp === 1 && G.firing2));
+      (alphaHud || slotKeyDown(i) || (grp === 0 && f1Hud) || (grp === 1 && G.firing2));
     var cls = "wrow" + (i === G.selW ? " sel" : "") + (G.cds[i] > 0 ? " hot" : "") +
       (act ? " act" : "") + (integ <= 0 ? " dead" : integ <= 40 ? " dmgd" : "") +
       (emptyPod && integ > 0 ? " empty" : "");

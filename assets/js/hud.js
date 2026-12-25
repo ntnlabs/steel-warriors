@@ -206,12 +206,12 @@ function shapeDollBarrel(refs,key,left){
   });
 }
 function buildWeapHUD(){
-  ownDollRefs.forEach(function(refs){ shapeDollBarrel(refs,G.loadout[1],true); shapeDollBarrel(refs,G.loadout[0],false); });
+  ownDollRefs.forEach(function(refs){ shapeDollBarrel(refs,G.loadout[0],true); shapeDollBarrel(refs,G.loadout[1],false); });
   shapeDollBarrel(tgtDollRefs,"ac10",true); shapeDollBarrel(tgtDollRefs,"laser",false); // cieľ oproti tebe: vľavo jeho AC/10, vpravo laser
   document.getElementById("weapRows").innerHTML=G.loadout.map(function(w,i){
     var wd=WEAPONS[w];
-    if(!wd)return "<div class='wrow dead' id='wr_"+i+"'><span>"+(i+1)+" · "+slotMountLabel(i,G.mech)+"</span><span class='st' id='ws_"+i+T.hud_prazdny_span_class_cd_id_wc+i+"'>—</span></div>";
-    return "<div class='wrow' id='wr_"+i+"'><span><span class='grp g"+((G.groups[i]||0)+1)+"'>"+T.hud_sk+((G.groups[i]||0)+1)+"</span>"+(i+1)+" · "+slotSideLabel(i)+" "+wd.name+T.hud_mk+"I II III".split(" ")[G.upg[i]]+"</span><span class='st' id='ws_"+i+"'>OK</span><span class='cd' id='wc_"+i+"'>"+T.sim_ready+"</span></div>";
+    if(!wd)return "<div class='wrow dead' id='wr_"+i+"'><span>"+slotKey(G.mech.mounts[i])+" · "+G.mech.mounts[i].label+"</span><span class='st' id='ws_"+i+T.hud_prazdny_span_class_cd_id_wc+i+"'>—</span></div>";
+    return "<div class='wrow' id='wr_"+i+"'><span><span class='grp g"+((G.groups[i]||0)+1)+"'>"+T.hud_sk+((G.groups[i]||0)+1)+"</span>"+slotKey(G.mech.mounts[i])+" · "+slotSideLabel(i)+" "+wd.name+T.hud_mk+"I II III".split(" ")[G.upg[i]]+"</span><span class='st' id='ws_"+i+"'>OK</span><span class='cd' id='wc_"+i+"'>"+T.sim_ready+"</span></div>";
   }).join("");
   /* kompaktná mobilná verzia toho istého panela: skupina + integrita každej zbrane */
   document.getElementById("mobWeapRows").innerHTML=G.loadout.map(function(w,i){

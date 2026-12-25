@@ -30,8 +30,8 @@ addEventListener("keydown",function(e){
   /* 1–4 = paľba jednotlivej zbrane (tryFire číta držané klávesy);
      tu len zvýrazníme jej riadok v paneli ZBRANE */
   if(e.code.indexOf("Digit")===0||e.code.indexOf("Numpad")===0){
-    var n=parseInt(e.code.slice(e.code.indexOf("Digit")===0?5:6))-1;
-    if(n>=0&&n<G.loadout.length)G.selW=n;
+    var n=parseInt(e.code.slice(e.code.indexOf("Digit")===0?5:6));
+    G.mech.mounts.forEach(function(mt,i){ if(slotKey(mt)===n)G.selW=i; });
   }
   if(e.code==="KeyP"&&!e.repeat){ toggleTimePause(); }
   if(e.code==="KeyC"&&!e.repeat){ cycleCam(); }

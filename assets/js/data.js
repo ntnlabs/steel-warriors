@@ -104,13 +104,16 @@ function loadoutSpeedMul(keys,mech,alive){
   return 1.3-0.4*u; /* +30 % prazdny ... -10 % plna nosnost */
 }
 /* MONTÁŽ ZBRANÍ — jediný zdroj pravdy pre hangár, model, kokpit, HUD, diagram aj paľbu:
-   slot 1 = pravá ruka, slot 2 = ľavá ruka, slot 3 = pravé rameno, slot 4 = ľavé rameno.
+   1 = ľavá ruka, 2 = pravá ruka, 3 = ľavé rameno, 4 = pravé rameno.
    Keď si v hangári prehodíš zbrane, ich tvar sa presunie s nimi na príslušnú stranu —
    laser na pravej ruke vyzerá v kokpite aj za mechom ako laser, nie ako autokanón. */
-function slotSide(i){ return i%2===0?"ra":"la"; }
-function slotSideLabel(i){ return i%2===0?T.slot_right:T.slot_left; }
-function slotMountLabel(i,mech){ if(mech&&mech.mounts[i])return mech.mounts[i].label; return i<2?(i%2===0?T.mount_arm_r:T.mount_arm_l):(i%2===0?T.mount_shoulder_r:T.mount_shoulder_l); }
-function weaponsBySide(keys){ var r={ra:[null,null],la:[null,null]}; (keys||[]).forEach(function(k,i){ r[slotSide(i)][i<2?0:1]=k||null; }); return r; } /* index 0 = ruka/bok trupu, 1 = plece — prázdny mount drží svoje miesto */
+function mountSide(mt){ return mt.id.slice(-1)==="L"?"la":"ra"; }
+function slotSide(i){ return mountSide(G.mech.mounts[i]); }
+function slotSideLabel(i){ return slotSide(i)==="ra"?T.slot_right:T.slot_left; }
+/* Číslo zbrane = klávesa: 1 a 3 vľavo, 2 a 4 vpravo, 3 a 4 sú plecia.
+   Mech s jediným podom na pravom pleci má 1, 2, 4. */
+function slotKey(mt){ return (mt.kind==="shoulder"?3:1)+(mountSide(mt)==="ra"?1:0); }
+function slotKeyDown(i){ var n=slotKey(G.mech.mounts[i]); return !!(G.keys["Digit"+n]||G.keys["Numpad"+n]); }
 /* Limit veže hráčovho mecha v radiánoch — jediný zdroj pre myš, Q/E aj dotyk. */
 function torsoLimit(){ return (G&&G.mech?G.mech.twist:80)*Math.PI/180; }
 /* SENZOR PER MECH — symetricky: každý mech má vlastný dosah z definícií

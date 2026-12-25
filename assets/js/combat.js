@@ -254,9 +254,7 @@ function tryFire(dt) {
   var f1 = G.firing || G.keys["Space"], f2 = G.firing2;
   /* 1–4: paľba jednotlivej zbrane podľa čísla v paneli ZBRANE,
      bez ohľadu na skupinu; držanie strieľa opakovane */
-  var single = G.loadout.map(function (w, i) {
-    return !!(G.keys["Digit" + (i + 1)] || G.keys["Numpad" + (i + 1)]);
-  });
+  var single = G.loadout.map(function (w, i) { return slotKeyDown(i); });
   if (!alpha && !f1 && !f2 && single.indexOf(true) < 0) return;
   G.loadout.forEach(function (w, i) {
     if (!w) return;
