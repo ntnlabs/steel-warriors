@@ -230,11 +230,11 @@ function stepLegs(refs, phase, speed, dt, cr, limp, amp, go) {
   g.dist += (dist - g.dist) * k; g.turn += (turn - g.turn) * k;
   g.duty += (duty - g.duty) * k; g.on += (Math.min(1, sp / 0.7) - g.on) * k;
   g.step = Math.floor(phase / Math.PI + g.duty);
-  var mo = refs.motion || {}, bend = refs.kneeDir;
+  var mo = refs.motion || {}, bend = refs.kneeDir, step = mo.step || 0.34;
   var run = mo.top ? clamp(sp / mo.top, 0, 1) : 0;
   /* panva: v pokluse nižšie, aby noha dočiahla; pri chôdzi najvyššie
      nad stojnou nohou, pri behu naopak v lete */
-  var roll = Math.sin(phase) * 0.06 * amp + limp * 0.07;
+  var roll = Math.sin(phase) * 0.06 * (mo.roll || 1) * amp + limp * 0.07;
   var twist = Math.cos(phase) * 0.055 * amp;
   refs.pelvis.position.y = refs.pelvisY - 0.04
     - Math.max(0, refs.pelvisY - 0.47 - 0.90 * L) * g.on * (1 - cr)
@@ -256,7 +256,7 @@ function stepLegs(refs, phase, speed, dt, cr, limp, amp, go) {
     } else { /* prenos */
       var u = (ph > 0 ? ph - edge : ph + 2 * Math.PI - edge) / (2 * Math.PI - 2 * edge);
       at = u * u * (3 - 2 * u) - 0.5;
-      lift = Math.sin(u * Math.PI) * (0.34 + (mo.lift || 0) * run) * g.on;
+      lift = Math.sin(u * Math.PI) * (step + (mo.lift || 0) * run) * g.on;
       pitch = heel * (0.35 * (1 - u) * (1 - u) - 0.16 * u * u);
     }
     /* odraz cez špičku, došľap na pätu: členok sa pritom zdvihne */
@@ -291,7 +291,7 @@ function leanTorso(refs, torsoYaw, dt, move) {
     g.run += (clamp(move / m.top, 0, 1) - g.run) * Math.min(1, dt * 5);
     g.lastV = move;
   }
-  var along = m.lean * g.run - m.brake * g.stop;
+  var along = m.lean * g.run - (m.brake || 0) * g.stop;
   g.leanX = along * Math.cos(torsoYaw); g.leanZ = along * Math.sin(torsoYaw);
   return g;
 }
@@ -301,13 +301,13 @@ function animateMech(refs, phase, speed, limp, torsoYaw, pitch, recoil, armRaise
   var cr = crouch || 0; /* čupnutie 0..1: bedrá dozadu, kolená ohnuté, panva dole */
   var amp = Math.tanh(Math.abs(speed) / 3.2) * (1 - limp * 0.45);
   var swing = Math.sin(phase), swingR = -swing;
-  var sway = refs.motion ? 0 : amp; /* zbrane pevne na trupe sa s krokom nekývu ako ruky */
+  var mo = refs.motion || {}, sway = mo.rigid ? 0 : amp;
   var pelvisYaw = stepLegs(refs, phase, speed, dt, cr, limp, amp, go || {});
   refs.torso.rotation.y = torsoYaw - pelvisYaw; /* trup mieri nezávisle od nôh */
   var lean = leanTorso(refs, torsoYaw, dt, go && go.move || 0);
   var leanX = lean.leanX || 0;
   refs.torso.rotation.x = refs.hunch + leanX - pitch + recoil + 0.10 * cr;
-  refs.torso.rotation.z = Math.sin(phase + Math.PI / 2) * 0.028 * amp + (lean.leanZ || 0);
+  refs.torso.rotation.z = Math.sin(phase + Math.PI / 2) * 0.028 * (mo.roll || 1) * amp + (lean.leanZ || 0);
   if (refs.armL.shoulder) {
     refs.armL.shoulder.rotation.x = -leanX - pitch * 0.65 + swingR * 0.17 * sway - (armRaise || 0) * 0.3;
     refs.armL.shoulder.rotation.z = 0.10 + (droopL || 0) * 0.3;
@@ -556,7 +556,7 @@ function updatePlayer(dt) {
     G.crouchAmt, { move: G.speed, yaw: yawRate, sag: G.droop * 0.22 });
   levelCockpit();
   if (playerRefs && playerRefs.head)
-    playerRefs.head.rotation.x = G.droop * 0.32;
+    playerRefs.head.rotation.x = playerRefs.fixedCab ? 0 : G.droop * 0.32;
   mech.weapons.forEach(function (w) {
     if (w.recoil > 0) w.recoil = Math.max(0, w.recoil - dt * 7);
     w.elbow.position.z = w.baseZ - w.recoil * 0.22;
@@ -603,7 +603,7 @@ function enemyUsableWeapons(e, dist) {
     if (!enemyWeaponReady(w)) return false;
     var wd = WEAPONS[w.key];
     if (!wd) return false;
-    if (dist > wd.range) return false;
+    if (dist > weaponRange(w.key, e.def)) return false;
     if (wd.minRange && dist < wd.minRange + 4) return false;
     return true;
   });
@@ -710,12 +710,10 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
       if (key === "mg" || key === "ac10") sndWeapon(key, from, lvl);
       var d;
       if (key === "lrm") {
-        var spd = WEAPONS.lrm.speed;
-        var D = clamp(dist, 55, 560);
         /* oblúk vráti raketu do výšky hlavne; sklon ju dovedie na cieľ,
            ako sklon mieridla u hráča */
-        var elev = .5 * Math.asin(clamp(13 * D / (spd * spd), 0, 1))
-          + clamp((aim.y - from.y) / D, -.15, .45);
+        var elev = lrmArc(dist, e.def)
+          + clamp((aim.y - from.y) / Math.max(55, dist), -.15, .45);
         var az = Math.atan2(aim.x - from.x, aim.z - from.z)
           + (Math.random() - .5) * .05 * (e.ai ? e.ai.spreadMul : 1) / blind;
         var el = elev + (Math.random() - .5) * .04 / blind;
@@ -741,7 +739,7 @@ function enemyPreferredRange(e) {
     return enemyWeaponReady(w) && WEAPONS[w.key];
   });
   if (!alive.length) return 40; /* bez zbraní/munície tlačí nablízko */
-  var longest = Math.max.apply(null, alive.map(function (w) { return WEAPONS[w.key].range; }));
+  var longest = Math.max.apply(null, alive.map(function (w) { return weaponRange(w.key, e.def); }));
   var pref = (e.cls === "heavy" ? 175 : e.cls === "medium" ? 145 : 105)
     * (e.strat ? e.strat.prefMul : 1);
   /* bojová vzdialenosť nikdy za tracking radar (2x senzor) */
@@ -776,11 +774,11 @@ function enemyFire(e, dist) {
      (nie SRM na hranici dosahu, keď má laser/AC/PPC/LRM) */
   var pool = alive;
   if (dist > 165) {
-    var longPool = alive.filter(function (w) { return WEAPONS[w.key].range >= dist + 45; });
+    var longPool = alive.filter(function (w) { return weaponRange(w.key, e.def) >= dist + 45; });
     if (longPool.length) pool = longPool;
   }
   if (dist > 300) {
-    var vLongPool = pool.filter(function (w) { return WEAPONS[w.key].range >= 420; });
+    var vLongPool = pool.filter(function (w) { return weaponRange(w.key, e.def) >= 420; });
     if (vLongPool.length) pool = vLongPool;
   }
   /* preferencia zbrane podľa stratégie pilota */
@@ -846,7 +844,7 @@ function enemyFire(e, dist) {
     bf.z + (Math.random() - .5) * spr).normalize();
   if (wp.key === "laser") {
     sndWeapon("laser", from, wp.level || 0);
-    var range = WEAPONS.laser.range;
+    var range = weaponRange("laser", e.def);
     var hit = pickShootable(from, dir, range);
     var end = hit ? hit.pickedPoint : from.add(dir.scale(range));
     /* zásah hráča: vzdialenosť od lúča + pravdepodobnosť podľa diaľky */
@@ -1048,7 +1046,7 @@ function updateEnemies(dt) {
       updateEnemyHeat(e, dt); /* vypnutý reaktor chladne, para ustáva */
       animateMech(e.refs, e.walk + e.phase, 0, e.legWear, 0,
         -0.2 * e.droop, 0, 0, 0.85 * e.droop, 0.85 * e.droop, dt, 0.8 * e.droop);
-      if (e.refs.head) e.refs.head.rotation.x = e.droop * 0.32;
+      if (e.refs.head && !e.refs.fixedCab) e.refs.head.rotation.x = e.droop * 0.32;
       emitterRates(e.ref, "torso", e.hp / e.maxHp);
       continue;
     }
@@ -1418,6 +1416,8 @@ function updateCamera(dt) {
   var dist = ((far ? 29 : 13.5) * scale + (far ? 6 : 2.5)) * (portrait ? 1.22 : 1);
   var side = (far ? 3.0 : 2.4) * scale * (portrait ? 0.6 : 1);
   var lift = (far ? 9.0 : 2.7) * scale;
+  /* pody nad kabínou by inak stáli rovno vedľa mieridla */
+  if (playerRefs.fixedCab && !far) lift = Math.max(lift, (playerRefs.topY - 4.4) * scale);
   /* vypnutý mech: kamera obieha okolo neho (camOrbit), mech sa neotáča;
      zapnutý: orbit je 0 a kamera je za vežou ako doteraz */
   var yaw = G.heading - G.torso + G.camOrbit;

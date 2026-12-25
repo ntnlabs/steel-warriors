@@ -1337,7 +1337,7 @@ function scheduleRocketSounds(idx, type, cd) {
 function rocketLockEligible(types, dist) {
   return (types || []).some(function (k) {
     var w = WEAPONS[k];
-    return w && dist >= (w.minRange || 0) && dist <= w.range;
+    return w && dist >= (w.minRange || 0) && dist <= weaponRange(k, G.mech);
   });
 }
 function rocketLockContact(e, dist, aimD) {

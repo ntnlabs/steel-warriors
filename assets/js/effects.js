@@ -328,8 +328,8 @@ function updateFall(ref, dt) {
   var lean = refs.gait && refs.gait.leanX != null ? 1 - e : 0; /* náklon z behu dobehne počas pádu */
   refs.torso.rotation.x = refs.hunch + 0.4 * e + (lean && lean * refs.gait.leanX);
   if (lean) refs.torso.rotation.z = lean * refs.gait.leanZ;
-  refs.head.rotation.x = 0.52 * e;
-  refs.head.rotation.z = 0.38 * e * (f.dir.x >= 0 ? -1 : 1);
+  if (!refs.fixedCab) refs.head.rotation.x = 0.52 * e;
+  if (!refs.fixedCab) refs.head.rotation.z = 0.38 * e * (f.dir.x >= 0 ? -1 : 1);
   refs.armL.shoulder.rotation.x = refs.armL.baseShoulderX + 0.9 * e;
   refs.armR.shoulder.rotation.x = refs.armR.baseShoulderX + 0.62 * e;
   refs.armL.shoulder.rotation.z = 0.05 + 0.55 * e;

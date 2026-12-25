@@ -16,7 +16,7 @@ var WEAPON_HP = { mg: 25, laser: 32, srm: 38, lrm: 38, ac10: 50, ppc: 55 };
 var playerDef = MECHS[2] || MECHS[0];
 var mech = { phase: 0, recoil: 0, head: null, antenna: null, muzzle: null, flashNode: null,
   elbowPrimary: null, primarySide: -1, primaryWeapon: null, weapons: [],
-  headWorldY: 7.3, basePelvisY: 3.35, thighLen: 1.52, shinLen: 1.4, hipX: 0.84,
+  topWorldY: 7.85, basePelvisY: 3.35, thighLen: 1.52, shinLen: 1.4, hipX: 0.84,
   baseHip: 0, baseKnee: 0.05, hunch: 0, inWater: false };
 var mechRoot = node(null, "mechRoot", 0, 0, 0);
 var pelvis = null, torso = null, legL = null, legR = null, armL = null, armR = null;
@@ -61,7 +61,7 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
   mech.muzzle = refs.muzzle; mech.flashNode = refs.flashNode;
   mech.elbowPrimary = refs.elbowPrimary; mech.primarySide = refs.primarySide;
   mech.primaryWeapon = refs.primaryWeapon;
-  mech.headWorldY = refs.headY * def.scale;
+  mech.topWorldY = refs.topY * def.scale;
   mech.basePelvisY = refs.pelvisY;
   mech.thighLen = refs.thighLen; mech.shinLen = refs.shinLen; mech.hipX = refs.hipX;
   mech.baseHip = refs.baseHip; mech.baseKnee = refs.baseKnee; mech.hunch = refs.hunch;
@@ -606,13 +606,26 @@ function setBeams(refs, on) {
   });
 }
 /* Stabilizácia lámp: go drží smer nôh, aim smer veže so sklonom
-   mieridla, track smer na cieľ. Smer sa počíta vo svete a do trupu sa
-   prevedie jeho skutočnou maticou, takže kužeľ nededí kývanie panvy pri
-   chôdzi, sklon trupu ani svah. Ležiaci mech má lampy pevné v trupe.
+   mieridla, track smer na cieľ. Smer sa počíta vo svete a do dielu, na
+   ktorom lampa sedí (trup, panva), sa prevedie jeho skutočnou maticou,
+   takže kužeľ nededí kývanie panvy pri chôdzi, sklon trupu ani svah.
+   Ležiaci mech má lampy pevné v modeli.
    Rozbitá lampa visí nakrivo — vidíš ju aj bez HUD. */
+/* o koľko sa lampa na panve otáča s nohami do strany (úkrok) */
+function hipsYaw(refs, lamp) {
+  return lamp && lamp.hips && refs.gait ? refs.gait.yaw : 0;
+}
+/* Mech s kabínou v trupe má stred lámp priamo v kabíne: svetlo preto
+   vychádza až pred nosom, inak by oslepilo palubovku aj vlastný trup. */
+function spotOut(sp, refs) {
+  if (refs && refs.fixedCab) sp.position.addInPlace(sp.direction.scale(1.5));
+}
+function goYaw(refs) {
+  return refs && refs.lamps ? hipsYaw(refs, refs.lamps[0]) : 0;
+}
 function stabilizeLamps(refs, aimPitch, track) {
   if (!refs || !refs.lamps || !refs.torso) return;
-  var world = refs.torso.computeWorldMatrix(true), inv = B.Matrix.Invert(world);
+  var world = refs.torso.computeWorldMatrix(true), inv = B.Matrix.Invert(world), invHips = null;
   function worldDir(m, v) { return B.Vector3.TransformNormal(v, m).normalize(); }
   var fwd = worldDir(world, B.Axis.Z), legs = worldDir(refs.root.computeWorldMatrix(true), B.Axis.Z);
   var torsoYaw = Math.atan2(fwd.x, fwd.z), legYaw = Math.atan2(legs.x, legs.z);
@@ -621,8 +634,9 @@ function stabilizeLamps(refs, aimPitch, track) {
     var tracking = l.role === "track" && track;
     var pitch = tracking ? track.pitch : (aimPitch || 0) * (l.aimFollow || 0) - (l.tilt || 0);
     var yaw = tracking ? torsoYaw + track.yawLocal
-      : l.role === "go" ? legYaw + (l.yawOff || 0) : torsoYaw;
-    var d = lying ? B.Axis.Z : worldDir(inv, new B.Vector3(
+      : l.role === "go" ? legYaw + hipsYaw(refs, l) + (l.yawOff || 0) : torsoYaw;
+    if (l.hips && !invHips) invHips = B.Matrix.Invert(refs.pelvis.computeWorldMatrix(true));
+    var d = lying ? B.Axis.Z : worldDir(l.hips ? invHips : inv, new B.Vector3(
       Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)));
     l.rig.rotation.set(-Math.asin(clamp(d.y, -1, 1)) + (l.alive ? 0 : l.brokenTilt),
       Math.atan2(d.x, d.z), l.alive ? 0 : l.brokenRoll);
@@ -793,11 +807,12 @@ function updateLights() {
     sp.position.copyFrom(pos);
     sp.direction.set(Math.sin(yaw) * Math.cos(pitch),
       Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    spotOut(sp, playerRefs);
     sp.intensity = power * (0.3 + 0.7 * night) * flick * Math.pow(grp.frac, 0.7);
   }
   var goPower = playerRefs && playerRefs.lampLayout.goPower || 1;
-  aimSpot(playerSpotGo, "go", fan ? 2400 : 1700 * goPower, G.heading, fan ? -1 : 0);
-  if (fan) aimSpot(playerSpotTrack, "go", 2400, G.heading, 1);
+  aimSpot(playerSpotGo, "go", fan ? 2400 : 1700 * goPower, G.heading + goYaw(playerRefs), fan ? -1 : 0);
+  if (fan) aimSpot(playerSpotTrack, "go", 2400, G.heading + goYaw(playerRefs), 1);
   aimSpot(playerSpotAim, "aim", 6500, G.heading - G.torso);
   /* nepriatelia: kužele všetkým svietiacim, skutočné svetlo len
      dvom najbližším; mech s rozbitými lampami nesvieti vôbec */
@@ -852,12 +867,13 @@ function updateLights() {
     if (!grp) { sp.intensity = 0; return; }
     var pos = lampWorldPos(e.refs, grp.role);
     if (pos) sp.position.copyFrom(pos);
-    var eYaw = grp.role === "go" ? e.heading
+    var eYaw = grp.role === "go" ? e.heading + goYaw(e.refs)
       : grp.role === "track" && e._trackYaw != null ? e._trackYaw : eyaw;
     var eBeamPitch = (e._aimPitch || 0) * grp.aimFollow - grp.tilt;
     sp.direction.set(Math.sin(eYaw) * Math.cos(eBeamPitch),
       Math.sin(eBeamPitch),
       Math.cos(eYaw) * Math.cos(eBeamPitch)).normalize();
+    spotOut(sp, e.refs);
     sp.angle = grp.angle; sp.range = grp.range;
     sp.intensity = (grp.role === "go" ? 1500 * (e.refs.lampLayout.goPower || 1) : 3800) * night
       * Math.pow(grp.frac, 0.7);

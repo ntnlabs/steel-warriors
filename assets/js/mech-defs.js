@@ -73,10 +73,14 @@ window.STEEL_LEGION = (function () {
               ak sa líšia od ostatných (Jenner, Locust).
      build  = proporcie siluety; cockpit = rám a displeje kabíny.
               hunch = predklon trupu v stoji (rad).
-              motion = pohyb trupu podľa rýchlosti (len LOCUST): top =
+              motion = pohyb trupu podľa rýchlosti (LOCUST, CATAPULT): top =
               rýchlosť v m/s pre plný účinok, lean = predklon navyše v
-              behu, brake = záklon pri prudkom brzdení, lift = o koľko
-              vyššie dvíha nohy v behu, bob = zvislé hojdanie (inak 0,12). */
+              behu, brake = záklon pri prudkom brzdení, step = výška kroku
+              (inak 0,34), lift = o koľko vyššie dvíha nohy v behu, bob =
+              zvislé hojdanie (inak 0,12), roll = násobok kolísania do
+              strán, rigid = zbrane sú pevne na trupe a nekývu sa.
+     reach  = násobok dostrelu všetkých zbraní mecha (CATAPULT 1,2),
+              mounts[].only = zbrane, ktoré mount vezme (inak všetky). */
   var MECHS = [
     {
       id: "locust", name: "LOCUST", desig: "LCT-1V", tons: 20, cls: "ĽAHKÝ · SKAUT",
@@ -98,7 +102,7 @@ window.STEEL_LEGION = (function () {
         torsoW: 0.66, torsoH: 0.88, torsoD: 0.82, shoulder: 0.5, armLen: 0.9,
         arms: false, head: "sensor", hunch: 0.157, pack: 0.65, tanks: 0, antenna: 2.3,
         /* beží ako velociraptor: 9° predklon v stoji, 20° v šprinte */
-        motion: { top: 14, lean: 0.192, brake: 0.244, lift: 0.5, bob: 0.09 }
+        motion: { top: 14, lean: 0.192, brake: 0.244, lift: 0.5, bob: 0.09, rigid: true }
       },
       cockpit: { style: "wide", pillar: 0.55, screens: 1, dash: 0.8, accent: "#37e0c8" },
       /* jedna pod nosom na cestu, jedna pri kabíne mieri. Bežec potrebuje
@@ -194,21 +198,24 @@ window.STEEL_LEGION = (function () {
       twist: 105, twistRate: 1.0, rear: 1.25, turn: 0.72, sensor: 184,
       colHex: "#6a5a7c", col2Hex: "#453a52", accent: "#d98a2b", marking: "13",
       desc: "65 ton a dva raketové pody na pleciach. Z diaľky dážď rakiet, zblízka lasery — a nohy ako vták, čo sa práve rozhodol neodletieť.",
-      profile: "dva LRM pody — rakety na diaľku, lasery na blízko",
+      profile: "každá zbraň dostrelí o 20 % ďalej, horné pody sú len na rakety",
       unlock: { type: "special-pair", missions: ["blackbox", "carnage"] },
       primary: "laser",
       limits: { weight: 26, energy: 14 },
+      reach: 1.2,
       mounts: [
         { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 7 },
         { id: "armL", kind: "arm", label: "ĽAVÁ RUKA", maxWeight: 7 },
-        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 8 },
-        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 8 }
+        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"] },
+        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"] }
       ],
       loadout: { armR: "laser", armL: "laser", shoulderR: "lrm", shoulderL: "lrm" },
       build: {
         legStyle: "reverse", legLen: 1.05, legThick: 1.1, stance: 1.05, foot: 1.05,
         torsoW: 1.12, torsoH: 1.02, torsoD: 1.08, shoulder: 1.25, armLen: 0.9,
-        arms: true, head: "standard", hunch: 0.04, pack: 1.1, tanks: 2, antenna: 1.1
+        arms: true, head: "standard", hunch: 0.04, pack: 1.1, tanks: 2, antenna: 1.1,
+        /* 65 ton: nízky ťažký krok, trup sa takmer nehýbe (2° v stoji, 5° v behu) */
+        motion: { top: 7, lean: 0.047, step: 0.24, lift: 0.12, bob: 0.09, roll: 0.35 }
       },
       cockpit: { style: "angled", pillar: 0.9, screens: 2, dash: 1.05, accent: "#d98a2b" },
       lights: { hp: 12, go: 2, aim: 2 }

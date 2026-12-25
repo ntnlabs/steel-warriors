@@ -1114,13 +1114,15 @@ function buildMech(def, loadoutOverride, cloneMats) {
     if (model) (model.cfg.lamps || []).forEach(function (at, i) {
       if (at && specs[i]) { specs[i].x = at[0]; specs[i].y = at[1]; specs[i].z = at[2]; }
     });
-    /* lampa z modelu: v trupe sedí len sklo, natáča sa iba kužeľ svetla.
-       Kryt je súčasťou trupu, v kokpite sa preto nič neskrýva. */
+    /* lampa z modelu: na trupe alebo panve (podľa súboru) sedí len sklo,
+       natáča sa iba kužeľ svetla. Kryt je súčasťou modelu, v kokpite sa
+       preto nič neskrýva. */
     function modelLamp(li, parts, at) {
+      var seat = model.on["lamp_" + li] === "pelvis" ? pelvisN : torsoN;
       var lensMat = cloneMatShared(parts[0].mesh.material, "lampLens" + def.id + li);
-      var glass = hangModelParts(parts, node(torsoN, "lampSeat", at.x, at.y, at.z), mats, baseMats);
+      var glass = hangModelParts(parts, node(seat, "lampSeat", at.x, at.y, at.z), mats, baseMats);
       glass.forEach(function (m) { m.material = lensMat; m.metadata.lampIndex = li; });
-      return { rig: node(torsoN, "lampRig", at.x, at.y, at.z), lensMat: lensMat, body: [],
+      return { rig: node(seat, "lampRig", at.x, at.y, at.z), lensMat: lensMat, body: [],
         lensOff: lensMat.albedoColor.clone(),
         r: parts[0].mesh.getBoundingInfo().boundingBox.extendSize.x / 0.925 };
     }
@@ -1175,7 +1177,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
       }
       var lampHp = spec.role === "go" && lampLayout.goHp || lampLayout.hp;
       lampObjs.push({ idx: li, x: rig.position.x, hp: lampHp, max: lampHp,
-        alive: true, rig: rig, lensMat: lamp.lensMat, lensOff: lamp.lensOff, body: lamp.body,
+        alive: true, rig: rig, hips: rig.parent === pelvisN, lensMat: lamp.lensMat, lensOff: lamp.lensOff, body: lamp.body,
         beam: beam, glow: glowBall, brokenTilt: 0, brokenRoll: 0,
         role: spec.role, yawOff: spec.yawOff, tilt: spec.tilt,
         aimFollow: spec.aimFollow, angle: spec.angle, range: spec.range });
@@ -1212,6 +1214,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
   BUILD_CTX = { part: "head" };
   cyl(torsoN, "collar", 0.36, 1.18 * tw, 1.34 * tw, 0, 2.62 * th, 0.1, MECH.gunmetal);
   taperedBox(torsoN, "collarPlate", 1.5 * tw, 0.42, 0.24, [0.9, 1], [1, 1], 0, 2.52 * th, 0.78 * td, mats.armorDark, 0.34);
+  var fixedCab = !!(model && model.cfg.top);
   var headAt = model && model.at.head || new B.Vector3(0, 3.12 * th, 0.18);
   var head = node(torsoN, "head", headAt.x, headAt.y, headAt.z);
   dcyl(head, "neck", 0.34, 0.62, 0.72, 0, -0.48, 0, MECH.gunmetal);
@@ -1316,11 +1319,12 @@ function buildMech(def, loadoutOverride, cloneMats) {
   var armL_ = buildArm(-1), armR_ = buildArm(1);
   BUILD_BARE = false;
 
+  var pod = model && model.cfg.pods || [1.3 * tw, 2.78 * th, -0.15];
   var mountNodes = {
     armL: { node: armL_.elbow, side: -1, part: "armL" },
     armR: { node: armR_.elbow, side: 1, part: "armR" },
-    shoulderL: { node: node(torsoN, "mountShoulderL", -1.3 * tw, 2.78 * th, -0.15), side: -1, part: "armL" },
-    shoulderR: { node: node(torsoN, "mountShoulderR", 1.3 * tw, 2.78 * th, -0.15), side: 1, part: "armR" },
+    shoulderL: { node: node(torsoN, "mountShoulderL", -pod[0], pod[1], pod[2]), side: -1, part: "armL" },
+    shoulderR: { node: node(torsoN, "mountShoulderR", pod[0], pod[1], pod[2]), side: 1, part: "armR" },
     torsoL: { node: armL_.elbow, side: -1, part: "torso" },
     torsoR: { node: armR_.elbow, side: 1, part: "torso" }
   };
@@ -1366,6 +1370,8 @@ function buildMech(def, loadoutOverride, cloneMats) {
     primarySide: primary ? primary.side : -1, primaryWeapon: primaryWeapon,
     weapons: weapons, builtByMount: builtByMount,
     headY: pelvisY + waistY + headAt.y, pelvisY: pelvisY,
+    /* vrch mecha pre pás zdravia a zásahy; fixedCab = kabína v trupe */
+    topY: pelvisY + waistY + (fixedCab ? model.cfg.top : headAt.y + 0.55), fixedCab: fixedCab,
     thighLen: thighLen, shinLen: shinLen, hipX: hipX, footLen: pose ? pose.foot : B_.foot,
     kneeDir: baseKnee < 0 ? -1 : 1, /* 1 = koleno dopredu, -1 = dozadu (vtáčia noha) */
     motion: B_.motion || null,

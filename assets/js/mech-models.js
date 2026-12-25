@@ -26,10 +26,11 @@
      (build.arms: false) ani lakte,
    - poloha hlavy, dĺžka stehna a holene a výška trupu nad panvou sa
      berú z modelu, kamera pilota ide s hlavou,
-   - lampy: uzly lamp_0, lamp_1… pod trupom, stred uzla = stred skla,
-     najprv lampy na cestu, potom mieriace (počty: lights v
-     mech-defs.js); v uzle je len sklo s vlastným materiálom, kryt
-     patrí k trupu. Bez nich postaví hra lampy z valcov,
+   - lampy: uzly lamp_0, lamp_1…, stred uzla = stred skla, najprv
+     lampy na cestu (pod panvou, idú s nohami), potom mieriace (pod
+     trupom); počty: lights v mech-defs.js. V uzle je len sklo
+     s vlastným materiálom, kryt patrí k panve či trupu. Bez nich
+     postaví hra lampy z valcov,
    - zbraň: koreň má extras.gamePivot weapon_<id> a stred v mieste
      úchytu, uzol muzzle_<id> je ústie; tvar musí sedieť vľavo aj
      vpravo,
@@ -45,14 +46,17 @@ var MODEL_VER = (/\?.*/.exec((document.currentScript || {}).src || "") || [""])[
 /* antenna, lamps: miesta súčiastok, ktoré na model dáva hra (lamps len
    mech, ktorý nemá lampy priamo v modeli).
    pose: postoj nôh, ak je iný než v build: uhol bedra a kolena v rad
-   (záporné koleno = ohýba sa dozadu ako u vtáka), foot = špička / 1,3 */
+   (záporné koleno = ohýba sa dozadu ako u vtáka), foot = špička / 1,3.
+   pods: úchyt zbrane na pravom pleci v trupe (ľavý je zrkadlovo).
+   top: kabína je zapustená v trupe a mech končí až nad ňou, v tejto výške
+   trupu. Hlava je potom pre zásahy len kabína sama a nesklápa sa */
 var MODEL_MECHS = {
   wolverine: { antenna: [-0.84, 2.43, -0.70], lamps: [null, [-1.14, 3.06, 0.52]] },
   locust: { pose: { hip: 0.557, knee: -1.168, foot: 0.89 } },
   jenner: { antenna: [-0.25, 2.76, -0.48] },
   battlemaster: { antenna: [-0.29, 3.04, -0.48] },
-  catapult: { antenna: [-0.26, 2.84, -0.48],
-    lamps: [[-0.60, 1.60, 1.49], [0.60, 1.60, 1.49], [-0.34, 2.44, 0.85], [0.34, 2.44, 0.85]] }
+  catapult: { antenna: [0, 2.86, -0.78], pods: [0.796, 3.836, -0.15], top: 4.5,
+    pose: { hip: 0.454, knee: -1.012, foot: 0.815 } }
 };
 var MODEL_WEAPONS = ["ac10", "laser", "srm", "lrm", "ppc", "mg"];
 /* uzol v .glb -> uzol v refs, ktorý vracia buildMech */
@@ -100,9 +104,11 @@ function modelEnv() {
    kamere, hra má x naopak), preto sa vrcholy raz prepočítajú do súradníc
    hry a ďalej je to obyčajný Babylon mesh bez prevodného koreňa.
    Vráti { parts: {pivot: [diel]}, at: {pivot: poloha voči rodičovi},
+   on: {pivot: rodič},
    mats: {číslo: materiál}, muzzle }. */
 function takeModelParts(container) {
-  var out = { parts: {}, at: {}, mats: {}, muzzle: null };
+  var out = { parts: {}, at: {}, on: {}, mats: {}, muzzle: null };
+  function pivotOf(n) { return n.metadata && n.metadata.gltf && n.metadata.gltf.extras && n.metadata.gltf.extras.gamePivot; }
   function toGameFrom(n, pivot) {
     return n.computeWorldMatrix(true)
       .multiply(B.Matrix.Invert(pivot.computeWorldMatrix(true)))
@@ -113,7 +119,7 @@ function takeModelParts(container) {
     if (!mesh.getTotalVertices()) return;
     var pv = mesh, name = null;
     while (pv && !name) {
-      name = pv.metadata && pv.metadata.gltf && pv.metadata.gltf.extras && pv.metadata.gltf.extras.gamePivot;
+      name = pivotOf(pv);
       if (!name) pv = pv.parent;
     }
     if (!name) return;
@@ -145,9 +151,10 @@ function takeModelParts(container) {
     (out.parts[name] = out.parts[name] || []).push({ mesh: part, num: num });
   });
   container.transformNodes.forEach(function (n) {
-    var ex = n.metadata && n.metadata.gltf && n.metadata.gltf.extras;
-    if (ex && ex.gamePivot && n.parent)
-      out.at[ex.gamePivot] = B.Vector3.TransformCoordinates(B.Vector3.Zero(), toGameFrom(n, n.parent));
+    var piv = pivotOf(n);
+    if (piv && n.parent) out.on[piv] = pivotOf(n.parent);
+    if (piv && n.parent)
+      out.at[piv] = B.Vector3.TransformCoordinates(B.Vector3.Zero(), toGameFrom(n, n.parent));
     if (/^muzzle_/.test(n.name) && n.parent)
       out.muzzle = B.Vector3.TransformCoordinates(B.Vector3.Zero(), toGameFrom(n, n.parent));
   });
@@ -167,7 +174,7 @@ function takeMechModel(id, m) {
     if (k !== "antenna" && (arms || k.indexOf("elbow_") !== 0)) throw new Error("chýba " + k);
     m.parts[k] = [];
   });
-  var model = { cfg: MODEL_MECHS[id], parts: m.parts, at: m.at, mats: {},
+  var model = { cfg: MODEL_MECHS[id], parts: m.parts, at: m.at, on: m.on, mats: {},
     metal: { gunmetal: m.mats["05"], steel: m.mats["03"], rubber: m.mats["06"] } };
   Object.keys(MODEL_MATS).forEach(function (n) { if (m.mats[n]) model.mats[MODEL_MATS[n]] = m.mats[n]; });
   mechModels[id] = model;

@@ -51,11 +51,13 @@ function aimRay() {
       dir: camera.getDirection(B.Vector3.Forward()).normalize() };
   return { from: aimFromVec(), dir: aimDirVec() };
 }
+/* dosah zameriavača: musí stačiť aj na najdlhší dostrel (LRM na CATAPULTE 720 m) */
+var AIM_MAX = 760;
 function aimRange(from, dir) {
   /* analytický pochod lúča nad terénom — pickWithRay proti 28k
      trojuholníkom každý frame by bol zbytočne drahý */
   var prevD = 0, prevGap = from.y - terrainH(from.x, from.z);
-  for (var d = 4; d <= 700; d += 4) {
+  for (var d = 4; d <= AIM_MAX; d += 4) {
     var x = from.x + dir.x * d, y = from.y + dir.y * d, z = from.z + dir.z * d;
     var gap = y - terrainH(x, z);
     if (gap <= 0) {
@@ -92,10 +94,9 @@ function rayCylDist(from, dir, cx, cz, r, y0, y1) {
 function aimDist() {
   if (aimCache.f === frameNo) return aimCache.d;
   var ray = aimRay(), from = ray.from, dir = ray.dir;
-  /* strop 700, nie 400: LRM dostrelí 600 m a zameriavač aj číslo
-     pod ním musia dosiahnuť celý dosah podu, inak lock na
-     410–600 m nikdy nepípne */
-  var best = clamp(aimRange(from, dir), 4, 700);
+  /* zameriavač aj číslo pod ním musia dosiahnuť celý dosah podu,
+     inak lock na diaľku nikdy nepípne */
+  var best = clamp(aimRange(from, dir), 4, AIM_MAX);
   G.enemies.forEach(function (e) {
     if (e.dead) return;
     var gy = mechBaseY(e.x, e.z, e.esc);
@@ -323,8 +324,8 @@ function fireWeapon(idx) {
   var ownPan = slotSide(idx) === "ra" ? 0.3 : -0.3;
   if (key === "laser") {
     sndWeapon("laser", null, G.upg[idx], { pan: ownPan });
-    var hit = pickShootable(from, dir, w.range);
-    var end = hit ? hit.pickedPoint : from.add(dir.scale(w.range));
+    var hit = pickShootable(from, dir, weaponRange(key, G.mech));
+    var end = hit ? hit.pickedPoint : from.add(dir.scale(weaponRange(key, G.mech)));
     if (hit) {
       var meta = hit.pickedMesh.metadata || {};
       if (meta.enemyRef) damageEnemy(meta.enemyRef, dmg, hit.pickedPoint, null, "laser", meta);
@@ -341,10 +342,8 @@ function fireWeapon(idx) {
   else if (key === "lrm") {
     sndWeapon("lrm", null, G.upg[idx], { pan: ownPan });
     scheduleRocketSounds(idx, "lrm", G.cds[idx]);
-    var spd = WEAPONS.lrm.speed;
     var yaw2 = Math.atan2(aimP.x - G.px, aimP.z - G.pz);
-    var D = clamp(aimDist(), 55, 560);
-    var elev = .5 * Math.asin(clamp(13 * D / (spd * spd), 0, 1)) + clamp(G.pitch, -.15, .45);
+    var elev = lrmArc(aimDist(), G.mech) + clamp(G.pitch, -.15, .45);
     var gid = gameId, lvl = G.upg[idx];
     for (var i = 0; i < w.count; i++) (function (i) {
       setTimeout(function () {
@@ -368,6 +367,13 @@ function fireWeapon(idx) {
 }
 
 /* ---------- projektily ---------- */
+/* Sklon, pri ktorom LRM dopadne vo vzdialenosti dist. Mech s dlhším
+   dostrelom (reach) má rakety, ktoré padajú pomalšie. */
+var LRM_GRAV = 13, SRM_GRAV = 5;
+function lrmArc(dist, def) {
+  var r = def.reach || 1, v = WEAPONS.lrm.speed;
+  return .5 * Math.asin(clamp(LRM_GRAV / r * clamp(dist, 55, 560 * r) / (v * v), 0, 1));
+}
 var projMats = null;
 function ensureProjMats() {
   if (!projMats) projMats = {
@@ -412,9 +418,12 @@ function spawnProjectile(kind, from, dir, dmg, fromEnemy, level, attacker) {
     new B.Color4(1, 0.72, 0.3, 1), new B.Color4(1, 0.45, 0.12, 1), 3, 0.55, 0.18, 0);
   var minR = kind === "missile" ? (WEAPONS.lrm.minRange || 0)
     : kind === "srm" ? (WEAPONS.srm.minRange || 0) : 0;
-  var grav = kind === "missile" ? 13 : kind === "srm" ? 5 : 0;
+  /* dlhší dostrel mecha: strela letí dlhšie a rakety padajú pomalšie, takže
+     aj oblúk je o toľko dlhší; rýchlosť strely sa nemení */
+  var reach = ((fromEnemy ? attacker && attacker.def : G.mech) || {}).reach || 1;
+  var grav = kind === "missile" ? LRM_GRAV / reach : kind === "srm" ? SRM_GRAV / (reach * reach) : 0;
   projectiles.push({ mesh: grp, vel: dir.clone().scale(speed), dmg: dmg,
-    fromEnemy: fromEnemy, life: kind === "missile" ? 10 : 3.4, kind: kind,
+    fromEnemy: fromEnemy, life: (kind === "missile" ? 10 : 3.4) * reach, kind: kind,
     grav: grav, t: 0, trailT: 0, minRange: minR, traveled: 0,
     armed: minR <= 0, ox: from.x, oz: from.z, level: level || 0,
     attacker: attacker || null }); /* kto strieľal — pre životné štatistiky pilota */
@@ -648,10 +657,12 @@ function projectileHit(p) {
    off = o koľko dráha strely míňa os mecha (v mierke 1): pody na
    pleciach sú vo výške hlavy, ale hlava nie sú. meta = zasiahnutý diel:
    zbraň, hlava a noha platia vždy, aj keď hlava trčí dopredu a nohy
-   sú dlhšie; bez dielu (tesná minela, výbuch) sa hlava nepočíta. */
-function bodyZone(ly, off, meta) {
+   sú dlhšie; bez dielu (tesná minela, výbuch) sa hlava nepočíta.
+   fixedCab = mech bez hlavy (CATAPULT): kabína je v trupe a trup aj pody
+   sú nad ňou, hlava je preto len kabína sama. */
+function bodyZone(ly, off, meta, fixedCab) {
   if (meta && meta.mount) return { zone: "weapon", mult: 1 };
-  if (meta && (meta.part === "head" || (ly >= 6.0 && off <= 1.2))) return { zone: "head", mult: 2 };
+  if (meta && (meta.part === "head" || (!fixedCab && ly >= 6.0 && off <= 1.2))) return { zone: "head", mult: 2 };
   if (ly < 3.3 || (meta && /^leg/.test(meta.part))) return { zone: "legs", mult: .6 };
   return { zone: "torso", mult: 1 };
 }
@@ -664,7 +675,7 @@ function hitZoneOf(e, point, srcX, srcZ, meta) {
   if (!point) return { zone: "torso", mult: 1 };
   var esc = (e.barTop || 7.7) / 7.7;
   return bodyZone((point.y - terrainH(e.x, e.z)) / esc,
-    axisOffset(e.x, e.z, srcX, srcZ, point) / e.esc, meta);
+    axisOffset(e.x, e.z, srcX, srcZ, point) / e.esc, meta, e.refs.fixedCab);
 }
 function isJointHit(e, point) {
   if (!point) return false;
@@ -954,7 +965,7 @@ function playerDrop() {
 }
 /* koľko metrov má na tvojom mechovi jeden diel výšky z bodyZone */
 function playerBodyUnit() {
-  return (mech.headWorldY + .55 * G.mech.scale) / 7.7;
+  return mech.topWorldY / 7.7;
 }
 /* Bod na tele hráčovho mecha: výška v dieloch bodyZone (7,7 = vrch) a
    posun do strany, + = vpravo od veže. */
@@ -966,7 +977,7 @@ function playerBodyPoint(height, lat) {
 }
 function playerBodyZone(point, fromX, fromZ, meta) {
   return bodyZone((point.y - terrainH(G.px, G.pz) + playerDrop()) / playerBodyUnit(),
-    axisOffset(G.px, G.pz, fromX, fromZ, point) / G.mech.scale, meta);
+    axisOffset(G.px, G.pz, fromX, fromZ, point) / G.mech.scale, meta, playerRefs.fixedCab);
 }
 /* Kam nepriateľ tentoraz mieri: podľa povahy pilota (PILOT_STRATS.aim).
    Zo zbraní si vyberá len tie, ktoré ti ešte fungujú. */

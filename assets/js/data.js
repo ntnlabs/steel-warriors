@@ -64,6 +64,10 @@ var WKEYS=Object.keys(WEAPONS);
     if(t.name)WEAPONS[k].name=t.name; if(t.type)WEAPONS[k].type=t.type; if(t.desc)WEAPONS[k].desc=t.desc;
   });
 })();
+/* Dostrel zbrane v metroch na danom mechovi: def.reach (CATAPULT 1,2)
+   predlžuje každú zbraň, rovnako hráčovi aj nepriateľovi. */
+function weaponRange(key,mech){ return Math.round(WEAPONS[key].range*(mech&&mech.reach||1)); }
+function mountTakes(mt,key){ return !mt.only||mt.only.indexOf(key)>=0; }
 function defaultLoadout(mech){ return mech.mounts.map(function(mt){ return mech.loadout[mt.id]||null; }); }
 /* Validácia osadenia voči mountom a limitom — rovnaké pravidlá ako v deme:
    každý mount má vlastný limit váhy, mech celkové limity váhy a energie. */
@@ -73,6 +77,7 @@ function validateLoadout(mech,keys){
     var k=keys[i]; if(!k)return;
     var w=WEAPONS[k]; if(!w)return;
     count++; weight+=w.weight; energy+=w.energy;
+    if(!mountTakes(mt,k))reasons.push(w.name+T.data_nejde_na+mt.label.toLowerCase()+T.data_len_rakety);
     if(w.weight>mt.maxWeight)reasons.push(w.name+T.data_je_na+mt.label.toLowerCase()+T.data_prilis_tazke+w.weight+T.data_t_limit_mountu+mt.maxWeight+" t)");
   });
   if(weight>mech.limits.weight)reasons.push(T.data_prekrocena_vaha_zbrani+weight+T.data_t_limit+mech.limits.weight+" t");

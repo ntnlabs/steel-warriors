@@ -90,7 +90,7 @@ function spawnEnemy(x, z, alerted, opts) {
     weaponLevel: Math.max.apply(null, levels.concat([0])),
     loadoutKeys: load.keys, combo: load.combo,
     stepSide: 1,
-    barTop: (refs.headY + 0.55) * esc, esc: esc, torsoAng: 0,
+    barTop: refs.topY * esc, esc: esc, torsoAng: 0,
     twist: def.twist * Math.PI / 180, twistRate: def.twistRate, rear: def.rear,
     turn: def.turn, /* otáčanie nôh podľa štatistiky mecha, ako hráč */
     flashT: 0, hpEl: null, fillEl: null, vx: 0, vz: 0, legWear: 0,
