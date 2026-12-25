@@ -797,7 +797,7 @@ function updateLights() {
   G.enemies.forEach(function (e) {
     var eDist = Math.hypot(G.px - e.x, G.pz - e.z);
     var eAimPitch = e.state === "combat" && e.tracked
-      ? clamp(Math.atan2(playerBodyPoint(3.7, 0).y
+      ? clamp(Math.atan2(playerBodyPoint(4.65, 0).y
           - (terrainH(e.x, e.z) + 5), Math.max(10, eDist)), -0.35, 0.35)
       : 0;
     e._aimPitch = eAimPitch;

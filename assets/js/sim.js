@@ -689,7 +689,10 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
       if (key === "lrm") {
         var spd = WEAPONS.lrm.speed;
         var D = clamp(dist, 55, 560);
-        var elev = .5 * Math.asin(clamp(13 * D / (spd * spd), 0, 1));
+        /* oblúk vráti raketu do výšky hlavne; sklon ju dovedie na cieľ,
+           ako sklon mieridla u hráča */
+        var elev = .5 * Math.asin(clamp(13 * D / (spd * spd), 0, 1))
+          + clamp((aim.y - from.y) / D, -.15, .45);
         var az = Math.atan2(aim.x - from.x, aim.z - from.z)
           + (Math.random() - .5) * .05 * (e.ai ? e.ai.spreadMul : 1) / blind;
         var el = elev + (Math.random() - .5) * .04 / blind;
@@ -835,12 +838,11 @@ function enemyFire(e, dist) {
     if (Math.abs(G.speed) > 6) pHit -= 0.12;
     if (G.crouchAmt > 0.5) pHit -= 0.08; /* čupiaci mech = menší profil */
     pHit = clamp(pHit, 0.05, 0.85) * blind; /* slepý v noci trafí laserom polovične */
-    if (!blocked && perp < 3.2 && Math.random() < pHit) {
-      /* skutočný bod dopadu = bod lúča pri hráčovi, orezaný na
-         obrys mecha — zóna (kokpit/noha/zbraň/trup) aj strana sa
-         odvodia z neho, nie z pevného stredu +3,6 m, kde kokpit
-         ani noha nikdy nevyšli */
-      var impact = from.add(dir.scale(Math.max(0, along)));
+    /* skutočný bod dopadu = bod lúča pri hráčovi, orezaný na obrys
+       mecha — zóna aj strana sa odvodia z neho; lúč nad hlavou minie */
+    var impact = from.add(dir.scale(Math.max(0, along)));
+    var topY = playerBodyPoint(7.7, 0).y;
+    if (!blocked && perp < 3.2 && impact.y < topY && Math.random() < pHit) {
       var psc = (G.mech && G.mech.scale) || 1;
       var ihx = impact.x - G.px, ihz = impact.z - G.pz;
       var ihd = Math.hypot(ihx, ihz), maxR = 2.35 * psc;
@@ -849,7 +851,7 @@ function enemyFire(e, dist) {
         impact.z = G.pz + ihz / ihd * maxR;
       }
       var pgy = terrainH(G.px, G.pz);
-      impact.y = clamp(impact.y, pgy + 0.35, pgy + 6.45 * psc - playerDrop());
+      impact.y = clamp(impact.y, pgy + 0.35, topY);
       damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4),
         e.x, e.z, "laser", wp.level || 0, impact, e);
       end = impact;
@@ -906,7 +908,7 @@ function updateFallenFight(e, dt) {
       sndWeapon("laser", from, wp.level || 0);
       var blocked = segmentBuilding(from.x, from.z, tx, tz);
       var end = new B.Vector3(tx, ty, tz);
-      if (!blocked && Math.hypot(tx - G.px, tz - G.pz) < 3.2)
+      if (!blocked && ty < playerBodyPoint(7.7, 0).y && Math.hypot(tx - G.px, tz - G.pz) < 3.2)
         damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4),
           e.x, e.z, "laser", wp.level || 0, end, e);
       spawnTracer(from, end, ensureTracerMats().laserEnemy, 0.045, 0.15);
