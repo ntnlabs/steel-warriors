@@ -89,7 +89,6 @@ function spawnEnemy(x, z, alerted, opts) {
     boss: !!opts.boss, raid: !!opts.raid, raidCd: 2 + Math.random() * 2, flareSeen: 0,
     weaponLevel: Math.max.apply(null, levels.concat([0])),
     loadoutKeys: load.keys, combo: load.combo,
-    stepAcc: 0, stepSide: 1,
     stepSide: 1,
     barTop: (refs.headY + 0.55) * esc, esc: esc, torsoAng: 0,
     twist: def.twist * Math.PI / 180, twistRate: def.twistRate, rear: def.rear,
