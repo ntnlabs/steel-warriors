@@ -843,6 +843,8 @@ function enemyFire(e, dist) {
     var impact = from.add(dir.scale(Math.max(0, along)));
     var topY = playerBodyPoint(7.7, 0).y;
     if (!blocked && perp < 3.2 && impact.y < topY && Math.random() < pHit) {
+      var mh = mechHit(playerRef, from, dir, along + 8);
+      if (mh) impact = mh.point;
       var psc = (G.mech && G.mech.scale) || 1;
       var ihx = impact.x - G.px, ihz = impact.z - G.pz;
       var ihd = Math.hypot(ihx, ihz), maxR = 2.35 * psc;
@@ -853,7 +855,7 @@ function enemyFire(e, dist) {
       var pgy = terrainH(G.px, G.pz);
       impact.y = clamp(impact.y, pgy + 0.35, topY);
       damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4),
-        e.x, e.z, "laser", wp.level || 0, impact, e);
+        e.x, e.z, "laser", wp.level || 0, impact, e, false, mh && mh.meta);
       end = impact;
     } else if (end) sndNearImpact(end, "laser");
     spawnTracer(from, end, ensureTracerMats().laserEnemy, 0.045, 0.15);
@@ -909,8 +911,12 @@ function updateFallenFight(e, dt) {
       var blocked = segmentBuilding(from.x, from.z, tx, tz);
       var end = new B.Vector3(tx, ty, tz);
       if (!blocked && ty < playerBodyPoint(7.7, 0).y && Math.hypot(tx - G.px, tz - G.pz) < 3.2)
+      {
+        var mhF = mechHit(playerRef, from, dir, dist + 12);
+        if (mhF) end = mhF.point;
         damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4),
-          e.x, e.z, "laser", wp.level || 0, end, e);
+          e.x, e.z, "laser", wp.level || 0, end, e, false, mhF && mhF.meta);
+      }
       spawnTracer(from, end, ensureTracerMats().laserEnemy, 0.045, 0.15);
     } else {
       enemyBurst(e, wp, from, dir,

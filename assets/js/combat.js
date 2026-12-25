@@ -24,7 +24,8 @@ function aimFromVec() {
 function pickShootable(from, dir, range) {
   var ray = new B.Ray(from, dir, range);
   var hit = scene.pickWithRay(ray, function (m) {
-    return m.metadata && m.metadata.shootable && m.isPickable !== false;
+    return m.metadata && m.metadata.shootable && m.isPickable !== false
+      && m.isEnabled(); /* zničená zbraň je len skrytá */
   });
   return hit && hit.hit ? hit : null;
 }
@@ -326,7 +327,7 @@ function fireWeapon(idx) {
     var end = hit ? hit.pickedPoint : from.add(dir.scale(w.range));
     if (hit) {
       var meta = hit.pickedMesh.metadata || {};
-      if (meta.enemyRef) damageEnemy(meta.enemyRef, dmg, hit.pickedPoint, null, "laser", meta.lampIndex);
+      if (meta.enemyRef) damageEnemy(meta.enemyRef, dmg, hit.pickedPoint, null, "laser", meta);
       else if (meta.convoyRef) damageConvoy(meta.convoyRef, dmg, true, hit.pickedPoint);
       else if (meta.destRef) damageObject(meta.destRef, dmg, hit.pickedPoint);
       else if (meta.prop) propDamage(meta.prop, dmg, dir, hit.pickedPoint);
@@ -477,6 +478,31 @@ function updateProjectiles(dt) {
     }
   }
 }
+/* Prvý diel mecha, ktorý priamka naozaj pretne: bod a jeho metadata
+   (part, mount zbrane, lampIndex). null = minie všetky. Rovnako pre
+   nepriateľa (e.ref) aj hráča (playerRef); hlava skrytá v kokpite platí
+   ďalej, zničená zbraň nie. */
+function mechHit(ref, from, dir, len) {
+  var ray = new B.Ray(from, dir, len), best = null, refs = ref.refs;
+  if (!refs.hitMeshes) refs.hitMeshes = refs.root.getChildMeshes().filter(function (m) {
+    return m.metadata && m.metadata.part && !m.metadata.beam && !/flash/i.test(m.name);
+  });
+  refs.hitMeshes.forEach(function (m) {
+    var ws = m.metadata.mount && ref.weaponState[m.metadata.mount];
+    if (m.isDisposed() || (ws && ws.destroyed)) return;
+    if (!m.isEnabled()) m.computeWorldMatrix(true);
+    var h = ray.intersectsMesh(m, false);
+    if (h.hit && (!best || h.distance < best.distance)) best = h;
+  });
+  return best && { point: best.pickedPoint, meta: best.pickedMesh.metadata };
+}
+/* Strela pri mechovi: raz na mecha sa jej dráha premeria presne. Ramená
+   a zbrane na pleciach veľkých mechov siahajú ďalej než valec 2,9 m,
+   ktorý potom pustí aj tesnú minelu ako zásah do trupu. */
+function projMechHit(p, ref, reach) {
+  var dir = p.vel.clone().normalize();
+  return mechHit(ref, p.mesh.position.subtract(dir), dir, reach * 2 + 1);
+}
 /* Zásah strely v jej aktuálnom bode: spôsobí škodu a vráti true, keď
    strela končí. Okolie jej pripraví collectProjNear(). */
 function projectileHit(p) {
@@ -518,8 +544,14 @@ function projectileHit(p) {
     if (pArmed) {
       for (var ei = 0; ei < G.enemies.length; ei++) {
         var e2 = G.enemies[ei], hitE = false;
-        if (Math.hypot(e2.x - pp.x, e2.z - pp.z) > 2.9 + (e2.fallen ? e2.barTop : 0)) continue;
+        var reach2 = 4.2 * e2.esc + (e2.fallen ? e2.barTop : 0);
+        if (Math.hypot(e2.x - pp.x, e2.z - pp.z) > reach2) continue;
         var eb2 = terrainH(e2.x, e2.z);
+        if (pp.y < eb2 + e2.barTop * 1.25 && (p.passed || (p.passed = [])).indexOf(e2) < 0) {
+          p.passed.push(e2);
+          var mh2 = projMechHit(p, e2.ref, reach2);
+          if (mh2) { damageEnemy(e2, p.dmg, mh2.point, null, wKey, mh2.meta); hit = true; break; }
+        }
         if (e2.fallen && e2.ref.fall) {
           var fx2 = e2.x + e2.ref.fall.dir.x * e2.barTop * .8,
               fz2 = e2.z + e2.ref.fall.dir.z * e2.barTop * .8;
@@ -593,11 +625,17 @@ function projectileHit(p) {
       }
     }
   }
-  if (!hit && p.fromEnemy && Math.hypot(G.px - pp.x, G.pz - pp.z) < 3.4) {
-    var groundH = terrainH(G.px, G.pz);
-    if (pp.y < playerBodyPoint(7.7, 0).y && pp.y > groundH - .4) {
-      damagePlayer(p.dmg, p.ox, p.oz, wKey, p.level || 0, pp.clone(), p.attacker);
-      explodeFx(pp.x, pp.y, pp.z, .5, false);
+  if (!hit && p.fromEnemy) {
+    var toYou = Math.hypot(G.px - pp.x, G.pz - pp.z), reachP = 4.2 * G.mech.scale;
+    var topP = playerBodyPoint(7.7, 0).y, mhP = null;
+    if (!p.passed && toYou < reachP && pp.y < topP + 2) {
+      p.passed = [playerRef];
+      mhP = projMechHit(p, playerRef, reachP);
+    }
+    if (mhP || (toYou < 3.4 && pp.y < topP && pp.y > terrainH(G.px, G.pz) - .4)) {
+      var at = mhP ? mhP.point : pp.clone();
+      damagePlayer(p.dmg, p.ox, p.oz, wKey, p.level || 0, at, p.attacker, false, mhP && mhP.meta);
+      explodeFx(at.x, at.y, at.z, .5, false);
       hit = true;
     }
   }
@@ -606,16 +644,26 @@ function projectileHit(p) {
 
 /* ---------- poškodenie nepriateľa ---------- */
 /* JEDNO pravidlo zásahových zón pre obe strany. ly = výška dopadu na
-   mechovi prepočítaná na mech vysoký 7,7 (do 3,3 nohy, od 6,0 hlava). */
-function bodyZone(ly) {
-  if (ly >= 6.0) return { zone: "head", mult: 2 };
+   mechovi prepočítaná na mech vysoký 7,7 (do 3,3 nohy, od 6,0 hlava),
+   off = o koľko dráha strely míňa os mecha (v mierke 1): pody na
+   pleciach sú vo výške hlavy, ale hlava nie sú. meta = zasiahnutý diel;
+   bez neho (tesná minela, výbuch) sa hlava nepočíta. */
+function bodyZone(ly, off, meta) {
+  if (meta && meta.mount) return { zone: "weapon", mult: 1 };
+  if (ly >= 6.0 && meta && off <= 1.2) return { zone: "head", mult: 2 };
   if (ly < 3.3) return { zone: "legs", mult: .6 };
   return { zone: "torso", mult: 1 };
 }
-function hitZoneOf(e, point) {
+/* vodorovná vzdialenosť osi mecha (x, z) od dráhy zo strelca do bodu */
+function axisOffset(x, z, srcX, srcZ, point) {
+  var dx = point.x - srcX, dz = point.z - srcZ;
+  return Math.abs((x - srcX) * dz - (z - srcZ) * dx) / Math.max(.01, Math.hypot(dx, dz));
+}
+function hitZoneOf(e, point, srcX, srcZ, meta) {
   if (!point) return { zone: "torso", mult: 1 };
   var esc = (e.barTop || 7.7) / 7.7;
-  return bodyZone((point.y - terrainH(e.x, e.z)) / esc);
+  return bodyZone((point.y - terrainH(e.x, e.z)) / esc,
+    axisOffset(e.x, e.z, srcX, srcZ, point) / e.esc, meta);
 }
 function isJointHit(e, point) {
   if (!point) return false;
@@ -656,14 +704,20 @@ function cookOffEnemySide(e, side) {
     }
   });
 }
-function damageEnemyWeapon(e, fin, point, side) {
+/* mount = strela trafila priamo túto zbraň; inak zásah do boku trupu
+   načne najbližšiu na tej strane */
+function damageEnemyWeapon(e, fin, point, side, mount) {
   var alive = e.weapons.filter(function (w) { return w.int > 0; });
-  if (!alive.length) return;
-  var wp = null;
-  if (side) wp = alive.filter(function (w) { return w.side === side; })[0] || null;
+  var wp = mount ? alive.filter(function (w) { return w.mount === mount; })[0] : null;
+  if (!alive.length || (mount && !wp)) return;
+  if (!wp && side) wp = alive.filter(function (w) { return w.side === side; })
+    .sort(function (a, b) {
+      return B.Vector3.DistanceSquared(a.muzzle.getAbsolutePosition(), point)
+        - B.Vector3.DistanceSquared(b.muzzle.getAbsolutePosition(), point);
+    })[0] || null;
   if (!wp) wp = alive[Math.floor(Math.random() * alive.length)];
   var pool = WEAPON_HP[wp.key] || 35;
-  var amount = fin / pool * 100 * .5 * (side ? 1 : .45);
+  var amount = fin / pool * 100 * (mount ? .75 : side ? .5 : .225);
   var old = wp.int;
   wp.int = Math.max(0, wp.int - amount);
   var px = point ? point.x : e.x, py = point ? point.y : terrainH(e.x, e.z) + 5.4,
@@ -737,7 +791,7 @@ function hurtEnemyLamp(e, lamp, amount, point) {
     }
   }
 }
-function damageEnemy(e, dmg, point, forceZone, weaponKey, lampIdx, ramFrom) {
+function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
   if (!e || e.dead || !G || G.over || G.pilotStatsFinalized) return;
   /* ramFrom = {x, z, enemy} pri náraze iného AI mecha: chrbát aj
      hlásenie spojencom sa počítajú od neho, nie od hráča, a zabitie
@@ -754,8 +808,9 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, lampIdx, ramFrom) {
         srcZ + (Math.random() - .5) * jitter);
     }
   });
-  var zn = e.fallen ? { zone: "torso", mult: 1 }
-    : forceZone ? { zone: forceZone, mult: 1 } : hitZoneOf(e, point);
+  var mount = !forceZone && meta && meta.mount; /* priamy zásah do zbrane */
+  var zn = e.fallen ? { zone: mount ? "weapon" : "torso", mult: 1 }
+    : forceZone ? { zone: forceZone, mult: 1 } : hitZoneOf(e, point, srcX, srcZ, meta);
   var torsoYaw0 = e.heading + (e.torsoAng || 0);
   var rear = zn.zone === "torso" && isRearArc(e.x, e.z, torsoYaw0, srcX, srcZ);
   var fin = dmg * zn.mult * (rear ? (e.rear || 1.4) : 1);
@@ -774,7 +829,8 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, lampIdx, ramFrom) {
   }
   if (zn.zone === "legs")
     e.legWear = Math.min(1, (e.legWear || 0) + fin / Math.max(1, e.maxHp) * 1.7);
-  var side = hitSideOf(e, point, zn.zone === "legs" ? e.heading : torsoYaw0);
+  var side = mount ? e.weapons.filter(function (w) { return w.mount === mount; })[0].side
+    : hitSideOf(e, point, zn.zone === "legs" ? e.heading : torsoYaw0);
   var wear = fin / Math.max(1, e.maxHp) * 1.7;
   function hurtPart(k, amt) { e.parts[k] = Math.max(0, e.parts[k] - amt); }
   if (zn.zone === "head") hurtPart("head", wear);
@@ -789,14 +845,14 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, lampIdx, ramFrom) {
     cookOffEnemySide(e, side);
   if (e.parts.ct <= 0) { cookOffEnemySide(e, "la"); cookOffEnemySide(e, "ra"); }
   if (point && !forceZone) {
-    if (zn.zone === "torso") damageEnemyWeapon(e, fin, point, side);
+    if (zn.zone === "torso" || mount) damageEnemyWeapon(e, fin, point, side, mount);
     /* reflektory: spoločné symetrické pravidlo (lampHitResolve) */
     if (!e.fallen) {
-      var lh = lampHitResolve(e.refs, point, lampIdx, dmg, fin, side,
+      var lh = lampHitResolve(e.refs, point, meta ? meta.lampIndex : null, dmg, fin, side,
         zn.zone === "torso", rear);
       if (lh) hurtEnemyLamp(e, lh.lamp, lh.amount, point);
     }
-    if (!e.torsoJam && isJointHit(e, point) && Math.random() < .28) {
+    if (!e.torsoJam && !mount && isJointHit(e, point) && Math.random() < .28) {
       e.torsoJam = true;
       var severeJ = Math.random() < .15;
       e.torsoJamAng = severeJ ? (Math.random() < .5 ? -1 : 1) * (e.twist || .8) : (e.torsoAng || 0);
@@ -823,7 +879,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, lampIdx, ramFrom) {
   }
   var lbl = zn.zone === "head" ? T.combat_hlava
     : rear ? T.combat_chrbat + fmtMult(e.rear || 1.4) + " -"
-    : zn.zone === "legs" ? T.combat_nohy : "-";
+    : zn.zone === "legs" ? T.combat_nohy : mount ? T.combat_zbran : "-";
   spawnDmgNum(point ? point.x : e.x,
     point ? point.y : terrainH(e.x, e.z) + 5.2,
     point ? point.z : e.z, lbl + Math.round(fin), rear ? "rear" : zn.zone);
@@ -905,11 +961,12 @@ function playerBodyPoint(height, lat) {
     Math.max(ground + .5, ground + height * playerBodyUnit() - playerDrop()),
     G.pz - Math.sin(yaw) * lat * sc);
 }
-function playerBodyZone(point) {
-  return bodyZone((point.y - terrainH(G.px, G.pz) + playerDrop()) / playerBodyUnit());
+function playerBodyZone(point, fromX, fromZ, meta) {
+  return bodyZone((point.y - terrainH(G.px, G.pz) + playerDrop()) / playerBodyUnit(),
+    axisOffset(G.px, G.pz, fromX, fromZ, point) / G.mech.scale, meta);
 }
 /* Kam nepriateľ tentoraz mieri: podľa povahy pilota (PILOT_STRATS.aim).
-   Na zbrane mieri, len kým máš na danej strane nejakú živú. */
+   Zo zbraní si vyberá len tie, ktoré ti ešte fungujú. */
 function pickEnemyAim(e) {
   var a = e.strat.aim, r = Math.random(), rnd = Math.random() - .5;
   if ((r -= a.legs) < 0) return playerBodyPoint(2 + rnd, Math.random() < .5 ? -.6 : .6);
@@ -917,21 +974,20 @@ function pickEnemyAim(e) {
     var guns = G.loadout.map(function (w, i) { return i; }).filter(function (i) {
       return G.loadout[i] && G.wInt[i] > 0;
     });
-    if (guns.length) return playerBodyPoint(4.65 + rnd,
-      slotSide(guns[Math.floor(Math.random() * guns.length)]) === "ra" ? 1.85 : -1.85);
-  } else if (r - a.head < 0) return playerBodyPoint(6.6 + rnd * .6, 0);
+    var gun = guns.length && playerWeapon(guns[Math.floor(Math.random() * guns.length)]);
+    if (gun) return B.Vector3.Center(gun.node.getAbsolutePosition(), gun.muzzle.getAbsolutePosition());
+  } else if (r - a.head < 0) return playerRefs.head.getAbsolutePosition().add(new B.Vector3(0, rnd * .4, 0));
   return playerBodyPoint(4.65 + rnd * 1.6, 0);
 }
-/* Zóna zásahu do tvojho mecha podľa bodu dopadu: vysoko = kokpit,
-   nízko = noha, trup zo zadného oblúka = chrbát, nabok od trupu =
-   zbraň/ruka. Keď bod chýba (sud), rozhodne časť, ktorá poškodenie
-   naozaj dostala. */
-function playerHitZone(point, rear, pk) {
+/* Zóna pre zvuk a výber časti: zone = výsledok bodyZone, trup zo
+   zadného oblúka = chrbát, nabok od trupu = ruka. Keď bod chýba (sud),
+   rozhodne časť, ktorá poškodenie naozaj dostala. */
+function playerHitZone(point, rear, pk, zone) {
   if (point && G) {
     var sc = (G.mech && G.mech.scale) || 1;
-    var bz = playerBodyZone(point).zone;
-    if (bz === "head") return "cockpit";
-    if (bz === "legs") return "leg";
+    if (zone === "head") return "cockpit";
+    if (zone === "legs") return "leg";
+    if (zone === "weapon") return "weapon";
     if (rear) return "back";
     var yaw = G.heading - G.torso;
     var lat = (point.x - G.px) * Math.cos(yaw) - (point.z - G.pz) * Math.sin(yaw);
@@ -950,14 +1006,15 @@ function playerHitLatSide(point) {
   var lat = (point.x - G.px) * Math.cos(yaw) - (point.z - G.pz) * Math.sin(yaw);
   return lat > 0.65 * sc ? "ra" : lat < -0.65 * sc ? "la" : null;
 }
-/* splash = výbuch vedľa teba: zóna nenásobí, rovnako ako u nepriateľa */
-function damagePlayer(dmg, fromX, fromZ, weaponKey, level, point, attacker, splash) {
+/* splash = výbuch vedľa teba: zóna nenásobí, rovnako ako u nepriateľa;
+   meta = zasiahnutý diel z mechHit */
+function damagePlayer(dmg, fromX, fromZ, weaponKey, level, point, attacker, splash, meta) {
   if (!G || G.over) return;
   if (attacker) attacker._shotAtT = G.elapsed; /* zásah potvrdí strelca aj pre menovku */
   var rear = fromX != null && isRearArc(G.px, G.pz, G.heading - G.torso, fromX, fromZ);
   /* násobky ako u nepriateľa: hlava ×2, nohy ×0,6, chrbát len pri trupe */
+  var bodyHit = point ? playerBodyZone(point, fromX, fromZ, meta) : null;
   if (point && !splash) {
-    var bodyHit = playerBodyZone(point);
     if (bodyHit.zone !== "torso") rear = false;
     dmg *= bodyHit.mult;
     if (bodyHit.zone === "head") {
@@ -1000,8 +1057,9 @@ function damagePlayer(dmg, fromX, fromZ, weaponKey, level, point, attacker, spla
      nie náhoda: nízko = tá noha, nabok = tá ruka/zbraň, vysoko =
      kokpit (u hráča súčasť ct), stred/chrbát = trup. Bez bodu
      (výbuch suda) rozhoduje náhoda ako doteraz. */
-  var zone0 = point ? playerHitZone(point, rear, null) : null;
-  var latSide = point ? playerHitLatSide(point) : null;
+  var gun = meta && meta.mount && playerRef.weaponState[meta.mount];
+  var zone0 = point ? playerHitZone(point, rear, null, bodyHit.zone) : null;
+  var latSide = gun ? slotSide(gun.idx) : point ? playerHitLatSide(point) : null;
   var partKeys = ["ct", "la", "ra", "ll", "rl"];
   var pk;
   if (rear || !point)
@@ -1023,7 +1081,8 @@ function damagePlayer(dmg, fromX, fromZ, weaponKey, level, point, attacker, spla
     hurtPlayerPart(latSide, baseWear * 0.35 / 3);
   } else hurtPlayerPart(pk, baseWear);
   if (G.parts.ct <= 0) { cookOffPlayerSide("la"); cookOffPlayerSide("ra"); }
-  if ((pk === "ct" || pk === "la" || pk === "ra") && Math.random() < .3) {
+  if (gun) hurtWeapon(gun.idx, dmg * .9); /* priamy zásah do zbrane */
+  else if ((pk === "ct" || pk === "la" || pk === "ra") && Math.random() < .3) {
     var weaponSide = (pk === "la" || pk === "ra") ? pk : latSide;
     var cand = G.loadout.map(function (w, i) { return i; }).filter(function (i) {
       return G.loadout[i] && (!weaponSide || slotSide(i) === weaponSide)
@@ -1039,7 +1098,7 @@ function damagePlayer(dmg, fromX, fromZ, weaponKey, level, point, attacker, spla
      prednom zásahu do trupu/ruky. Výbuch suda lampy neláme, rovnako
      ako splash nepriateľovi. */
   if (weaponKey !== "explosion" && playerRefs && playerRefs.lamps) {
-    var lh2 = lampHitResolve(playerRefs, point || null, null, dmg, dmg,
+    var lh2 = lampHitResolve(playerRefs, point || null, meta ? meta.lampIndex : null, dmg, dmg,
       (pk === "la" || pk === "ra") ? pk : latSide,
       pk === "ct" || pk === "la" || pk === "ra", rear);
     if (lh2) {
@@ -1060,7 +1119,7 @@ function damagePlayer(dmg, fromX, fromZ, weaponKey, level, point, attacker, spla
   var fl = document.getElementById("dmgFlash");
   fl.style.opacity = .75;
   setTimeout(function () { fl.style.opacity = 0; }, 110);
-  var hitZone = rear ? "back" : playerHitZone(point, false, pk);
+  var hitZone = rear ? "back" : playerHitZone(point, false, pk, bodyHit && bodyHit.zone);
   /* extra poškodenie: chrbát/kokpit, zbraň práve poškodená alebo
      zničená, zaseknutý pás, odstrelená časť — to znie ťažšie */
   var extraHit = rear || hitZone === "cockpit"
