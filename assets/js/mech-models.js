@@ -37,7 +37,13 @@ var MODEL_DIR = "assets/models/";
 /* antenna, lamps: miesta súčiastok, ktoré na model dáva hra */
 var MODEL_MECHS = {
   wolverine: { antenna: [-0.84, 2.43, -0.70], lamps: [null, [-1.14, 3.06, 0.52]] },
-  locust: { lamps: [null, [0.60, 2.10, 0.90]] }
+  locust: { lamps: [null, [0.60, 2.10, 0.90]] },
+  jenner: { antenna: [-0.25, 2.76, -0.48],
+    lamps: [[-0.40, 1.65, 1.19], [0.40, 1.65, 1.19], [-0.31, 2.38, 0.83], [0.31, 2.38, 0.83]] },
+  battlemaster: { antenna: [-0.29, 3.04, -0.48],
+    lamps: [[-1.05, 1.82, 1.35], [-0.35, 1.82, 1.40], [0.35, 1.82, 1.40], [1.05, 1.82, 1.35], [-0.44, 2.57, 0.90], [0.44, 2.57, 0.90]] },
+  catapult: { antenna: [-0.26, 2.84, -0.48],
+    lamps: [[-0.60, 1.60, 1.49], [0.60, 1.60, 1.49], [-0.34, 2.44, 0.85], [0.34, 2.44, 0.85]] }
 };
 var MODEL_WEAPONS = ["ac10", "laser", "srm", "lrm", "ppc", "mg"];
 /* uzol v .glb -> uzol v refs, ktorý vracia buildMech */
