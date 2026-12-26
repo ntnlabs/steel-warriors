@@ -178,16 +178,18 @@ function audio() {
     }
   }, { capture: true, passive: true });
 });
-/* Impulzná odozva: exponenciálne doznievajúci šum, postupne stmavovaný. */
+/* Impulzná odozva: exponenciálne doznievajúci šum, postupne stmavovaný.
+   Musí mať frekvenciu prehrávača, nie SR: inú ConvolverNode odmietne
+   a hra ostane bez ozveny. */
 function makeIR(dur) {
-  var len = Math.floor(SR * dur);
-  var buf = AC.createBuffer(2, len, SR);
+  var rate = AC.sampleRate, len = Math.floor(rate * dur);
+  var buf = AC.createBuffer(2, len, rate);
   for (var ch = 0; ch < 2; ch++) {
     var d = buf.getChannelData(ch);
     var lp = 0, lp2 = 0;
     for (var i = 0; i < len; i++) {
-      var t = i / SR;
-      var a = 0.55 / (1 + t * 9);            /* stmavovanie v čase */
+      var t = i / rate;
+      var a = 1 - Math.pow(1 - 0.55 / (1 + t * 9), 48000 / rate); /* stmavovanie v čase, rovnaké pri každej frekvencii */
       var w = Math.random() * 2 - 1;
       lp += a * (w - lp);
       lp2 += a * (lp - lp2);
