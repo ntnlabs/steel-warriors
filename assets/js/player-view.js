@@ -111,13 +111,16 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
 
 /* ---------- kamery: za mechom / v kokpite / taktický ---------- */
 var bloomOn = true;
-function toggleBloom() {
-  bloomOn = !bloomOn;
+function applyBloom() {
   try { if (typeof pipe !== "undefined" && pipe) pipe.bloomEnabled = bloomOn; } catch (e) {}
   try { glow.isEnabled = bloomOn; } catch (e) {}
   var b = document.getElementById("rtxBtn");
   b.textContent = bloomOn ? T.playerview_bloom_on : T.playerview_bloom_off;
   b.classList.toggle("rtx-on", bloomOn);
+}
+function toggleBloom() {
+  bloomOn = !bloomOn;
+  applyBloom();
   showMsg(T.playerview_bloom + (bloomOn ? T.playerview_on : T.playerview_off), "", 1200);
   sndClick();
 }

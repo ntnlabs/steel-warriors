@@ -40,7 +40,6 @@ var MAT = {
   rock:   pbr("rock", "#6e5c4c", 0.95, 0.0),
   hill:   pbr("hill", "#5d4128", 1.0, 0.0),
   pine:   pbr("pine", "#2e4230", 0.95, 0.0),
-  trunk:  pbr("trunk", "#4a3826", 0.95, 0.0),
   containerA: pbr("contA", "#66503a", 0.6, 0.45),
   containerB: pbr("contB", "#46545a", 0.6, 0.45),
   barrelRed: pbr("barrelRed", "#7e2a20", 0.45, 0.5),
@@ -515,10 +514,13 @@ var skyDome = null;
 var cloudDome = null, cloudMat = null;
 var CLOUD_N = 512, cloudNoise = null;
 var clouds = { cover: 0, x: 0, z: 0 }; /* podiel oblohy a posun vetrom */
-(function buildClouds() {
-  var N = CLOUD_N, sum = new Float32Array(N * N), amp = 1, i, x, z;
-  for (var cells = 4; cells <= 128; cells *= 2, amp *= 0.52) { /* oktávy, bez švu na okraji */
+/* šum N×N, ktorý na okrajoch nadväzuje: oktávy s from až to bunkami,
+   každá ďalšia fall-krát slabšia; výsledok 0..1 */
+function tileNoise(N, from, to, fall) {
+  var sum = new Float32Array(N * N), amp = 1, total = 0, i, x, z;
+  for (var cells = from; cells <= to; cells *= 2, amp *= fall) {
     var grid = new Float32Array(cells * cells), step = cells / N;
+    total += amp;
     for (i = 0; i < grid.length; i++) grid[i] = Math.random();
     for (z = 0; z < N; z++) {
       var gz = z * step, z0 = Math.floor(gz), fz = gz - z0, z1 = (z0 + 1) % cells;
@@ -531,6 +533,11 @@ var clouds = { cover: 0, x: 0, z: 0 }; /* podiel oblohy a posun vetrom */
       }
     }
   }
+  for (i = 0; i < sum.length; i++) sum[i] /= total;
+  return sum;
+}
+(function buildClouds() {
+  var N = CLOUD_N, sum = tileNoise(N, 4, 128, 0.52), i;
   /* podľa poradia: hodnota = podiel miest s nižším šumom, takže cover
      naozaj znamená, akú časť oblohy oblaky zakryjú */
   var order = Float32Array.from(sum).sort(), px = new Uint8Array(N * N * 4);
@@ -835,14 +842,24 @@ function slopeSpeedMul(x,z,dirX,dirZ){
   if(grade>0)return clamp(1-grade*0.55,0.45,1);
   return clamp(1-grade*0.18,1,1.12);
 }
+/* sucho 0..1 s mäkkým nerovným okrajom: na zelených mapách suchá step
+   v obdĺžniku MAP.desert, na horúcich (MAP.hot) všade okrem oázy pri jazere */
+function dryAt(x,z){
+  var wave=Math.sin(z*.031+x*.012)+.6*Math.sin(x*.047-z*.019+1.3);
+  if(MAP.hot)return MAP.lake?clamp((lakeQ(x,z)-1.5)*2.5+wave*.35,0,1):1;
+  if(!MAP.desert)return 0;
+  var inside=Math.min(MAP.desert.hw-Math.abs(x-MAP.desert.x),MAP.desert.hd-Math.abs(z-MAP.desert.z));
+  return clamp((inside-14+wave*14)/30,0,1);
+}
+/* jedna mapa = jedno podnebie: na horúcej nie je sneh, na zelenej púšť */
 function biomeAt(x,z,h){
   if(h<0.9)return "sand";
+  if(MAP.hot)return h>(MAP.rockLine||11)?"rock":dryAt(x,z)>.5?"sand":"grass";
   var snowLine=MAP.snowLine||15, rockLine=MAP.rockLine||11;
   if(h>snowLine)return "snow";
   if(MAP.peak&&h>snowLine*.72&&Math.hypot(x-MAP.peak.x,z-MAP.peak.z)<MAP.peak.r*.55)return "snow";
-  if(MAP.desert&&h<4.5&&Math.abs(x-MAP.desert.x)<MAP.desert.hw-8
-      &&Math.abs(z-MAP.desert.z)<MAP.desert.hd-8)return "sand";
   if(h>rockLine)return "rock";
+  if(dryAt(x,z)>.5)return "dry";
   return "grass";
 }
 function toLocal(d,x,z){ var rot=d.mesh.rotation.y||0, c=Math.cos(rot), s=Math.sin(rot), dx=x-d.x, dz=z-d.z; return [dx*c-dz*s, dx*s+dz*c]; }

@@ -30,25 +30,46 @@ function ownWorldMat(mat, ownTexture) {
   return mat;
 }
 
-function detailTexture() {
-  var dt = new B.DynamicTexture("groundDetail", { width: 512, height: 512 }, scene, true);
-  var c = dt.getContext();
-  c.fillStyle = "#b3a58c"; c.fillRect(0, 0, 512, 512);
-  for (var i = 0; i < 9000; i++) {
-    c.fillStyle = Math.random() < 0.5 ? "rgba(90,74,52,0.20)" : "rgba(255,250,238,0.20)";
-    c.beginPath(); c.arc(Math.random() * 512, Math.random() * 512, Math.random() * 2.6 + 0.5, 0, 7); c.fill();
+/* ZEM: dve textúry v rôznej mierke, aby sa vzor na mape neopakoval.
+   patches = svetlejšie a tmavšie fľaky (raz za 64 m), grain = zrno,
+   kamienky a ich reliéf (raz za 7,3 m). Obe na okrajoch nadväzujú.
+   Farbu určujú vrcholy terénu; textúry sú spoločné pre všetky misie. */
+var groundTex = null;
+function groundTextures() {
+  if (groundTex) return groundTex;
+  function tex(px, N) {
+    var t = B.RawTexture.CreateRGBATexture(px, N, N, scene, true, false, B.Texture.TRILINEAR_SAMPLINGMODE);
+    t.wrapU = t.wrapV = B.Texture.WRAP_ADDRESSMODE;
+    t.anisotropicFilteringLevel = 16;
+    return t;
   }
-  for (var j = 0; j < 60; j++) {
-    var x = Math.random() * 512, y = Math.random() * 512, r = 24 + Math.random() * 80;
-    var g = c.createRadialGradient(x, y, 2, x, y, r);
-    g.addColorStop(0, Math.random() < 0.5 ? "rgba(96,80,54,0.16)" : "rgba(240,232,214,0.15)");
-    g.addColorStop(1, "rgba(0,0,0,0)");
-    c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+  var N = 512, big = tileNoise(N, 8, 256, 0.72), px = new Uint8Array(N * N * 4), i, k, x, z;
+  for (i = 0; i < N * N; i++) {
+    k = 1 + (big[i] - 0.5) * 0.9;
+    px[i * 4] = clamp(170 * k, 0, 255); px[i * 4 + 1] = clamp(156 * k, 0, 255);
+    px[i * 4 + 2] = clamp(132 * k, 0, 255); px[i * 4 + 3] = 255;
   }
-  dt.update(); dt.uScale = MAP.w / 400 * 46; dt.vScale = MAP.d / 400 * 46;
-  dt.wrapU = dt.wrapV = B.Texture.WRAP_ADDRESSMODE;
-  dt.anisotropicFilteringLevel = 8;
-  return dt;
+  var patches = tex(px, N);
+  N = 1024;
+  var h = tileNoise(N, 32, 512, 0.8), rnd = rng(1989);
+  for (i = 0; i < 1500; i++) { /* kamienky: hladké kopčeky */
+    var r = 3 + rnd() * rnd() * 13, cx = Math.floor(rnd() * N), cz = Math.floor(rnd() * N), up = 0.1 + rnd() * 0.25;
+    for (z = -Math.ceil(r); z <= r; z++) for (x = -Math.ceil(r); x <= r; x++) {
+      k = 1 - (x * x + z * z) / (r * r);
+      if (k > 0) h[((cz + z + N) % N) * N + (cx + x + N) % N] += up * Math.sqrt(k);
+    }
+  }
+  var mean = 0;
+  for (i = 0; i < N * N; i++) mean += h[i] / (N * N);
+  px = new Uint8Array(N * N * 4);
+  for (z = 0; z < N; z++) for (x = 0; x < N; x++) { /* R = svetlosť, A a G = sklon, B = drsnosť */
+    i = z * N + x;
+    var nx = (h[z * N + (x + N - 1) % N] - h[z * N + (x + 1) % N]) * 2.2,
+        nz = (h[((z + N - 1) % N) * N + x] - h[((z + 1) % N) * N + x]) * 2.2, len = Math.hypot(nx, nz, 1);
+    px[i * 4] = clamp(127.5 + (h[i] - mean) * 190, 0, 255);
+    px[i * 4 + 1] = 127.5 + nz / len * 127; px[i * 4 + 2] = 128; px[i * 4 + 3] = 127.5 + nx / len * 127;
+  }
+  return groundTex = { patches: patches, grain: tex(px, N) };
 }
 function facadeMaterial(baseHex, seed) {
   var rnd = rng(seed);
@@ -127,7 +148,7 @@ function buildWorld() {
     sandA: [0.85, 0.73, 0.47], sandB: [0.74, 0.60, 0.35], sandWet: [0.60, 0.50, 0.32],
     snowA: [0.95, 0.96, 0.98], snowB: [0.78, 0.83, 0.90], snowRock: [0.42, 0.45, 0.50],
     rockA: [0.43, 0.40, 0.37], rockB: [0.29, 0.27, 0.25], dirt: [0.49, 0.42, 0.26],
-    forestFloor: [0.25, 0.35, 0.18]
+    forestFloor: [0.25, 0.35, 0.18], steppe: [0.56, 0.54, 0.31]
   };
   function mixc(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
   for (var i = 0; i < pos.length; i += 3) {
@@ -137,14 +158,16 @@ function buildWorld() {
         n2 = hash(Math.floor(x / 9) + 31, Math.floor(z / 9) + 7);
     var slope = Math.abs(terrainH(x + 3, z) - h) + Math.abs(terrainH(x, z + 3) - h), col;
     if (b === "snow") { col = mixc(pal.snowA, pal.snowB, n * .65); if (slope > 2.4) col = mixc(col, pal.snowRock, .6); }
-    else if (b === "sand") { col = mixc(pal.sandA, pal.sandB, n * .7); if (h < 1.45) col = mixc(col, pal.sandWet, .55); }
+    else if (h < 0.9) col = mixc(mixc(pal.sandA, pal.sandB, n * .7), pal.sandWet, .55);
     else if (b === "rock") col = mixc(pal.rockA, pal.rockB, n * .75);
     else {
       col = mixc(pal.grassA, pal.grassB, n * .62);
       if (n2 > .72) col = mixc(col, pal.meadow, .55);
       else if (n2 < .14) col = mixc(col, pal.forestFloor, .6);
       if (n > .9) col = mixc(col, pal.dirt, .45);
-      if (h < 1.5) col = mixc(col, pal.sandWet, .4);
+      var dry = dryAt(x, z);
+      if (dry) col = mixc(col, MAP.hot ? mixc(pal.sandA, pal.sandB, n * .7) : mixc(pal.steppe, pal.dirt, n * .8), dry);
+      if (h < 1.5) col = mixc(col, pal.sandWet, .4 * (1 - dry));
       if (slope > 2.1) col = mixc(col, pal.rockB, .6);
     }
     var ci = i / 3 * 4;
@@ -157,8 +180,14 @@ function buildWorld() {
   terrainMesh.setVerticesData(B.VertexBuffer.ColorKind, colors);
   terrainMesh.useVertexColors = true;
   var terrainMat = new B.PBRMaterial("terrainMat", scene);
-  terrainMat.albedoTexture = detailTexture();
-  ownWorldMat(terrainMat, terrainMat.albedoTexture);
+  ownWorldMat(terrainMat);
+  var ground = groundTextures();
+  terrainMat.albedoTexture = ground.patches;
+  ground.patches.uScale = MAP.w / 64; ground.patches.vScale = MAP.d / 64;
+  terrainMat.detailMap.isEnabled = true;
+  terrainMat.detailMap.texture = ground.grain;
+  terrainMat.detailMap.diffuseBlendLevel = 0.8; terrainMat.detailMap.bumpLevel = 0.8;
+  ground.grain.uScale = MAP.w / 7.3; ground.grain.vScale = MAP.d / 7.3;
   /* v daždi je zem tmavšia a leskne sa */
   var wetness = hazeNow().rain ? 0.5 + 0.5 * hazeNow().rain : 0;
   terrainMat.roughness = 0.96 - 0.5 * wetness; terrainMat.metallic = 0;
@@ -331,51 +360,88 @@ function buildMoon() {
   moonMesh.userData = { lag: lag, light: Math.pow((1 - edge) / 2, 1.5) };
 }
 
+/* listy, ihličie, kôra: farba s jemným flakatým šumom (spoločná textúra) */
+var plantTex = null;
+function plantMat(name, hex) {
+  return worldMat(name, function (n) {
+    if (!plantTex) {
+      var N = 128, noise = tileNoise(N, 8, 64, 0.8), px = new Uint8Array(N * N * 4);
+      for (var i = 0; i < N * N; i++) {
+        px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = clamp(225 + (noise[i] - 0.5) * 230, 0, 255);
+        px[i * 4 + 3] = 255;
+      }
+      plantTex = B.RawTexture.CreateRGBATexture(px, N, N, scene, true, false, B.Texture.TRILINEAR_SAMPLINGMODE);
+      plantTex.wrapU = plantTex.wrapV = B.Texture.WRAP_ADDRESSMODE;
+      plantTex.uScale = 3; plantTex.vScale = 2;
+    }
+    var m = pbr(n, hex, 0.93, 0);
+    m.albedoColor = m.albedoColor.toLinearSpace();
+    m.albedoTexture = plantTex;
+    return m;
+  });
+}
+/* časť vzoriek kedysi padla na zakázané miesta; hustota lesa ostáva */
+var TREE_FILL = 0.88;
 function buildVegetation() {
-  var leafMats = ["#699c46", "#77aa50", "#5d8f3e", "#86b95e"].map(function (hex, i) {
-    return worldMat("leaf" + i, function (n) {
-      return panelMaterial(n, hex, 9100 + i * 17, 0.92, 0.0, { size: 128, panels: false, wear: 0.04, edge: false });
-    });
-  });
-  var pineMats = ["#4c8a50", "#58985c", "#437c48"].map(function (hex, i) {
-    return worldMat("pine" + i, function (n) {
-      return panelMaterial(n, hex, 9200 + i * 19, 0.94, 0.0, { size: 128, panels: false, wear: 0.04, edge: false });
-    });
-  });
+  var leafMats = ["#63803e", "#708a48", "#58743a", "#7a8f4c"].map(function (hex, i) { return plantMat("leaf" + i, hex); });
+  var pineMats = ["#46603a", "#506a40", "#3d5535"].map(function (hex, i) { return plantMat("pine" + i, hex); });
+  var bark = plantMat("bark", "#7a5f42");
   var snowMat = worldMat("snowTop", function (n) { return pbr(n, "#e8f0f6", 0.85, 0); });
-  var cactusMat = worldMat("cactus", function (n) { return pbr(n, "#4f8a4a", 0.8, 0); });
-  /* stromy: výrazne viac než predtým a v lesných zhlukoch mimo mesta —
-     asi 60 % vzoriek padá okolo centier lesov mapy, zvyšok rovnomerne */
+  var cactusMat = plantMat("cactus", "#5c7a4c");
+  /* LES, NIE SÁD: na miestach lesov mapy rastú väčšie lesy, hustejšie
+     v strede a redšie na okraji; medzi nimi sú skupinky po pár stromov
+     a samotári. Porast sa rozrastá od prvého stromu (každý ďalší sa chytí
+     pár metrov od niektorého staršieho), preto má nepravidelný tvar;
+     druh drží spolu. Na horúcej mape sú lesy palmové háje a zvyšok
+     kaktusy; v suchej stepi rastú listnáče a suché kríky. */
   var areaK = MAP.w * MAP.d / 1000;
   var treeCap = IS_MOBILE ? (MAP.treeCapMobile || 330) : (MAP.treeCap || 480);
-  var count = Math.round(Math.max(170, Math.min(treeCap,
+  var count = Math.round(TREE_FILL * Math.max(170, Math.min(treeCap,
     areaK * (MAP.forest || 1.6) * (IS_MOBILE ? 0.72 : 1))));
-  for (var t = 0; t < count; t++) {
-    var x, z;
-    if (MAP.forests && MAP.forests.length && Math.random() < 0.62) {
-      var fc = MAP.forests[Math.floor(Math.random() * MAP.forests.length)];
-      var fa = Math.random() * Math.PI * 2, fr = Math.abs((Math.random() + Math.random() - 1)) * fc[2];
-      x = fc[0] + Math.sin(fa) * fr; z = fc[1] + Math.cos(fa) * fr;
-    } else {
-      x = (Math.random() * 2 - 1) * (MAP.w / 2 - 18);
-      z = (Math.random() * 2 - 1) * (MAP.d / 2 - 18);
-    }
-    if (Math.abs(x) > MAP.w / 2 - 14 || Math.abs(z) > MAP.d / 2 - 14) continue;
+  var spots = [];
+  function treeFits(x, z) {
     var h = terrainH(x, z);
-    if (inCity(x, z, 6)) continue;               /* v meste stromy nie */
-    if (routeDist(x, z) < 11) continue;          /* ani na ceste konvoja */
-    if (lakeQ(x, z) < 1.08) continue;            /* ani v jazere */
-    if (h < 1.1 || h > 24) continue;
-    if (Math.hypot(x - MAP.start[0], z - MAP.start[1]) < 16) continue; /* čistinka pri štarte */
-    if (MAP.clear && Math.hypot(x - MAP.clear[0], z - MAP.clear[1]) < MAP.clear[2]) continue;
-    var onFarm = false;                          /* ani v domoch mimo mesta */
-    for (var fi = 0; fi < (MAP.farms || []).length; fi++)
-      if (Math.hypot(x - MAP.farms[fi][0], z - MAP.farms[fi][1]) < 10) { onFarm = true; break; }
-    if (onFarm) continue;
+    return Math.abs(x) < MAP.w / 2 - 14 && Math.abs(z) < MAP.d / 2 - 14 && h >= 1.1 && h <= 24
+      && !inCity(x, z, 6) && routeDist(x, z) >= 11 && lakeQ(x, z) >= 1.08 /* mesto, cesta konvoja, jazero */
+      && Math.hypot(x - MAP.start[0], z - MAP.start[1]) >= 16             /* čistinka pri štarte */
+      && !(MAP.clear && Math.hypot(x - MAP.clear[0], z - MAP.clear[1]) < MAP.clear[2])
+      && !(MAP.farms || []).some(function (f) { return Math.hypot(x - f[0], z - f[1]) < 10; });
+  }
+  function crowded(list, x, z, r) {
+    return list.some(function (s) { return Math.hypot(s.x - x, s.z - z) < r; });
+  }
+  function plant(cx, cz, size, spread) {
+    var alone = size === 1, where = biomeAt(cx, cz, terrainH(cx, cz));
+    if (!treeFits(cx, cz) || crowded(spots, cx, cz, alone ? 14 : 9)) return;
+    var pine = where === "dry" ? 0 : alone ? 0.4 : where === "snow" || Math.random() < 0.55 ? 0.92 : 0.1, stand = [{ x: cx, z: cz }];
+    for (var grow = 0; grow < size * 8 && stand.length < size; grow++) {
+      var by = stand[Math.floor(Math.random() * stand.length)], a = Math.random() * Math.PI * 2;
+      var edge = stand.length / size, gap = 2.9 + Math.random() * (2.6 + spread * edge);
+      var gx = by.x + Math.sin(a) * gap, gz = by.z + Math.cos(a) * gap;
+      if (treeFits(gx, gz) && !crowded(stand, gx, gz, 2.8 + spread * 0.35 * edge)) stand.push({ x: gx, z: gz });
+    }
+    stand.forEach(function (s, i) {
+      s.pine = pine; s.palm = spread > 1 || where === "grass";
+      s.size = alone ? 1.05 + Math.random() * 0.55 : 0.75 + Math.random() * 0.85 * (1 - 0.45 * i / size);
+      spots.push(s);
+    });
+  }
+  var woods = MAP.forests || [];
+  for (var tries = 0; spots.length < count && tries < 3000; tries++) {
+    if (tries < woods.length * 2) { /* každý les z dvoch porastov, ktoré sa dotýkajú alebo je medzi nimi čistina */
+      var fc = woods[tries % woods.length], fa = Math.random() * Math.PI * 2, fr = Math.random() * 0.45 * fc[2];
+      plant(fc[0] + Math.sin(fa) * fr, fc[1] + Math.cos(fa) * fr,
+        Math.round(count * 0.31 / woods.length * (0.5 + Math.random())), 6);
+    } else
+      plant((Math.random() * 2 - 1) * (MAP.w / 2 - 18), (Math.random() * 2 - 1) * (MAP.d / 2 - 18),
+        Math.random() < 0.5 ? 1 : 2 + Math.floor(Math.random() * 6), 1);
+  }
+  spots.forEach(function (spot) {
+    var x = spot.x, z = spot.z, h = terrainH(x, z);
     var b = biomeAt(x, z, h);
     var grp = node(worldRoot, "tree", x, h - .2, z);
     grp.rotation.y = Math.random() * Math.PI * 2;
-    var sc = .75 + Math.random() * .85;
+    var sc = spot.size;
     grp.scaling.set(sc, sc, sc);
     var entry = { mesh: grp, x: x, z: z, hp: 22, maxHp: 22, type: "tree",
       radius: 1.6 * sc, dead: false };
@@ -386,13 +452,13 @@ function buildVegetation() {
       mesh.receiveShadows = true;
       return mesh;
     }
-    if (b === "sand" && Math.random() < .55) {
+    if (MAP.hot && !spot.palm) {
       part(cyl(null, "cactusTrunk", 2.9, 0.48, 0.64, 0, 1.45, 0, cactusMat, 0, 0, 0, 9), true);
       part(cyl(null, "cactusArm", 1.25, 0.3, 0.3, .58, 2.0, 0, cactusMat, 0, 0, .45, 8), false);
       part(cyl(null, "cactusArmUp", .85, 0.3, 0.3, .92, 2.55, 0, cactusMat, 0, 0, 0, 8), false);
       part(cyl(null, "cactusArm2", 1.25, 0.3, 0.3, -.58, 2.0, 0, cactusMat, 0, 0, -.45, 8), false);
-    } else if (b === "sand") {
-      part(cyl(null, "palmTrunk", 3.4, 0.32, 0.52, 0, 1.7, 0, MAT.trunk, 0, 0, .14, 8), true);
+    } else if (MAP.hot) {
+      part(cyl(null, "palmTrunk", 3.4, 0.32, 0.52, 0, 1.7, 0, bark, 0, 0, .14, 8), true);
       for (var lf = 0; lf < 6; lf++) {
         var leaf = B.MeshBuilder.CreateCylinder("palmLeaf",
           { height: 2.6, diameterTop: 0.04, diameterBottom: 0.55, tessellation: 5 }, scene);
@@ -403,10 +469,10 @@ function buildVegetation() {
         leaf.parent = holder;
         leaf.metadata = { shootable: true, destRef: entry };
       }
-    } else if (Math.random() < .58) {
-      var snowTop = (b === "snow" || h > 7);
+    } else if (Math.random() < spot.pine) {
+      var snowTop = b === "snow"; /* biele špičky len tam, kde je biela aj zem */
       var pc = pineMats[Math.floor(Math.random() * pineMats.length)];
-      part(cyl(null, "trunk", 2.4, 0.52, 0.84, 0, 1.2, 0, MAT.trunk, 0, 0, 0, 8), false);
+      part(cyl(null, "trunk", 2.4, 0.52, 0.84, 0, 1.2, 0, bark, 0, 0, 0, 8), false);
       [[4.0, 3.2, 3.3], [3.0, 2.8, 5.0], [1.9, 2.1, 6.5]].forEach(function (cone, ci) {
         var cm = B.MeshBuilder.CreateCylinder("pineCone",
           { height: cone[1], diameterTop: 0.08, diameterBottom: cone[0], tessellation: 14 }, scene);
@@ -416,7 +482,7 @@ function buildVegetation() {
       });
     } else {
       var lc = leafMats[Math.floor(Math.random() * leafMats.length)];
-      part(cyl(null, "trunk", 2.5, 0.48, 0.8, 0, 1.25, 0, MAT.trunk, 0, 0, 0, 8), false);
+      part(cyl(null, "trunk", 2.5, 0.48, 0.8, 0, 1.25, 0, bark, 0, 0, 0, 8), false);
       [[0, 3.9, 0, 1.78], [.95, 3.3, .3, 1.2], [-.85, 3.45, -.25, 1.12], [.15, 4.6, -.4, .96]]
         .forEach(function (bl, bi) {
           var blob = B.MeshBuilder.CreateSphere("canopy",
@@ -434,18 +500,23 @@ function buildVegetation() {
       }
     }
     G.destructibles.push(entry);
-  }
-  /* kríky a trsy sú dekorácia; skaly zastavia strely aj mechy */
+  });
+  /* kríky a trsy sú dekorácia, väčšina rastie pri stromoch; skaly zastavia strely aj mechy */
   var bushMats = [leafMats[0], leafMats[2],
     worldMat("dryBush", function (n) { return pbr(n, "#b59a5e", 0.95, 0); })];
   for (var bs = 0; bs < Math.min(IS_MOBILE ? 95 : 145, areaK * 0.42); bs++) {
-    var bx = (Math.random() * 2 - 1) * (MAP.w / 2 - 16), bz = (Math.random() * 2 - 1) * (MAP.d / 2 - 16), bh = terrainH(bx, bz);
+    var bx = (Math.random() * 2 - 1) * (MAP.w / 2 - 16), bz = (Math.random() * 2 - 1) * (MAP.d / 2 - 16);
+    if (spots.length && Math.random() < 0.65) {
+      var host = spots[Math.floor(Math.random() * spots.length)];
+      bx = host.x + (Math.random() - 0.5) * 9; bz = host.z + (Math.random() - 0.5) * 9;
+    }
+    var bh = terrainH(bx, bz);
     if (bh < 1.05 || bh > 10) continue;
     if (inCity(bx, bz, 4) || lakeQ(bx, bz) < 1.05 || routeDist(bx, bz) < 8) continue;
     var bb = biomeAt(bx, bz, bh);
     var bush = B.MeshBuilder.CreateSphere("bush", { diameter: 1.1 + Math.random() * 1.2, segments: 8 }, scene);
     bush.position.set(bx, bh + .35, bz); bush.scaling.y = .7; bush.rotation.y = Math.random() * 3;
-    bush.material = bb === "sand" ? bushMats[2] : bushMats[bs % 2];
+    bush.material = bb === "sand" || bb === "dry" ? bushMats[2] : bushMats[bs % 2];
     bush.parent = worldRoot; bush.isPickable = false;
     bush.receiveShadows = true; bush.freezeWorldMatrix();
   }
@@ -737,7 +808,7 @@ function spawnDust(x, y, z, bio, count, spread) {
   if (hazeNow().rain && bio !== "snow") bio = "water"; /* mokrá zem nepráši, špliecha */
   var col = bio === "water" ? new B.Color4(0.75, 0.9, 0.95, 0.9)
     : bio === "snow" ? new B.Color4(0.92, 0.95, 0.98, 0.85)
-    : bio === "sand" ? new B.Color4(0.85, 0.72, 0.48, 0.8)
+    : bio === "sand" || bio === "dry" ? new B.Color4(0.85, 0.72, 0.48, 0.8)
     : new B.Color4(0.62, 0.52, 0.4, 0.8);
   burst(new B.Vector3(x, y + .3, z), count * 5, col,
     new B.Color4(col.r * .7, col.g * .7, col.b * .7, 0.6),

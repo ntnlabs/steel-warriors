@@ -81,13 +81,13 @@ fill.specular = new B.Color3(0.35, 0.32, 0.28);
 
 var glow = new B.GlowLayer("glow", scene);
 glow.intensity = 0.26;
-glow.isEnabled = false; /* zapne sa po FPS kontrole */
+glow.isEnabled = false; /* zapne ho checkQuality po rozbehu hry */
 
 var renderPipe = null;
 try {
   var pipe = new B.DefaultRenderingPipeline("pipe", true, scene, [camera]);
   renderPipe = pipe;
-  pipe.bloomEnabled = false; pipe.bloomThreshold = 0.72; /* zapne sa po FPS kontrole */ pipe.bloomWeight = 0.22; pipe.bloomKernel = 32;
+  pipe.bloomEnabled = false; pipe.bloomThreshold = 0.72; /* zapne ho checkQuality */ pipe.bloomWeight = 0.22; pipe.bloomKernel = 32;
   pipe.fxaaEnabled = true;
   pipe.imageProcessing.toneMappingEnabled = true;
   pipe.imageProcessing.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;

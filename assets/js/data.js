@@ -362,7 +362,8 @@ function fmtMult(m){ return String(m).replace(".",","); }
 /* ---------- MAPY: každá misia má vlastné rozloženie ----------
    w × d = veľkosť terénu v metroch (doteraz bolo všetko 400 × 400).
    lake = eliptické jazero, city = mriežka budov (cols × rows, rozstup
-   24 m), peak = snežný vrch, desert = obdĺžnik púšte, ridges = horské
+   24 m), peak = snežný vrch, desert = obdĺžnik suchej stepi,
+   hot = horúca mapa: púšť všade, oáza pri jazere, bez snehu, ridges = horské
    hrebene (úsečky), forests = centrá lesov [x, z, polomer] — stromy sa
    sadia v zhlukoch okolo nich a mimo mesta ich je výrazne viac než
    predtým, farms = osamotené budovy mimo mesta, forest = hustota stromov. */
@@ -401,7 +402,7 @@ var MAPS={
    farms:[[87,63],[-177,-264]],forest:1.9},
  boss:{name:T.data_pustna_arena,w:960,d:960,start:[0,-383],heading:0,
    lake:{x:-293,z:218,rx:87,rz:69},city:null,
-   peak:{x:-323,z:323,r:135,h:28},desert:{x:135,z:-135,hw:398,hd:368},
+   peak:{x:-323,z:323,r:135,h:28},desert:{x:135,z:-135,hw:398,hd:368},hot:true,
    ridges:[{x1:-458,z1:398,x2:458,z2:428,h:26,w:123}],
    forests:[[-278,-68,90],[293,233,98],[-135,285,83]],
    farms:[[-180,-90],[225,-225],[90,180],[-60,60],[315,45]],forest:0.55},
@@ -435,7 +436,7 @@ var MAPS={
    forest:2.4,treeCap:720,treeCapMobile:520,clear:[255,285,8]},
  carnage:{name:T.data_uzky_koridor,w:420,d:1260,start:[0,0],heading:0,
    lake:{x:-130,z:200,rx:55,rz:80},city:null,peak:null,
-   desert:{x:0,z:0,hw:210,hd:630},
+   desert:{x:0,z:0,hw:210,hd:630},hot:true,
    ridges:[{x1:-195,z1:-630,x2:-195,z2:630,h:30,w:90},{x1:195,z1:-630,x2:195,z2:630,h:30,w:90}],
    forests:[[-120,-300,70],[120,320,70],[-110,480,60],[110,-480,60]],
    farms:[[-90,90],[95,-140]],forest:0.7},

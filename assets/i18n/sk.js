@@ -267,7 +267,7 @@ window.SL_TEXTS = {
     data_utocnici_idu_po_budovach_novej_bane_nie_po_tebe_vlny: "Útočníci idú po budovách Novej Bane, nie po tebe — vlny prichádzajú z lesov okolo mesta a strieľajú do domov. Znič všetkých 8 útočníkov. Ak padne viac než polovica budov mesta, misia je stratená; budova, ktorú zničíš ty, ťa stojí 50 bodov.",
     data_uzky_koridor: "Úzky koridor",
     data_velke_udolie: "Veľké údolie",
-    data_velke_udolie_900_900_m_jazero_pust_snezny_vrch_aj_me: "Veľké údolie 900 × 900 m — jazero, púšť, snežný vrch aj mestečko. V údolí sa potulujú 4 nepriateľské mechy. Nájdi ich a pošli domov po častiach.",
+    data_velke_udolie_900_900_m_jazero_pust_snezny_vrch_aj_me: "Veľké údolie 900 × 900 m — jazero, suchá step, snežný vrch aj mestečko. V údolí sa potulujú 4 nepriateľské mechy. Nájdi ich a pošli domov po častiach.",
     data_zaloha: "ZÁLOHA",
     data_znic_goliasa_sprievod_zniceny: "Znič GOLIÁŠA · sprievod zničený: ",
     data_znicene: "Zničené: ",

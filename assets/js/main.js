@@ -6,11 +6,28 @@
    ============================================================ */
 "use strict";
 /* ---------- hlavná slučka ---------- */
-var lastFrame = performance.now(), qualityChecked = false, gameRunT = 0, skyT = 0;
+var lastFrame = performance.now(), skyT = 0;
+/* KVALITA OBRAZU: keď hra trvalo nestíha 24 snímok, uberie po jednom
+   kroku. Ráta sa medián zo 72 snímok, takže záseky pri načítaní,
+   kompilácii shaderov či prepnutí okna obraz nezhoršia. */
+var qualityMs = [], qualityStep = -1, qualityWait = 60;
+function checkQuality(ms) {
+  if (qualityStep > 2 || document.hidden) return;
+  if (qualityWait > 0) { qualityWait--; return; } /* po štarte a po každom kroku */
+  if (qualityStep < 0) { qualityStep = 0; qualityWait = 60; applyBloom(); return; }
+  if (qualityMs.push(ms) < 72) return;
+  var median = qualityMs.sort(function (a, b) { return a - b; })[36];
+  qualityMs = [];
+  if (median < 1000 / 24) return;
+  qualityStep++; qualityWait = 60;
+  if (qualityStep === 1) engine.setHardwareScalingLevel(1);
+  else if (qualityStep === 2) { bloomOn = false; applyBloom(); }
+  else engine.setHardwareScalingLevel(1.35);
+}
 function frame() {
   frameNo++;
   var now = performance.now();
-  var dt = clamp((now - lastFrame) / 1000, 0.001, 0.05);
+  var rawMs = now - lastFrame, dt = clamp(rawMs / 1000, 0.001, 0.05);
   lastFrame = now;
   if (waterMat) waterMat.setFloat("time", now / 1000);
   if (G && G.running && !G.paused) {
@@ -66,22 +83,7 @@ function frame() {
     fill.direction = (G.camMode === 2 ? aimDirVec()
       : camTarget.subtract(camera.position)).normalize();
     updateHUD(dt, pu.inWater);
-    if (!gameRunT) gameRunT = now;
-    if (!qualityChecked && now - gameRunT > 2600) {
-      qualityChecked = true;
-      var fps = engine.getFps();
-      if (fps < 24) {
-        try { if (typeof pipe !== "undefined" && pipe) { pipe.bloomEnabled = false; pipe.fxaaEnabled = false; } } catch (e) {}
-        glow.isEnabled = false; glow.intensity = 0;
-        engine.setHardwareScalingLevel(1.35);
-        bloomOn = false;
-        var b = document.getElementById("rtxBtn");
-        if (b) { b.textContent = T.playerview_bloom_off; b.classList.remove("rtx-on"); }
-      } else {
-        try { if (typeof pipe !== "undefined" && pipe) pipe.bloomEnabled = bloomOn; } catch (e) {}
-        glow.isEnabled = bloomOn;
-      }
-    }
+    checkQuality(rawMs);
   }
   updateEffects(dt);
   for (var ti = tracers.length - 1; ti >= 0; ti--) {
@@ -143,7 +145,7 @@ function drawMinimap(){
   var grd=c.createLinearGradient(0,oy,0,oy+MAP.d*sc);
   grd.addColorStop(0,"#2c4a2e"); grd.addColorStop(1,"#223a24");
   c.fillStyle=grd; c.fillRect(ox,oy,MAP.w*sc,MAP.d*sc);
-  if(MAP.desert){ c.fillStyle="rgba(208,175,104,.8)";
+  if(MAP.desert){ c.fillStyle=MAP.hot?"rgba(208,175,104,.8)":"rgba(146,140,82,.7)";
     c.fillRect(X(MAP.desert.x-MAP.desert.hw),Z(MAP.desert.z+MAP.desert.hd),
       MAP.desert.hw*2*sc,MAP.desert.hd*2*sc); }
   (MAP.forests||[]).forEach(function(f){
@@ -156,7 +158,7 @@ function drawMinimap(){
     c.strokeStyle="rgba(150,140,128,.75)"; c.lineWidth=Math.max(2,r.w*sc*.55);
     c.lineCap="round"; c.beginPath();
     c.moveTo(X(r.x1),Z(r.z1)); c.lineTo(X(r.x2),Z(r.z2)); c.stroke(); });
-  if(MAP.peak){ c.fillStyle="rgba(238,243,248,.9)"; c.beginPath();
+  if(MAP.peak){ c.fillStyle=MAP.hot?"rgba(150,140,128,.9)":"rgba(238,243,248,.9)"; c.beginPath();
     c.ellipse(X(MAP.peak.x),Z(MAP.peak.z),MAP.peak.r*.62*sc,MAP.peak.r*.62*sc,0,0,7); c.fill(); }
   (MAP.peaks||[]).forEach(function(pk){
     c.fillStyle="rgba(238,243,248,.85)"; c.beginPath();
