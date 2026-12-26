@@ -487,14 +487,16 @@ function ventSlats(parent, w, count, x, y, z, spacing, mat, ry) {
     dbox(parent, "slat", w, 0.055, 0.07, x, y + i * spacing, z, mat || MECH.gunmetal, 0.5, ry || 0, 0);
 }
 
-/* ---------- sky dome ---------- */
+/* ---------- sky dome ----------
+   .xyww = hĺbka vždy najvzdialenejšia: kupola má polomer 850 m a stromy
+   aj skaly za ňou by inak prekryla farbou oblohy. */
 var skyMat = null;
 var skyDome = null;
 (function sky() {
   var dome = B.MeshBuilder.CreateSphere("sky", { diameter: 1700, segments: 24, sideOrientation: B.Mesh.BACKSIDE }, scene);
   skyMat = new B.ShaderMaterial("skyMat", scene, {
     vertexSource: "precision highp float; attribute vec3 position; uniform mat4 worldViewProjection; varying vec3 vP;" +
-      "void main(){ vP=position; gl_Position=worldViewProjection*vec4(position,1.0); }",
+      "void main(){ vP=position; gl_Position=(worldViewProjection*vec4(position,1.0)).xyww; }",
     fragmentSource: "precision highp float; varying vec3 vP; uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sunDir; uniform vec3 sunCol;" +
       "void main(){ vec3 d=normalize(vP); float h=clamp(d.y,-1.0,1.0);" +
       " vec3 c = h>0.12 ? mix(mid,top,smoothstep(0.12,0.65,h)) : mix(bot,mid,smoothstep(-0.08,0.12,h));" +
