@@ -345,12 +345,12 @@ input[type=range]{width:100%;accent-color:var(--amber)}
    pod ním a najkratší — cieľ misie — až dole */
 #leftHud{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none;font-family:"Courier New",monospace}
 #pauseBtns{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;max-width:min(560px,calc(100vw - 128px))}
-/* mobilné ovládanie — kompaktný zhluk namiesto vysokého stĺpca: vľavo joystick,
+/* mobilné ovládanie — kompaktný zhluk namiesto vysokého stĺpca: vľavo joystick (medzi panelmi cieľa a vlastného mecha),
    vpravo vedľa seba mriežka mierenia (veža + sklon) a stĺpec paľby (PAĽ 1 / PAĽ 2 + ALPHA).
    Celá pravá strana je vysoká len ~132 px, takže sa zmestí na výšku aj na šírku telefónu. */
-#touchUI{position:absolute;inset:auto 0 calc(128px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) 0;display:none;justify-content:space-between;align-items:flex-end;padding:0 10px;pointer-events:none}
+#touchUI{position:absolute;inset:auto 0 calc(128px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) 0;display:none;justify-content:flex-end;padding:0 10px;pointer-events:none}
 #touchUI button{pointer-events:auto;width:48px;height:48px;border-radius:50%;background:rgba(10,16,8,.65);border:2px solid var(--line2);color:var(--green);font-size:17px}
-#stick{width:118px;height:118px;border-radius:50%;border:2px solid var(--line2);background:rgba(10,16,8,.5);position:relative;pointer-events:auto;flex:none}
+#stick{display:none;width:118px;height:118px;margin-left:2px;border-radius:50%;border:2px solid var(--line2);background:rgba(10,16,8,.5);position:relative;pointer-events:auto;flex:none}
 #stickKnob{width:48px;height:48px;border-radius:50%;background:rgba(141,255,106,.35);border:2px solid var(--green);position:absolute;left:35px;top:35px}
 .touch-right{display:flex;gap:8px;align-items:flex-end}
 .aimGrid{display:grid;grid-template-columns:48px 48px;gap:8px}
@@ -361,11 +361,10 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 #alphaBtn{width:52px!important;height:54px!important;border-radius:14px!important;border-color:var(--red)!important;color:var(--red)!important;font-size:10px!important;letter-spacing:0;white-space:nowrap;padding:0}
 #touchUI button.held{background:rgba(141,255,106,.3);border-color:var(--green)}
 /* kompaktný panel zbraní pre mobil: skupiny SK1/SK2 + integrita každej zbrane (nahrádza skrytý desktopový panel aj zrušené tlačidlo ZBRAŇ) */
-#mobWeapPanel{display:none;left:8px;bottom:262px;width:162px;padding:7px 8px}
+#mobWeapPanel{display:none;left:8px;bottom:282px;width:162px;padding:7px 8px}
 #mobWeapPanel h4{margin:0 0 4px;font-size:9px;letter-spacing:2px;color:var(--muted)}
 #mobWeapPanel .wrow{font-size:10px;padding:2px 3px;gap:6px}
-@media (pointer:coarse){#touchUI{display:flex} #mobWeapPanel{display:block} #weapPanel{display:none}
-  #targetPanel{margin-bottom:112px} /* medzi panelmi je joystick */
+@media (pointer:coarse){#touchUI{display:flex} #stick,#mobWeapPanel{display:block} #weapPanel{display:none}
   #game.has-target #mobWeapPanel{bottom:486px}
 }
 #game.cockpit-on #mobWeapPanel{display:none!important} /* v kokpite tabuľky na pulte + panel vpravo dole stačia */
@@ -375,7 +374,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   .statPanel{padding:6px 8px;min-width:178px} .statPanel .mechDoll{width:34px;height:54px}
   .arow{font-size:9px;margin:2px 0} .statPanel h4{margin-bottom:3px}
   /* nízka obrazovka: cieľ vedľa vlastného mecha, nie nad ním */
-  #statPanels{flex-direction:row-reverse;align-items:flex-end} #targetPanel{margin-bottom:0}
+  #statPanels{flex-direction:row-reverse;align-items:flex-end}
   #targetWeaps{display:none} #game.has-target #mobWeapPanel{bottom:202px}
   #centerPanel{padding:6px 9px;min-width:150px} #warn{min-height:0;font-size:10px}
   #speedo{font-size:16px} #heatWrap{height:15px;margin:3px 0} #heatLabel{font-size:12px;min-height:15px} #heatMini{width:112px;height:9px;top:calc(50% + 37px)}
@@ -384,7 +383,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   .fireCol{gap:6px}.fireRow{gap:6px}
   #fireBtn{width:96px!important;height:56px!important;font-size:13px!important}
   #fire2Btn,#alphaBtn{width:45px!important;height:42px!important;font-size:9.5px!important}
-  #stick{width:88px;height:88px}
+  #stick{width:88px;height:88px;margin:0;position:absolute;left:10px;bottom:calc(98px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   #stickKnob{width:40px;height:40px;left:24px;top:24px}
   #mobWeapPanel{bottom:202px;top:auto;width:148px}
   #mobWeapPanel h4{display:none}

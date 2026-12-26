@@ -82,7 +82,7 @@ function drawCockpitScreens3D(e) { /* e = G.targetView alebo null */
       [e.pilot || T.sim_mech, e.name],
       [T.armor, Math.ceil(e.hp * 100) + " %", e.hp < .35 ? "#ff7a5c" : undefined]
     ];
-    for (var ci = 0; ci < e.weapons.length; ci += 2) targetRows.push(e.weapons.slice(ci, ci + 2)); /* zbrane po dve v riadku */
+    targetRows = targetRows.concat(e.weapons); /* zbrane po dve v riadku */
     targetRows.push([T.sim_stav, e.state, e.live ? undefined : "#ffb000"]);
   } else targetRows = [[T.sim_stav, T.input_bez_ciela],
     [T.input_senzor.trim(), playerSensorRange() + " m"]];

@@ -160,12 +160,18 @@ function pickTarget(){
       weapons:targetWeapons(e), state:e.dead?T.hud_ciel_zniceny:targetState(e) };
   else if(v&&v.live){ v.live=false; v.dist=""; v.state=T.hud_ciel_bez_kontaktu; }
 }
+/* Zbrane cieľa po riadkoch tak, ako visia: plecia hore, ruky (boky
+   trupu) pod nimi; vľavo jeho pravá strana, ako v diagrame. Kde nič
+   nevisí, ostáva miesto prázdne. */
 function targetWeapons(e){
   var names={laser:T.sim_las,ppc:"PPC",ac10:"AC",lrm:"LRM",srm:"SRM",mg:"MG"};
-  return (e.weapons||[]).map(function(w){
-    return [names[w.key]||w.key.toUpperCase(),w.int>0?Math.ceil(w.int)+"%":"✕",
-      w.int<40?"#ff7a5c":w.int<70?"#ffb000":undefined];
-  });
+  return [true,false].map(function(high){
+    return ["ra","la"].map(function(side){
+      var w=e.weapons.filter(function(w){ return w.side===side&&(w.mount.indexOf("shoulder")===0)===high; })[0];
+      return w?[names[w.key],w.int>0?Math.ceil(w.int)+"%":"✕",
+        w.int<40?"#ff7a5c":w.int<70?"#ffb000":undefined]:["",""];
+    });
+  }).filter(function(r){ return r[0][0]||r[1][0]; });
 }
 function targetState(e){
   return e.overheated?T.sim_offline_teplo:e.fallen?T.input_padnuty:e.torsoJam?T.input_pas
@@ -188,7 +194,7 @@ function updateTargetPanel(dt){
   txt(document.getElementById("targetInfo"),(v.star?"★ ":"")+[v.pilot,v.live?v.dist:v.state].filter(Boolean).join(" · "));
   paintStatRows("tg",v.parts,v.lamps);
   paintDoll(targetDollRefs,v.doll);
-  var html=v.weapons.concat(!v.live||v.state==="OK"?[]:[["",v.state,"#ffb000"]]).map(function(w){
+  var html=[].concat.apply([],v.weapons).filter(function(w){ return w[0]; }).concat(!v.live||v.state==="OK"?[]:[["",v.state,"#ffb000"]]).map(function(w){
     return "<span"+(w[2]?" style='color:"+w[2]+"'":"")+">"+(w[0]+" "+w[1]).trim()+"</span>";}).join("");
   var we=document.getElementById("targetWeaps");
   if(we._h!==html){ we._h=html; we.innerHTML=html; }
