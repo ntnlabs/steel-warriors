@@ -9,7 +9,7 @@
    Rozloženie určuje MAP (veľkosť, jazero, mesto, vrch, púšť, hrebene,
    lesy), grafika je z laboratória: PBR materiály s procedurálnymi
    textúrami, shader voda, tiene a Havok props. */
-var worldRoot = null, terrainMesh = null, roadMesh = null, waterMesh = null, waterMat = null;
+var worldRoot = null, terrainMesh = null, roadMesh = null, routeMesh = null, waterMesh = null, waterMat = null;
 var starMesh = null, moonMesh = null, worldAggs = [];
 
 /* Materiály sveta majú dva režimy, aby sa pri reštarte misie nehromadili:
@@ -164,10 +164,75 @@ function buildRoads() {
   reg(roadMesh, false, true, false);
 }
 
+/* CESTA (MAP.route) je vyrezaná z trojuholníkov terénu, takže na ňom leží
+   ako ulice a nikde sa neponorí. Vedie od začiatku trasy po prvú ulicu
+   mestečka na jej konci. Textúra: naprieč 11 m, pozdĺž 14 m. */
+var ROUTE_HALF = 5.5;
+function routeTexture() {
+  var dt = new B.DynamicTexture("routeTex", { width: 256, height: 512 }, scene, true), c = dt.getContext();
+  c.fillStyle = "#4b4e50"; c.fillRect(0, 0, 256, 512);
+  c.fillStyle = "#c9b264"; c.fillRect(124, 200, 8, 117); /* čiara 0,35 × 3,2 m */
+  dt.update(false);
+  dt.anisotropicFilteringLevel = 8; dt.coordinatesIndex = 1;
+  dt.wrapV = B.Texture.WRAP_ADDRESSMODE;
+  return dt;
+}
+function buildRoute() {
+  var pos = terrainMesh.getVerticesData(B.VertexBuffer.PositionKind), nor = terrainMesh.getVerticesData(B.VertexBuffer.NormalKind);
+  var uv = terrainMesh.getVerticesData(B.VertexBuffer.UVKind), idx = terrainMesh.getIndices();
+  var end = routeLengths().total + 2, last = routePointAt(end), town = MAP.city && MAP.city.z - MAP.city.rows * 12 - 2.1;
+  if (town && inCity(last.x, town, 0)) end += (town - last.z) / Math.cos(last.yaw) - 2;
+  var vd = new B.VertexData(), at = {}, near = [], k, v;
+  vd.positions = []; vd.normals = []; vd.uvs = []; vd.uvs2 = []; vd.indices = [];
+  for (v = 0; v < pos.length / 3; v++) {
+    var rc = routeCoords(pos[v * 3], pos[v * 3 + 2]);
+    near.push(Math.abs(rc.side) > 22 ? null : [pos[v * 3], pos[v * 3 + 1] + 0.03, pos[v * 3 + 2],
+      nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2], uv[v * 2], uv[v * 2 + 1], rc.side, rc.s]);
+  }
+  /* časť mnohouholníka, kde je hodnota n (8 = do strany, 9 = pozdĺž) na dir strane od lim */
+  function cut(poly, n, dir, lim) {
+    var out = [];
+    poly.forEach(function (a, i) {
+      var b = poly[(i + 1) % poly.length], da = (a[n] - lim) * dir, db = (b[n] - lim) * dir;
+      if (da >= 0) out.push(a);
+      if (da * db < 0) out.push(a.map(function (q, j) { return q + (b[j] - q) * da / (da - db); }));
+    });
+    return out;
+  }
+  for (k = 0; k < idx.length; k += 3) {
+    var poly = [near[idx[k]], near[idx[k + 1]], near[idx[k + 2]]];
+    if (!poly[0] || !poly[1] || !poly[2]) continue;
+    poly = cut(cut(cut(cut(poly, 8, 1, -ROUTE_HALF), 8, -1, ROUTE_HALF), 9, 1, -2), 9, -1, end);
+    var ids = poly.map(function (p) {
+      var key = p[0].toFixed(2) + "," + p[2].toFixed(2);
+      if (at[key] == null) {
+        at[key] = vd.positions.length / 3;
+        vd.positions.push(p[0], p[1], p[2]); vd.normals.push(p[3], p[4], p[5]); vd.uvs.push(p[6], p[7]);
+        vd.uvs2.push(p[8] / (2 * ROUTE_HALF) + 0.5, p[9] / 14);
+      }
+      return at[key];
+    });
+    for (v = 2; v < ids.length; v++) vd.indices.push(ids[0], ids[v - 1], ids[v]);
+  }
+  routeMesh = new B.Mesh("convoyRoad", scene);
+  vd.applyToMesh(routeMesh, true);
+  routeMesh.material = worldMat("convoyRoad", function (n) {
+    var m = new B.PBRMaterial(n, scene);
+    m.albedoTexture = routeTexture();
+    m.metallic = 0; m.maxSimultaneousLights = MAX_SIM_LIGHTS; m.zOffset = -2;
+    m.detailMap.isEnabled = true;
+    m.detailMap.texture = terrainMesh.material.detailMap.texture;
+    m.detailMap.diffuseBlendLevel = 0.5; m.detailMap.bumpLevel = 0.5;
+    return m;
+  });
+  routeMesh.isPickable = false; routeMesh.parent = worldRoot;
+  reg(routeMesh, false, true, false);
+}
+
 /* mokrá zem je tmavšia a leskne sa, asfalt viac než hlina */
 function soakGround() {
   var wet = G.weather.wet;
-  [terrainMesh, roadMesh].forEach(function (m, road) {
+  [terrainMesh, roadMesh, routeMesh].forEach(function (m, road) {
     if (!m) return;
     m.material.roughness = road ? 0.92 - 0.55 * wet : 0.96 - 0.5 * wet;
     m.material.albedoColor.set(1 - 0.4 * wet, 1 - 0.4 * wet, 1 - 0.4 * wet);
@@ -236,8 +301,9 @@ function buildWorld() {
   terrainMesh.material = terrainMat;
   terrainMesh.parent = worldRoot;
   reg(terrainMesh, false, true, true);
-  roadMesh = null;
+  roadMesh = null; routeMesh = null;
   if (MAP.city) buildRoads();
+  if (MAP.route) buildRoute();
   /* fyzikálny terén v nízkom rozlíšení pre Havok props */
   if (physicsReady) {
     var physGround = B.MeshBuilder.CreateGround("physGround",
@@ -843,7 +909,7 @@ function addCrater(x, z, r) {
   if (!G) return;
   if (G.craters.length > 60) { var old = G.craters.shift(); disposeEffectMesh(old); }
   /* deformácia terénu (a ulíc na ňom) v okolí krátera */
-  [terrainMesh, roadMesh].forEach(function (mesh) {
+  [terrainMesh, roadMesh, routeMesh].forEach(function (mesh) {
     if (!mesh) return;
     var pos = mesh.getVerticesData(B.VertexBuffer.PositionKind);
     var changed = false;
@@ -1176,7 +1242,7 @@ function cleanupWorld() {
   if (starMesh) starMesh.dispose(false, true);
   if (moonMesh) moonMesh.dispose(false, true);
   waterMat = null;
-  terrainMesh = null; roadMesh = null; waterMesh = null;
+  terrainMesh = null; roadMesh = null; routeMesh = null; waterMesh = null;
   starMesh = null; moonMesh = null;
   cloudDome.setEnabled(false);
   sunFlare.power = 0; updateSunFlare(0); /* v hangári slnko nesvieti */

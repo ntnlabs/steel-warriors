@@ -401,36 +401,58 @@ function routePointAt(sDist) {
   return { x: a[0] + (b[0] - a[0]) * t, z: a[1] + (b[1] - a[1]) * t,
     yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), total: total };
 }
+/* bod v súradniciach cesty: s = metre pozdĺž, side = metre vpravo od osi */
+function routeCoords(x, z) {
+  var rl = routeLengths(), n = MAP.route.length - 1, best = null;
+  for (var i = 0; i < n; i++) {
+    var a = MAP.route[i], b = MAP.route[i + 1], len = rl.lens[i + 1] - rl.lens[i];
+    var dx = (b[0] - a[0]) / len, dz = (b[1] - a[1]) / len, px = x - a[0], pz = z - a[1];
+    var along = px * dx + pz * dz, side = px * dz - pz * dx;
+    var t = clamp(along, i ? 0 : -1e9, i < n - 1 ? len : 1e9), dist = Math.hypot(side, along - t);
+    if (!best || dist < best.dist) best = { dist: dist, s: rl.lens[i] + t, side: side < 0 ? -dist : dist };
+  }
+  return best;
+}
+/* Pruh, ktorým auto obíde vraky: o koľko metrov vpravo od osi. Každý
+   pruh si vopred prejde a berie najbližší k osi, v ktorom o vrak
+   neškrtne; keď taký niet, ten s najväčšou medzerou. */
+var STEER = 0.42; /* vybočenie na meter jazdy */
+/* odstup od osi vraku: dve polovice auta a pol metra, šikmý vrak je širší */
+function wreckRoom(w) { return 2.15 + 1.65 * Math.cos(w.turn) + 3.8 * Math.abs(Math.sin(w.turn)); }
+function convoyLane(v) {
+  var wrecks = G.convoy.filter(function (w) { return w.dead && Math.abs(w.s - v.s) < 32; });
+  if (!wrecks.length) return 0;
+  var lanes = [0], best = null;
+  wrecks.forEach(function (w) { lanes.push(w.side + wreckRoom(w), w.side - wreckRoom(w)); });
+  lanes.forEach(function (o) {
+    var room = -0.2; /* koľko chýba (záporné) k plnému odstupu */
+    for (var d = 0; d < 32; d++) {
+      var side = v.side + clamp(o - v.side, -STEER * d, STEER * d);
+      wrecks.forEach(function (w) {
+        if (Math.abs(v.s + d - w.s) < 9) room = Math.min(room, Math.abs(side - w.side) - wreckRoom(w));
+      });
+    }
+    var cost = Math.abs(o) + Math.abs(o - v.side) * 0.01 - room * 100;
+    if (!best || cost < best.cost) best = { cost: cost, side: o };
+  });
+  return best.side;
+}
+/* auto na ceste: poloha podľa v.s a v.side, predok podľa smeru jazdy */
+function placeConvoy(v, turn) {
+  var rp = routePointAt(v.s);
+  v.x = rp.x + Math.cos(rp.yaw) * v.side; v.z = rp.z - Math.sin(rp.yaw) * v.side;
+  v.yaw = rp.yaw + (turn || 0);
+  v.mesh.position.set(v.x, terrainH(v.x, v.z), v.z);
+  v.mesh.rotation.y = v.yaw;
+}
 function buildConvoyWorld() {
   G.convoy = []; G.convoyAlive = 4; G.convoyProgress = 0;
   if (!MAP.route) return;
-  var asphalt = worldMat("convoyRoad", function (n) { return pbr(n, "#33373b", 0.95, 0); });
-  var lineMat = worldMat("convoyLine", function (n) { return emissive(n, "#d8c26a", 0.35); });
-  for (var i = 0; i < MAP.route.length - 1; i++) {
-    var a = MAP.route[i], b = MAP.route[i + 1];
-    var len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    var mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-    var road = B.MeshBuilder.CreateBox("convoyRoad",
-      { width: 11, height: 0.14, depth: len + 4 }, scene);
-    road.position.set(mx, terrainH(mx, mz) + 0.07, mz);
-    road.rotation.y = Math.atan2(b[0] - a[0], b[1] - a[1]);
-    road.material = asphalt; road.isPickable = false; road.parent = worldRoot;
-    road.receiveShadows = true;
-  }
-  var total = routeLengths().total;
-  for (var d = 8; d < total - 4; d += 14) {
-    var rp = routePointAt(d);
-    var dash = B.MeshBuilder.CreateBox("roadDash",
-      { width: 0.35, height: 0.06, depth: 3.2 }, scene);
-    dash.position.set(rp.x, terrainH(rp.x, rp.z) + 0.17, rp.z);
-    dash.rotation.y = rp.yaw;
-    dash.material = lineMat; dash.isPickable = false; dash.parent = worldRoot;
-  }
   if (G.mission.id !== "convoy") return; /* duel na ceste: cesta áno, vozidlá nie */
   var cargoCols = ["#6e7a4a", "#7a6248", "#5d6e7a", "#86684e"];
   for (var vi = 0; vi < 4; vi++) {
     var grp = node(worldRoot, "convoyTruck", 0, 0, 0);
-    var v = { mesh: grp, x: 0, z: 0, yaw: 0, s: 58 - vi * 19,
+    var v = { mesh: grp, x: 0, z: 0, yaw: 0, s: 58 - vi * 19, side: 0, turn: 0,
       hp: 175, maxHp: 175, dead: false, arrived: false, beams: [], smokeT: 0 };
     function part(mesh, cast) {
       mesh.parent = grp; mesh.metadata = mesh.metadata || {};
@@ -440,10 +462,7 @@ function buildConvoyWorld() {
       return mesh;
     }
     if (propModelsReady) modelTruck(); else blockTruck();
-    var rp0 = routePointAt(v.s);
-    v.x = rp0.x; v.z = rp0.z; v.yaw = rp0.yaw;
-    grp.position.set(v.x, terrainH(v.x, v.z), v.z);
-    grp.rotation.y = v.yaw;
+    placeConvoy(v);
     G.convoy.push(v);
     function modelTruck() {
       v.body = node(grp, "truck", 0, 0, 0);
@@ -631,10 +650,10 @@ function updateConvoy(dt) {
         tone(660, .16, "sine", .05, 990);
       }
     }
-    var rp = routePointAt(v.s);
-    v.x = rp.x; v.z = rp.z; v.yaw = rp.yaw;
-    v.mesh.position.set(v.x, terrainH(v.x, v.z), v.z);
-    v.mesh.rotation.y = v.yaw;
+    var go = v.arrived ? 0 : speed * dt, was = v.side;
+    v.side += clamp(convoyLane(v) - v.side, -STEER * go, STEER * go);
+    if (go) v.turn += (Math.atan2(v.side - was, go) - v.turn) * Math.min(1, go * 0.6);
+    placeConvoy(v, v.turn);
     if (v.s > leadS) leadS = v.s;
     if (v.arrived) arrived++;
     if (v.hp < v.maxHp * 0.55) {
