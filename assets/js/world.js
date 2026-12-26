@@ -594,13 +594,14 @@ function buildBuildings() {
   var awnMats = ["#b03a2e", "#2e6e8a", "#3a7a44"].map(function (hex, i) {
     return worldMat("awnMat" + i, function (n) { return pbr(n, hex, 0.8, 0); });
   });
-  function building(x, z, w, hh, d, isCity) {
+  function building(x, z, w, hh, d, isCity, model) {
     var y = terrainH(x, z);
-    var grp = node(worldRoot, "building", x, y - 0.35, z);
-    grp.rotation.y = (Math.random() < .5 ? 0 : Math.PI / 2) * (Math.random() < .25 ? 1 : 0);
+    var grp = node(worldRoot, "building", x, model ? y : y - 0.35, z);
+    grp.rotation.y = model ? Math.floor(Math.random() * 4) * Math.PI / 2
+      : (Math.random() < .5 ? 0 : Math.PI / 2) * (Math.random() < .25 ? 1 : 0);
     var entry = { mesh: grp, x: x, z: z, hp: 130, maxHp: 130, type: "building",
       radius: Math.max(w, d) * .62, dead: false, h: hh, w: w, d: d, parts: [],
-      city: !!isCity };
+      city: !!isCity, model: model };
     if (isCity) G.cityTotal++;
     function part(mesh, cast) {
       mesh.parent = grp; mesh.metadata = mesh.metadata || {};
@@ -615,30 +616,35 @@ function buildBuildings() {
         rx: mesh.rotation.x, ry: mesh.rotation.y, rz: mesh.rotation.z });
       return mesh;
     }
-    /* dom má vlastný klon fasády: v noci svieti a po kolapse očernie sám */
-    var bodyMat = ownWorldMat(cloneMatShared(facades[Math.floor(Math.random() * facades.length)], "facadeC"));
-    var body = part(box(null, "bldBody", w, hh, d, 0, hh / 2, 0, bodyMat), true);
-    entry.body = body; entry.bodyMat = bodyMat;
-    part(box(null, "plinth", w + .35, .7, d + .35, 0, .35, 0, trimMat), false);
-    part(box(null, "cornice", w + .45, .32, d + .45, 0, hh - .1, 0, trimMat), false);
-    var roof = part(box(null, "roof", w + .25, .42, d + .25, 0, hh + .22, 0,
-      roofMats[Math.floor(Math.random() * roofMats.length)]), true);
-    entry.roof = roof;
-    if (Math.random() < .75)
-      part(box(null, "roofAC", 1.3, .7, 1.1, (Math.random() - .5) * w * .5, hh + .75,
-        (Math.random() - .5) * d * .4, MAT.steel), false);
-    if (Math.random() < .5) {
-      part(cyl(null, "antenna", 2.4, 0.08, 0.08, w * .32, hh + 1.5, -d * .3, MAT.dark, 0, 0, 0, 6), false);
-      part(box(null, "antennaBar", 1.1, .07, .07, w * .32, hh + 2.2, -d * .3, MAT.dark), false);
+    if (model) raiseHouse(entry); else blockHouse();
+    if (Math.random() < .45) streetLamp();
+    G.destructibles.push(entry);
+    function blockHouse() {
+      /* dom má vlastný klon fasády: v noci svieti a po kolapse očernie sám */
+      var bodyMat = ownWorldMat(cloneMatShared(facades[Math.floor(Math.random() * facades.length)], "facadeC"));
+      var body = part(box(null, "bldBody", w, hh, d, 0, hh / 2, 0, bodyMat), true);
+      entry.body = body; entry.bodyMat = bodyMat;
+      part(box(null, "plinth", w + .35, .7, d + .35, 0, .35, 0, trimMat), false);
+      part(box(null, "cornice", w + .45, .32, d + .45, 0, hh - .1, 0, trimMat), false);
+      var roof = part(box(null, "roof", w + .25, .42, d + .25, 0, hh + .22, 0,
+        roofMats[Math.floor(Math.random() * roofMats.length)]), true);
+      entry.roof = roof;
+      if (Math.random() < .75)
+        part(box(null, "roofAC", 1.3, .7, 1.1, (Math.random() - .5) * w * .5, hh + .75,
+          (Math.random() - .5) * d * .4, MAT.steel), false);
+      if (Math.random() < .5) {
+        part(cyl(null, "antenna", 2.4, 0.08, 0.08, w * .32, hh + 1.5, -d * .3, MAT.dark, 0, 0, 0, 6), false);
+        part(box(null, "antennaBar", 1.1, .07, .07, w * .32, hh + 2.2, -d * .3, MAT.dark), false);
+      }
+      if (Math.random() < .3)
+        part(cyl(null, "roofTank", 1.3, 1.5, 1.5, -w * .28, hh + 1.05, d * .22,
+          tankMat, 0, 0, 0, 12), false);
+      part(box(null, "door", 1.15, 2.15, .12, -w * .22, 1.08, d / 2 + .06,
+        doorMat), false);
+      part(box(null, "awning", 2.3, .12, 1.0, -w * .22, 2.42, d / 2 + .5,
+        awnMats[Math.floor(Math.random() * 3)], .35), false);
     }
-    if (Math.random() < .3)
-      part(cyl(null, "roofTank", 1.3, 1.5, 1.5, -w * .28, hh + 1.05, d * .22,
-        tankMat, 0, 0, 0, 12), false);
-    part(box(null, "door", 1.15, 2.15, .12, -w * .22, 1.08, d / 2 + .06,
-      doorMat), false);
-    part(box(null, "awning", 2.3, .12, 1.0, -w * .22, 2.42, d / 2 + .5,
-      awnMats[Math.floor(Math.random() * 3)], .35), false);
-    if (Math.random() < .45) {
+    function streetLamp() {
       part(cyl(null, "lampPole", 3.4, 0.12, 0.16, w / 2 + 1.1, 1.7, d / 2 + 1.1, MAT.dark, 0, 0, 0, 8), false);
       var lamp = B.MeshBuilder.CreateSphere("lampHead", { diameter: .34, segments: 10 }, scene);
       lamp.position.set(w / 2 + 1.1, 3.45, d / 2 + 1.1);
@@ -646,18 +652,21 @@ function buildBuildings() {
       part(lamp, false);
       entry.lamp = lamp;
     }
-    G.destructibles.push(entry);
   }
   if (MAP.city) {
     var skip = G.mission.id === "protect" ? .06 : .14;
     for (var bx = 0; bx < MAP.city.cols; bx++) for (var bz = 0; bz < MAP.city.rows; bz++) {
       if (Math.random() < skip) continue;
+      var model = buildingModelsReady && pickCityHouse(bx, bz), size = HOUSES[model];
       building(MAP.city.x + (bx - (MAP.city.cols - 1) / 2) * 24,
         MAP.city.z + (bz - (MAP.city.rows - 1) / 2) * 24,
-        9 + Math.random() * 4, 6 + Math.random() * 12, 9 + Math.random() * 4, true);
+        size ? size[0] : 9 + Math.random() * 4, size ? size[2] : 6 + Math.random() * 12,
+        size ? size[1] : 9 + Math.random() * 4, true, model);
     }
   }
-  (MAP.farms || []).forEach(function (p) { building(p[0], p[1], 8, 5, 7); });
+  (MAP.farms || []).forEach(function (p) {
+    building(p[0], p[1], 8, 5, 7, false, buildingModelsReady && (Math.random() < 0.6 ? "farm_01" : "farm_02"));
+  });
 }
 
 function spawnWorldProps() {
@@ -1037,7 +1046,8 @@ function collapseBuilding(d) {
      anténa — padá s ním a pristane naklonené na troskách. Dvere a
      markíza padnú von na zem, lampa sa prevalí. Nič nezostane
      visieť vo vzduchu v pôvodnej výške. */
-  var body = d.body, h0 = d.h, t0 = performance.now();
+  var body = d.body, h0 = d.h, t0 = performance.now(), sink = d.model && sinkHouse(d);
+  var fallMs = d.model ? 1000 + h0 * 45 : 1150; /* skutočná výška padá dlhšie */
   var ruinH = Math.max(1.1, h0 * 0.22);
   var targets = (d.parts || []).map(function (pt) {
     var t = { pt: pt, x: pt.x, y: pt.y, z: pt.z, rx: pt.rx, ry: pt.ry, rz: pt.rz };
@@ -1054,12 +1064,16 @@ function collapseBuilding(d) {
   });
   var dusted = false, landed = false;
   G.anims.push(function () {
-    var k = Math.min(1, (performance.now() - t0) / 1150);
+    var k = Math.min(1, (performance.now() - t0) / fallMs);
     var e = k * k; /* gravitácia: pomalý začiatok, tvrdý dopad */
-    var sy = 1 - e * (1 - ruinH / h0);
-    body.scaling.y = sy;
-    body.position.y = h0 * sy / 2;
-    body.rotation.z = 0.035 * e;
+    var flying = sink && sink(k, e);
+    if (landed) return flying;
+    if (body) {
+      var sy = 1 - e * (1 - ruinH / h0);
+      body.scaling.y = sy;
+      body.position.y = h0 * sy / 2;
+      body.rotation.z = 0.035 * e;
+    }
     targets.forEach(function (t) {
       if (t.pt.name === "bldBody" || t.pt.name === "plinth") return;
       var m = t.pt.m;
@@ -1074,13 +1088,13 @@ function collapseBuilding(d) {
       dusted = true;
       burst(new B.Vector3(d.x, terrainH(d.x, d.z) + ruinH, d.z), 70,
         new B.Color4(0.62, 0.55, 0.45, 0.85), new B.Color4(0.4, 0.36, 0.3, 0.7),
-        5.5, 2.2, Math.max(2, d.radius * 0.55), 0.35, "standard");
+        5.5, d.model ? 4 : 2.2, Math.max(2, d.radius * 0.55), 0.35, "dust");
     }
     if (k >= 1 && !landed) {
       landed = true;
       sndCrunch(new B.Vector3(d.x, terrainH(d.x, d.z) + 1, d.z), buildingBoomSize(d));
       /* trosky na vrchu ruiny, nech to nie je len sploštená krabica */
-      for (var i = 0; i < 7; i++) {
+      for (var i = 0; i < 7 && body; i++) {
         var chunk = box(d.mesh, "rubble",
           0.7 + Math.random() * 1.6, 0.4 + Math.random() * 0.7,
           0.7 + Math.random() * 1.4,
@@ -1089,7 +1103,7 @@ function collapseBuilding(d) {
           Math.random() * 0.7, Math.random() * 3, Math.random() * 0.7);
         chunk.isPickable = false; chunk.receiveShadows = true;
       }
-      return false;
+      return flying;
     }
     return k < 1;
   });

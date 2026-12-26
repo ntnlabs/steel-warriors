@@ -465,6 +465,18 @@ var sparkTex = (function () {
   dt.update(); dt.hasAlpha = true;
   return dt;
 })();
+/* prach padajúceho domu: bezfarebný chumáč, farbu mu dá burst(…, "dust") */
+var dustTex = (function () {
+  var dt = new B.DynamicTexture("dustTex", { width: 128, height: 128 }, scene, false), c = dt.getContext();
+  for (var i = 0; i < 26; i++) {
+    var a = i * 2.4, r = 5.6 * Math.sqrt(i), x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, s = 20 + i * 7 % 13;
+    var g = c.createRadialGradient(x, y, 1, x, y, s);
+    g.addColorStop(0, "rgba(255,255,255," + (0.3 - i * 0.007) + ")"); g.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  }
+  dt.update(); dt.hasAlpha = true;
+  return dt;
+})();
 /* OPAR na časticiach. Dym v ňom splýva s okolím ako mech pod ním. Oheň
    sa k obrazu pripočítava a farba oparu by ho rozjasnila, preto len
    slabne: hazeAt = koľko z bodu prejde oparom ku kamere (0..1). */
@@ -493,7 +505,12 @@ function burst(pos, count, c1, c2, power, size, life, gravity, blend) {
   ps.direction2 = new B.Vector3(1, 1.2, 1);
   ps.minEmitPower = power * 0.4; ps.maxEmitPower = power;
   ps.gravity = new B.Vector3(0, gravity, 0);
-  if (blend === "standard") {
+  if (blend === "dust") {
+    ps.particleTexture = dustTex; ps.colorDead = new B.Color4(c2.r, c2.g, c2.b, 0);
+    ps.minInitialRotation = 0; ps.maxInitialRotation = 6.3;
+    ps.minEmitBox = new B.Vector3(-2.4, -0.6, -2.4); ps.maxEmitBox = new B.Vector3(2.4, 1.2, 2.4);
+  }
+  if (blend === "standard" || blend === "dust") {
     ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD; ps.applyFog = true;
   } else {
     var h = hazeAt(pos);

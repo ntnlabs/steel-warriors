@@ -25,14 +25,43 @@ var TREE_LOD = 95;    /* ďalej má koruna tretinu väčších listov */
 var treeShapes = {};  /* "druh.diel" -> predloha pre inštancie */
 var treeMats = {}, treeHeight = {};
 
-function treeShape(key, vd, mat) {
-  var m = new B.Mesh("tree_" + key, scene);
+/* predloha: sama sa nekreslí, len jej inštancie */
+function sourceMesh(name, vd, mat) {
+  var m = new B.Mesh(name, scene);
   vd.applyToMesh(m);
   m.material = mat; m.receiveShadows = true;
-  m.setEnabled(false); /* kreslia sa len inštancie */
-  m.treeData = vd;
-  treeShapes[key] = m;
+  m.setEnabled(false);
   return m;
+}
+function treeShape(key, vd, mat) {
+  var m = treeShapes[key] = sourceMesh("tree_" + key, vd, mat);
+  m.treeData = vd;
+  return m;
+}
+/* Rozoberie načítaný súbor (stromy aj domy): take(sieť, tvar, materiál).
+   Materiál rovnakého mena sa vezme raz do mats, zvyšok súboru sa uvoľní. */
+function takeModel(container, mats, take) {
+  container.addAllToScene();
+  container.meshes.forEach(function (mesh) {
+    if (!mesh.getTotalVertices()) return;
+    var vd = B.VertexData.ExtractFromMesh(mesh, true), mat = mats[mesh.material.name], i;
+    /* glTF má x naopak ako hra (rovnako ako pri mechoch) */
+    for (i = 0; i < vd.positions.length; i += 3) { vd.positions[i] *= -1; vd.normals[i] *= -1; }
+    if (vd.colors.length < vd.positions.length / 3 * 4) {
+      var c = [];
+      for (i = 0; i < vd.colors.length; i += 3) c.push(vd.colors[i], vd.colors[i + 1], vd.colors[i + 2], 1);
+      vd.colors = c;
+    }
+    if (!mat) {
+      mat = mats[mesh.material.name] = mesh.material;
+      mat.sideOrientation = B.Material.CounterClockWiseSideOrientation;
+      mat.maxSimultaneousLights = MAX_SIM_LIGHTS;
+      container.materials.splice(container.materials.indexOf(mat), 1);
+      mat.getActiveTextures().forEach(function (t) { container.textures.splice(container.textures.indexOf(t), 1); });
+    }
+    take(mesh, vd, mat);
+  });
+  container.dispose();
 }
 /* kópia tvaru; edit(p, uv, i) môže posunúť vrchol, keep(p, i) vyradiť trojuholník */
 function reshape(vd, edit, keep) {
@@ -68,29 +97,10 @@ function crownShape(key, vd, mat) {
   treeShape(key, vd, mat).addLODLevel(TREE_LOD, treeShape(key + ".far", farCrown(vd), mat));
 }
 function takeTreeModel(name, container) {
-  container.addAllToScene();
-  container.meshes.forEach(function (mesh) {
-    if (!mesh.getTotalVertices()) return;
-    var vd = B.VertexData.ExtractFromMesh(mesh, true), mat = treeMats[mesh.material.name], i;
-    /* glTF má x naopak ako hra (rovnako ako pri mechoch) */
-    for (i = 0; i < vd.positions.length; i += 3) { vd.positions[i] *= -1; vd.normals[i] *= -1; }
-    if (vd.colors.length < vd.positions.length / 3 * 4) {
-      var c = [];
-      for (i = 0; i < vd.colors.length; i += 3) c.push(vd.colors[i], vd.colors[i + 1], vd.colors[i + 2], 1);
-      vd.colors = c;
-    }
-    if (!mat) {
-      mat = treeMats[mesh.material.name] = mesh.material;
-      mat.sideOrientation = B.Material.CounterClockWiseSideOrientation;
-      mat.maxSimultaneousLights = MAX_SIM_LIGHTS;
-      container.materials.splice(container.materials.indexOf(mat), 1);
-      mat.getActiveTextures().forEach(function (t) { container.textures.splice(container.textures.indexOf(t), 1); });
-    }
-    var part = /crown/.test(mesh.name) ? "crown" : "trunk";
-    if (part === "crown") crownShape(name + ".crown", vd, mat); else treeShape(name + ".trunk", vd, mat);
+  takeModel(container, treeMats, function (mesh, vd, mat) {
+    if (/crown/.test(mesh.name)) crownShape(name + ".crown", vd, mat); else treeShape(name + ".trunk", vd, mat);
     treeHeight[name] = Math.max(treeHeight[name] || 0, mesh.getBoundingInfo().maximum.y);
   });
-  container.dispose();
 }
 /* zasnežené ihličie: svetlé konce listov v textúre zbelejú */
 function snowyCrowns() {
@@ -157,7 +167,7 @@ function treeBrokenPart(name, cut) {
   }
   return treeShapes[key].createInstance(what);
 }
-/* Tieň vrhajú len stromy v dosahu tieňovej mapy okolo hráča. */
+/* Tieň vrhajú len stromy a domy v dosahu tieňovej mapy okolo hráča. */
 var treeShadowAt = null;
 function castTree(d, on) {
   d.casts = on;
@@ -166,11 +176,11 @@ function castTree(d, on) {
   });
 }
 function updateTreeShadows() {
-  if (!treeModelsReady) return;
+  if (!treeModelsReady && !buildingModelsReady) return;
   if (treeShadowAt && Math.hypot(G.px - treeShadowAt[0], G.pz - treeShadowAt[1]) < 12) return;
   treeShadowAt = [G.px, G.pz];
   G.destructibles.forEach(function (d) {
-    if (d.type !== "tree") return;
+    if (!d.model) return;
     var near = Math.hypot(d.x - G.px, d.z - G.pz) < 115;
     if (near !== !!d.casts) castTree(d, near);
   });

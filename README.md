@@ -34,6 +34,8 @@ assets/
   js/data.js                mapy, misie, senzorové pravidlá, profil pilota
   js/hangar.js              hangár (výber mecha / výzbroje / misie, DUEL)
   js/mech-models.js         hotové 3D modely mechov a zbraní (glTF) — načítanie a zavesenie na kĺby
+  js/tree-models.js         hotové 3D modely stromov a kríkov (glTF)
+  js/building-models.js     hotové 3D modely domov, zrúcanín a sutín (glTF)
   js/graphics.js            grafika: materiály, procedurálne textúry, stavba mechov
   js/player-view.js         hráčov mech, kamery, interiér kokpitu, reflektory
   js/audio.js               zvuky: DSP recepty + priestorové prehrávanie
@@ -51,6 +53,8 @@ assets/
   models/mechs/textures/    spoločné textúry mechov
   models/weapons/           3D modely zbraní, nezávislé od mechov: <id zbrane>.glb
   models/weapons/textures/  spoločné textúry všetkých zbraní
+  models/trees/             stromy, kríky a pne, spoločná textúra forest.png
+  models/buildings/         domy (house + ruin v jednom súbore), debris.glb, spoločná textúra buildings.png
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód)
   img/                      obrázky
 ```
