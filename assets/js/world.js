@@ -797,7 +797,7 @@ function spawnWorldProps() {
     }
     return dressProp(addProp(m, mega ? "barrelMega" : boom ? "barrelBoom" : "barrel",
       mega ? T.world_sud_mega : boom ? T.world_sud_vybusny : T.world_sud,
-      40, B.PhysicsShapeType.CYLINDER, 1), mega ? "#e0a80e" : boom ? "#b03222" : "#3d6590");
+      40, B.PhysicsShapeType.CYLINDER, 1), mega ? BOOMS.barrelMega.dye : boom ? BOOMS.barrelBoom.dye : "#3d6590");
   }
   function block(x, z, yOff, alongX) {
     var m = B.MeshBuilder.CreateBox("block",
@@ -841,6 +841,7 @@ function spawnWorldProps() {
   block(sx0 + sf.x * 26 - sr.x * 14, sz0 + sf.z * 26 - sr.z * 14, 0, true);
   block(sx0 + sf.x * 26 - sr.x * 14, sz0 + sf.z * 26 - sr.z * 14, .95, true);
   if (!(MAP.city && MAP.city.narrow)) megaBarrels();
+  parkCars();
   placeBonuses();
   bodiesLabel();
   /* dlhé mesto: v každej druhej-tretej uličke niečo stojí, pri kraji chodníka */

@@ -12,32 +12,19 @@
 var BONUS_REPAIR = 0.5;  /* oprava: podiel plného panciera, častí, nôh aj zbraní */
 var BONUS_SPEED = 0.15;  /* o koľko je mech rýchlejší za každú takú krabicu */
 
+/* maják a svetelný pás; bez modelu len svietiaca krabička na debne */
+function bonusSignal() {
+  return propModelsReady ? propMats["SL signal"] : worldMat("bonusSignal", function (n) { return pbr(n, "#0c2014", 0.4, 0); });
+}
 function bonusBox(x, z) {
-  var steel = worldMat("bonusSteel", function (n) { return pbr(n, "#4c5a3a", 0.55, 0.35); });
-  var signal = worldMat("bonusSignal", function (n) { return pbr(n, "#0c2014", 0.4, 0); });
-  var at = node(worldRoot, "bonus", x, terrainH(x, z), z), parts = {};
+  var at = node(worldRoot, "bonus", x, terrainH(x, z), z);
   at.rotation.y = Math.random() * 6.3;
-  function put(mat, w, h, d, px, py, pz) {
-    var m = B.MeshBuilder.CreateBox("bonusBox", { width: w, height: h, depth: d }, scene);
-    m.position.set(px, py, pz); m.material = mat;
-    (parts[mat.name] || (parts[mat.name] = [])).push(m);
+  if (propModelsReady) hangProp("supply", at, "#74765a").forEach(function (m) { reg(m, true, true, false); });
+  else {
+    var steel = worldMat("bonusSteel", function (n) { return pbr(n, "#4c5a3a", 0.55, 0.35); });
+    reg(box(at, "bonusBox", 1.8, 1.2, 1.2, 0, 0.6, 0, steel), true, true, false);
+    reg(box(at, "bonusLamp", 0.25, 0.25, 0.25, 0, 1.32, 0, bonusSignal()), false, false, false);
   }
-  [-0.55, 0.55].forEach(function (s) {
-    put(MAT.dark, 0.16, 0.18, 1.3, s, 0.09, 0);            /* lyžiny */
-    put(MAT.dark, 0.12, 1.06, 1.26, s * 1.18, 0.7, 0);     /* obruče */
-    put(MAT.dark, 0.3, 0.16, 0.06, s * 0.5, 0.98, 0.63);   /* uzávery */
-    put(signal, 1.82, 0.07, 0.04, 0, 0.78, s * 1.12);      /* svetelný pás */
-    put(signal, 0.04, 0.07, 1.2, s * 1.655, 0.78, 0);
-  });
-  put(steel, 1.8, 0.68, 1.2, 0, 0.52, 0);
-  put(steel, 1.8, 0.3, 1.2, 0, 1.03, 0);
-  put(MAT.dark, 0.3, 0.08, 0.3, 0, 1.22, 0);
-  put(signal, 0.2, 0.2, 0.2, 0, 1.36, 0);
-  Object.keys(parts).forEach(function (k) {
-    var mat = parts[k][0].material, m = B.Mesh.MergeMeshes(parts[k], true);
-    m.name = "bonusBox"; m.material = mat; m.parent = at; m.isPickable = false;
-    reg(m, true, true, false);
-  });
   var halo = B.MeshBuilder.CreatePlane("bonusHalo", { size: 5 }, scene);
   halo.material = worldMat("bonusHalo", function (n) {
     var h = new B.StandardMaterial(n, scene);
@@ -75,14 +62,14 @@ function placeBonuses() {
     if (G.bonuses.some(function (b) { return Math.hypot(b.x - x, b.z - z) < 110; })) continue;
     if (G.rocks.some(function (k) { return Math.hypot(k.x - x, k.z - z) < k.r + 5; })) continue;
     if (G.destructibles.some(function (d) { return d.type === "tree" && Math.hypot(d.x - x, d.z - z) < 4; })) continue;
-    if (props.some(function (p) { return Math.hypot(p.mesh.position.x - x, p.mesh.position.z - z) < 3; })) continue;
+    if (props.some(function (p) { return Math.hypot(p.mesh.position.x - x, p.mesh.position.z - z) < (p.d || 3); })) continue;
     bonusBox(x, z);
   }
 }
 function updateBonuses() {
   if (!G.bonuses.length) return;
   var beat = Math.pow(0.5 + 0.5 * Math.sin(performance.now() / 260), 3);
-  worldMat("bonusSignal").emissiveColor.set(0.1 + 0.25 * beat, 0.7 + 1.3 * beat, 0.3 + 0.6 * beat);
+  bonusSignal().emissiveColor.set(0.1 + 0.25 * beat, 0.7 + 1.3 * beat, 0.3 + 0.6 * beat);
   worldMat("bonusHalo").alpha = 0.12 + 0.7 * beat;
   if (G.over || G.power !== "on") return;
   G.bonuses = G.bonuses.filter(function (b) {

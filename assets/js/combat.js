@@ -255,6 +255,14 @@ function propDamage(prop, dmg, dir, point, by) {
     fractureProp(prop, dir, 2.6);
     sndCrunch(point, prop.kind === "block" ? 14 : 9);
   }
+  if (prop.hp <= 0 && prop.kind === "car") crushCar(prop, true);
+}
+/* je bod strely v debne, sude alebo aute? */
+function insideProp(pr, at) {
+  var pos = pr.mesh.getAbsolutePosition();
+  if (pr.kind !== "car") return Math.hypot(pos.x - at.x, pos.z - at.z) < 1.1 && Math.abs(pos.y - at.y) < 1.3;
+  var l = toLocal(pr, at.x, at.z);
+  return Math.abs(l[0]) < pr.w / 2 && Math.abs(l[1]) < pr.d / 2 && at.y < pos.y + pr.h;
 }
 function tryFire(dt) {
   G.loadout.forEach(function (w, i) { if (G.cds[i] > 0) G.cds[i] -= dt; });
@@ -474,7 +482,7 @@ function collectProjNear(p, reach) {
   });
   props.forEach(function (pr) {
     var pos = pr.mesh.getAbsolutePosition();
-    var dx = pos.x - x, dz = pos.z - z, r = reach + 1.1;
+    var dx = pos.x - x, dz = pos.z - z, r = reach + (pr.d || 1.1);
     if (dx * dx + dz * dz <= r * r) projNear.props.push(pr);
   });
 }
@@ -638,13 +646,11 @@ function projectileHit(p) {
       }
     }
   }
-  /* sudy, debny aj stromy zastavia strely oboch strán */
+  /* sudy, debny, autá aj stromy zastavia strely oboch strán */
   if (!hit && pArmed) {
     for (var qi = 0; qi < projNear.props.length; qi++) {
-      var pr2 = projNear.props[qi], prp2 = pr2.mesh.getAbsolutePosition();
-      if (Math.hypot(prp2.x - pp.x, prp2.z - pp.z) < 1.1 &&
-          Math.abs(prp2.y - pp.y) < 1.3) {
-        propDamage(pr2, p.dmg, p.vel.clone().normalize(), pp, p.attacker);
+      if (insideProp(projNear.props[qi], pp)) {
+        propDamage(projNear.props[qi], p.dmg, p.vel.clone().normalize(), pp, p.attacker);
         if (p.fromEnemy) sndNearImpact(pp, wKey);
         explodeFx(pp.x, pp.y, pp.z, .45, false);
         hit = true; break;
@@ -1044,6 +1050,24 @@ function pickEnemyAim(e) {
     if (gun) return B.Vector3.Center(gun.node.getAbsolutePosition(), gun.muzzle.getAbsolutePosition());
   } else if (r - a.head < 0) return playerRefs.head.getAbsolutePosition().add(new B.Vector3(0, rnd * .4, 0));
   return playerBodyPoint(4.65 + rnd * 1.6, 0);
+}
+/* Stojíš pri výbušnom sude: pilot občas strelí radšej doň. Musí mať naň
+   výhľad, dostrel, skoro rovnaký smer ako na teba a sám stáť mimo výbuchu. */
+var KEG_SHOT = 0.4;
+function pickKeg(e, wp) {
+  if (Math.random() > KEG_SHOT) return null;
+  var best = null, most = 0, minR = WEAPONS[wp.key].minRange || 0;
+  props.forEach(function (p) {
+    var how = BOOMS[p.kind];
+    if (!how || p.doomed) return;
+    var at = p.mesh.getAbsolutePosition(), near = Math.hypot(G.px - at.x, G.pz - at.z);
+    var far = Math.hypot(e.x - at.x, e.z - at.z), harm = how.dmg * (1 - near / how.r);
+    if (near > how.r * 0.6 || harm <= most || far < how.r + 3 || far < minR + 2 || far > wp.range) return;
+    if (((at.x - e.x) * (G.px - e.x) + (at.z - e.z) * (G.pz - e.z)) / far / Math.hypot(G.px - e.x, G.pz - e.z) < 0.95) return;
+    if (segmentBuilding(e.x, e.z, at.x, at.z) || segmentTerrain(e.x, e.z, at.x, at.z)) return;
+    best = at; most = harm;
+  });
+  return best && best.clone();
 }
 /* Zóna pre zvuk a výber časti: zone = výsledok bodyZone, trup zo
    zadného oblúka = chrbát, nabok od trupu = ruka. Keď bod chýba (sud),

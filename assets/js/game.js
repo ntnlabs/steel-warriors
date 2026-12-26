@@ -118,6 +118,7 @@ function startGameInner() {
     kills: 0, bldDestroyed: 0, treesDestroyed: 0, wave: 0, spawned: 0,
     score: 0, committed: false, winBonus: 0, bossDown: false, /* body a profil pilota */
     boost: 0, bonuses: [], /* bonusové krabice: zrýchlenie a tie, čo ešte stoja */
+    cars: [], /* zaparkované autá, aj rozšliapnuté */
     cityTotal: 0, cityLost: 0, loseReason: null, toSpawn: 0,
     elapsed: 0, graceUntil: 6, spawnQueue: 0, spawnT: 0,
     spawnPts: [], waveT: null, /* posledné spawn body + čakanie na ďalšiu vlnu */

@@ -440,10 +440,10 @@ function cookOffPartWeapons(ref, part, dir) {
 /* VÝBUŠNÉ SUDY. size = veľkosť efektov; mech dostane dmg + 4 pri sude,
    lineárne k 4 na okraji r, potom nič — ty aj nepriateľ rovnako. push =
    dosah na debny a ďalšie sudy (reťaz). Žltý sud navyše búra domy
-   (house HP pri stene, na dosah r nič) a kladie stromy. */
+   (house HP pri stene, na dosah r nič) a kladie stromy. dye = lak suda. */
 var BOOMS = {
-  barrelBoom: { size: 1, r: 13, dmg: 42, push: 11, snd: 20 },
-  barrelMega: { size: 2.5, r: 30, dmg: 150, push: 27, snd: 115, house: 210 }
+  barrelBoom: { size: 1, r: 13, dmg: 42, push: 11, snd: 20, dye: "#b03222" },
+  barrelMega: { size: 2.5, r: 30, dmg: 150, push: 27, snd: 115, house: 210, dye: "#e0a80e" }
 };
 /* by = nepriateľ, ktorý sud odpálil: body, straty aj domy idú na neho */
 function explode(prop, by) {
@@ -478,10 +478,15 @@ function explode(prop, by) {
   burst(pos, 55 * big, new B.Color4(0.34, 0.29, 0.24, 0.72), new B.Color4(0.15, 0.12, 0.1, 0.65), 4.2 * big, 2.4 * big, 2.1 * Math.sqrt(big), 1.7, "standard");
   /* kovové úlomky suda */
   for (var i = 0; i < 7 * big; i++) {
-    var shard = B.MeshBuilder.CreateBox("shard", { width: 0.42, height: 0.55, depth: 0.05 }, scene);
+    var shard = B.MeshBuilder.CreateBox("shard", propModelsReady
+      ? { width: 0.6, height: 0.5, depth: 0.25 } : { width: 0.42, height: 0.55, depth: 0.05 }, scene);
     shard.position.copyFrom(pos);
     shard.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
     shard.material = how.house ? MAT.barrelYellow : MAT.barrelRed;
+    if (propModelsReady) { /* kváder je len teleso pre fyziku */
+      shard.isVisible = false;
+      hangProp("shard_0" + (1 + i % 3), shard, how.dye).forEach(function (m) { shadows.addShadowCaster(m); });
+    }
     reg(shard, true, true, false);
     var ang = Math.random() * Math.PI * 2, spd = (3.5 + Math.random() * 4) * Math.sqrt(big);
     var vel = new B.Vector3(Math.cos(ang) * spd, (2.6 + Math.random() * 2.6) * Math.sqrt(big), Math.sin(ang) * spd);
@@ -525,6 +530,7 @@ function explode(prop, by) {
       fractureProp(p, dir, 2.2 + fall * 2.6);
       return;
     }
+    if (p.kind === "car") { if (p.hp <= 0) crushCar(p, true); return; }
     if (p.kind === "barrel") dentProp(p, dir);
     if (p.agg) {
       var imp = dir.scale(1250 * fall + 240);

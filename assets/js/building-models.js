@@ -14,6 +14,7 @@
 /* pôdorys a výška, ktorú počíta kolízia, kryt aj strely [š, h, v] */
 var HOUSES = {
   flat_01: [11, 10, 9.5], flat_02: [12, 11, 15.5], office_01: [10, 10, 12.5], office_02: [12, 12, 18],
+  flat_03: [12, 12, 24.5], flat_04: [12, 12, 36.5], corner_01: [12, 12, 13],
   hall_01: [16, 12, 7], hall_02: [12, 12, 6.5], farm_01: [8, 7, 5], farm_02: [8, 7, 5]
 };
 /* farby omietky; násobia svetlú textúru */
@@ -162,11 +163,14 @@ function raiseHouse(d) {
     slideGate(d, 0);
   }
 }
-/* Mesto: haly na jednom kraji, k stredu vyššie domy. */
+/* Mesto: haly na jednom kraji, k stredu vyššie domy; paneláky a vežiaky
+   len vo väčšom meste, v malom by trčali. */
 function pickCityHouse(col, row) {
   var city = MAP.city, wide = city.cols >= city.rows;
   if ((wide ? col : row) === 0 && Math.random() < 0.7) return Math.random() < 0.5 ? "hall_01" : "hall_02";
   var out = Math.max(Math.abs(2 * col / (city.cols - 1) - 1), Math.abs(2 * row / (city.rows - 1) - 1));
+  if (Math.random() < 0.13) return "corner_01";
+  if (city.cols * city.rows >= 16 && Math.random() < 0.42 - 0.38 * out) return Math.random() < 0.65 ? "flat_03" : "flat_04";
   if (Math.random() < 0.35 + 0.2 * out) return "flat_01";
   return ["flat_02", "office_01", "office_02"][Math.floor(Math.random() * 3)];
 }

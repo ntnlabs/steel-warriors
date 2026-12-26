@@ -36,7 +36,8 @@ assets/
   js/mech-models.js         hotové 3D modely mechov a zbraní (glTF) — načítanie a zavesenie na kĺby
   js/tree-models.js         hotové 3D modely stromov a kríkov (glTF)
   js/building-models.js     hotové 3D modely domov, zrúcanín a sutín (glTF)
-  js/prop-models.js         hotové 3D modely skál, debien, sudov, blokov, lámp a nákladiaka (glTF)
+  js/prop-models.js         hotové 3D modely skál, debien, sudov, blokov, lámp, nákladiaka a áut (glTF)
+  js/cars.js                zaparkované autá: kde stoja a kedy z nich je placka
   js/graphics.js            grafika: materiály, procedurálne textúry, stavba mechov
   js/player-view.js         hráčov mech, kamery, interiér kokpitu, reflektory
   js/audio.js               zvuky: DSP recepty + priestorové prehrávanie
@@ -60,7 +61,9 @@ assets/
   models/trees/             stromy, kríky a pne, spoločná textúra forest.png
   models/buildings/         domy (house + ruin v jednom súbore), debris.glb, spoločná textúra buildings.png
   models/rocks/             skaly a kopy skál, spoločná textúra rocks.png
-  models/props/             debna, sud, blok, lampa, nákladiak (truck + wreck v jednom súbore), spoločná textúra props.png
+  models/props/             debna, sud a jeho úlomky (shards), blok, lampa, nákladiak (truck + wreck v jednom súbore),
+                            bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.png
+  models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.png
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód)
   img/                      obrázky
 ```

@@ -167,7 +167,7 @@ function treeBrokenPart(name, cut) {
   }
   return treeShapes[key].createInstance(what);
 }
-/* Tieň vrhajú len stromy, domy a skaly v dosahu tieňovej mapy okolo hráča. */
+/* Tieň vrhajú len stromy, domy, skaly a autá v dosahu tieňovej mapy okolo hráča. */
 var treeShadowAt = null;
 function castTree(d, on) {
   d.casts = on;
@@ -179,7 +179,7 @@ function updateTreeShadows() {
   if (!treeModelsReady && !buildingModelsReady && !rockModelsReady) return;
   if (treeShadowAt && Math.hypot(G.px - treeShadowAt[0], G.pz - treeShadowAt[1]) < 12) return;
   treeShadowAt = [G.px, G.pz];
-  G.destructibles.concat(G.rocks).forEach(function (d) {
+  G.destructibles.concat(G.rocks, G.cars).forEach(function (d) {
     if (!d.model) return;
     var near = Math.hypot(d.x - G.px, d.z - G.pz) < 115;
     if (near !== !!d.casts) castTree(d, near);

@@ -26,6 +26,7 @@ function spawnCentipede() {
   });
   G.special = { objT: 0, x: c.x, z: centipedeEnd() + 6 };
   G.special.beacon = makeBeacon(G.special.x, G.special.z, "#8dff6a");
+  G.special.flag = raiseMast(c.x + 6, centipedeEnd() + 5, "#2f7d3c"); /* vlajka v cieli */
 }
 function updateCentipede() {
   G.enemies.forEach(function (e) {
@@ -34,6 +35,7 @@ function updateCentipede() {
     e.refs.pivot.setEnabled(e.powerState !== "dark" || Math.abs(e.z - G.pz) < 90
       || !segmentBuilding(e.x, e.z, G.px, G.pz));
   });
+  waveFlag(G.special.flag);
   if (G.pz > centipedeEnd()) gameOver(true);
 }
 

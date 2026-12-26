@@ -526,6 +526,7 @@ function updatePlayer(dt) {
       else { G.px = d.x + dx / dd * rr; G.pz = d.z + dz / dd * rr; }
     }
   });
+  if (pace > 0.5) stompCars(G.px, G.pz, 1.4 * mechDef.scale);
   groundH = terrainH(G.px, G.pz);
   inWater = isWater(G.px, G.pz); G.inWater = inWater;
   skidSpray(G, G.px, inWater ? WATER_Y : groundH, G.pz, dt);
@@ -902,7 +903,7 @@ function enemyFire(e, dist) {
   var from = wp.muzzle.getAbsolutePosition();
   /* hlaveň sa zbieha na vybrané miesto tvojho mecha; o koľko veža
      ešte nedotočila, o toľko strela minie */
-  var aim = pickEnemyAim(e);
+  var keg = pickKeg(e, wp), aim = keg || pickEnemyAim(e);
   var shotYaw = Math.atan2(aim.x - from.x, aim.z - from.z) + barrelYaw - wantYaw;
   var bf = { x: Math.sin(shotYaw), z: Math.cos(shotYaw) };
   var slope = clamp((aim.y - from.y) / Math.max(1, Math.hypot(aim.x - from.x, aim.z - from.z)), -0.6, 0.6);
@@ -922,7 +923,7 @@ function enemyFire(e, dist) {
     var toP = aim.subtract(from);
     var along = B.Vector3.Dot(toP, dir);
     var perp = along > 0 ? toP.subtract(dir.scale(along)).length() : 999;
-    var blocked = segmentBuilding(from.x, from.z, G.px, G.pz)
+    var blocked = !!keg || segmentBuilding(from.x, from.z, G.px, G.pz)
       || (hit && hit.pickedMesh.name === "rock" && hit.distance < along); /* kameň kryje ako pred strelou */
     var struck = hit && (hit.pickedMesh.metadata || {}).prop; /* sud alebo debna v dráhe lúča */
     if (struck && hit.distance < along) blocked = true;
@@ -1384,6 +1385,7 @@ function updateEnemies(dt) {
         else { e.x = d.x + ddx / dd * rr; e.z = d.z + ddz / dd * rr; }
       }
     });
+    if (pace > 0.5) stompCars(e.x, e.z, 1.4 * e.esc);
     /* aj nepriateľ pri točení na mieste presľapuje a kroky mu znejú */
     var yawRate = dt > 0 ? dHead / dt : 0;
     var gaitSpeed = Math.hypot(mv, strafe) + Math.abs(turnStepSpeed(yawRate, e.esc, mv));

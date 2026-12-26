@@ -1,41 +1,54 @@
 /* ============================================================
    STEEL LEGION '89 — js/prop-models.js
-   Hotové 3D modely skál a drobností (glTF, assets/models/rocks/
-   a assets/models/props/). Klasický skript (globálny rozsah),
+   Hotové 3D modely skál, drobností a áut (glTF, assets/models/rocks/,
+   props/ a cars/). Klasický skript (globálny rozsah),
    poradie načítania určuje index.html.
 
    Každý model je v pamäti raz, na mape stoja jeho inštancie. Debna,
    sud a blok majú počiatok v strede, ostatné na zemi; predok na +Z,
-   1 = 1 m. Kde čo stojí, určuje world.js, konvoj enemies.js. Keď sa
+   1 = 1 m. Kde čo stojí, určuje world.js, autá cars.js, konvoj enemies.js. Keď sa
    modely nenačítajú (alebo s ?stary), postavia sa staré tvary.
    ============================================================ */
 "use strict";
 /* polomer pri zemi, do ktorého mech narazí, a výška (pri mierke 1) */
 var ROCKS = { rock_01: [1.75, 2], rock_02: [1.9, 2.6], rock_03: [1.55, 3] }, PILES = ["pile_01", "pile_02"];
 var ROCK_BASE = 0.8, PILE_BASE = 1.5; /* koľko z modelu pokračuje pod zem */
-var PROP_FILES = ["crate", "barrel", "block", "lamp", "truck"];
-var propShapes = {}; /* "crate", "wreck"… -> diely {vd, mat, dyed: farba -> predloha} */
-var rockMats = {}, propMats = {};
-var rockModelsReady = false, propModelsReady = false;
+var PROP_FILES = ["crate", "barrel", "block", "lamp", "truck", "supply", "shards", "mast"];
+var propShapes = {}; /* "crate", "wreck", "car_01.crushed"… -> diely {vd, mat, dyed: farba -> predloha} */
+var rockMats = {}, propMats = {}, carMats = {};
+var rockModelsReady = false, propModelsReady = false, carModelsReady = false;
 
-function takePropModel(mats, container) {
+function takePropModel(mats, container, name) {
   takeModel(container, mats, function (mesh, vd, mat) {
     var key = /^[a-z]+(_\d+)?/.exec(mesh.name)[0];
+    if (mats === carMats) key = name + "." + key;
+    if (/^shard/.test(key)) { /* plech suda vidno z oboch strán */
+      var own = mats.shard || (mats.shard = cloneMatShared(mat, "shard"));
+      own.name = mat.name; own.backFaceCulling = false; own.twoSidedLighting = true;
+      mat = own;
+    }
     (propShapes[key] || (propShapes[key] = [])).push({ vd: vd, mat: mat, dyed: {} });
   });
 }
-/* Všetko alebo nič, skaly a drobnosti každé za seba. */
+/* Všetko alebo nič, skaly, drobnosti a autá každé za seba. */
 function loadPropModels() {
   if (testParam("stary") !== null) return Promise.resolve();
   function group(dir, names, mats, done) {
     return Promise.all(names.map(function (name) {
       return B.SceneLoader.LoadAssetContainerAsync(MODEL_DIR + dir, name + ".glb" + MODEL_VER, scene);
-    })).then(function (all) { all.forEach(function (c) { takePropModel(mats, c); }); done(); })
+    })).then(function (all) { all.forEach(function (c, i) { takePropModel(mats, c, names[i]); }); done(); })
       .catch(function (err) { if (window.console) console.warn(dir, err); });
   }
   return Promise.all([
     group("rocks/", Object.keys(ROCKS).concat(PILES), rockMats, function () { rockModelsReady = true; }),
-    group("props/", PROP_FILES, propMats, function () { propModelsReady = true; })]);
+    group("props/", PROP_FILES, propMats, function () {
+      propMats["SL signal"].albedoColor = B.Color3.FromHexString("#0c2014"); /* svieti len emisiou, farbu dáva bonus.js */
+      propModelsReady = true;
+    }),
+    group("cars/", Object.keys(CARS), carMats, function () {
+      carMats["SL lamp"].emissiveTexture = carMats["SL lamp"].albedoTexture; /* vpredu biele, vzadu červené */
+      carModelsReady = true;
+    })]);
 }
 
 /* Farba sa vpečie do vrcholov: lak podľa zadaného odtieňa, skala podľa
@@ -79,6 +92,33 @@ function hangProp(key, parent, look, meta) {
   });
 }
 
+/* Stožiar s vlajkou danej farby; vlní ju waveFlag(), ľavý okraj drží na stožiari. */
+function raiseMast(x, z, color) {
+  if (!propModelsReady) return null;
+  var at = node(worldRoot, "mast", x, terrainH(x, z), z), rest = propShapes.flag[0];
+  at.rotation.y = Math.PI * 0.85;
+  hangProp("mast", at, "", {}).forEach(function (m) { shadows.addShadowCaster(m); });
+  var flag = new B.Mesh("flag", scene);
+  rest.vd.applyToMesh(flag, true);
+  flag.material = ownWorldMat(cloneMatShared(rest.mat, "flag"));
+  flag.material.albedoColor = B.Color3.FromHexString(color).toLinearSpace();
+  flag.parent = at; flag.position.set(-0.09, 13.72, 0); flag.isPickable = false;
+  reg(flag, true, true, false);
+  return flag;
+}
+function waveFlag(flag) {
+  if (!flag) return;
+  var vd = propShapes.flag[0].vd, p = Array.from(vd.positions), n = [], t = performance.now() / 1000;
+  for (var i = 0; i < p.length; i += 3) {
+    var k = Math.abs(p[i]) / 4.5; /* 0 pri stožiari, 1 na voľnom konci */
+    p[i + 2] += k * (0.42 * Math.sin(k * 7 - t * 5) + 0.18 * Math.sin(k * 4 + p[i + 1] - t * 3.1));
+    p[i + 1] -= 0.45 * k * k;
+  }
+  B.VertexData.ComputeNormals(p, vd.indices, n);
+  flag.updateVerticesData("position", p);
+  flag.updateVerticesData("normal", n);
+}
+
 /* náhodná samostatná skala, najviac 3 m vysoká, nech nekryje viac než treba */
 function pickRock(x, z) {
   var keys = Object.keys(ROCKS), key = keys[Math.floor(Math.random() * keys.length)];
@@ -113,9 +153,10 @@ function propChunk(kind, w, h, d) {
   m.material = propMats["SL props"];
   return m;
 }
-/* v noci svietia pouličné lampy a svetlomety konvoja (0 = deň) */
+/* v noci svietia pouličné lampy, svetlomety konvoja a slabšie zaparkované autá (0 = deň) */
 function lightLamps(night) {
   if (propModelsReady) propMats["SL lamp"].emissiveColor = new B.Color3(1, 0.72, 0.36).scale(night * 2.2);
+  if (carModelsReady) carMats["SL lamp"].emissiveColor = new B.Color3(night, night, night);
 }
 /* zvalená lampa zhasne */
 function killLamp(post) {
