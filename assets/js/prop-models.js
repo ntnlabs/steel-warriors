@@ -100,7 +100,7 @@ function placeRock(key, x, z, scale) {
 function dressProp(prop, look, turn) {
   if (!propModelsReady) return prop;
   prop.mesh.isVisible = false;
-  hangProp(prop.kind === "barrelBoom" ? "barrel" : prop.kind, prop.mesh, look).forEach(function (m) {
+  hangProp(/^barrel/.test(prop.kind) ? "barrel" : prop.kind, prop.mesh, look).forEach(function (m) {
     m.rotation.y = turn || 0;
     shadows.addShadowCaster(m);
   });

@@ -43,6 +43,7 @@ var MAT = {
   containerA: pbr("contA", "#66503a", 0.6, 0.45),
   containerB: pbr("contB", "#46545a", 0.6, 0.45),
   barrelRed: pbr("barrelRed", "#7e2a20", 0.45, 0.5),
+  barrelYellow: pbr("barrelYellow", "#c79a1c", 0.45, 0.5),
   barrelBlue: pbr("barrelBlue", "#2c4a6e", 0.45, 0.5),
   block: pbr("block", "#a89a86", 0.85, 0.05),
   blockB: pbr("blockB", "#8f8271", 0.85, 0.05)
@@ -796,9 +797,8 @@ function terrainH(x,z){
     h=h*(1-dd*.62)+1.1*(dd*.62); }                       // púšť
   if(m.lake){ var q=lakeQ(x,z);
     if(q<1.04)h-=(1.04-q)*9.0+1.6; }                     // jazero (elipsa), hlboké aj v kopcoch
-  if(m.city){ var half=cityHalf(m),
-      dCity=Math.max(Math.abs(x-m.city.x),Math.abs(z-m.city.z));
-    if(dCity<half+20){ var t=Math.min(1,Math.max(0,(half+20-dCity)/20));
+  if(m.city){ var dCity=Math.max(Math.abs(x-m.city.x)-cityHalf(m),Math.abs(z-m.city.z)-cityHalf(m,true));
+    if(dCity<20){ var t=Math.min(1,Math.max(0,(20-dCity)/20));
       h=h*(1-t)+(h*.08+1.35*.92)*t; } }                  // rovina mesta
   return h;
 }

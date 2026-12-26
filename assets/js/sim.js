@@ -503,7 +503,7 @@ function updatePlayer(dt) {
     * loadoutSpeedMul(G.loadout, mechDef,
         G.loadout.map(function (w, i) { return G.wInt[i] > 0; })); /* náklad -10/+30 % */
   if (inWater) targetSpeed *= waterSpeedMul(G.px, G.pz, mechDef.scale);
-  targetSpeed *= wreckSpeedMul(G.px, G.pz);
+  targetSpeed *= wreckSpeedMul(G.px, G.pz) * (1 + G.boost); /* boost: bonusové krabice */
   if (fwd) targetSpeed *= slopeSpeedMul(G.px, G.pz,
     Math.sin(G.heading) * Math.sign(fwd), Math.cos(G.heading) * Math.sign(fwd));
   G.speed += (targetSpeed - G.speed) * Math.min(1, dt * 2.2);
@@ -1032,12 +1032,14 @@ function updateFallenFight(e, dt) {
    Hluk paľby posiela hliadky preskúmať miesto výstrelu. */
 function enemyAlert(e, x, z) {
   if (e.powerState === "dark") {
-    /* hluk paľby zblízka zálohu prebudí, zdiaľky nie */
-    if (Math.hypot(e.x - x, e.z - z) < 55) startEnemyPowerup(e, true);
+    /* hluk paľby zblízka zálohu prebudí, zdiaľky nie; kto čaká na hráča
+       vo svojej ulici (wakeZ), nečujne vyčká */
+    if (e.wakeZ == null && Math.hypot(e.x - x, e.z - z) < 55) startEnemyPowerup(e, true);
     return;
   }
   if (e.powerState === "boot" || e.state === "combat" || e.state === "raid") return;
-  e.state = "alert"; e.knownX = x; e.knownZ = z;
+  var spot = streetSpot(x, z);
+  e.state = "alert"; e.knownX = spot[0]; e.knownZ = spot[1];
   e.searchT = 0; e.searchBase = null;
 }
 function enemyCombat(e, fromHit) {
@@ -1222,7 +1224,7 @@ function updateEnemies(dt) {
     if (e.state === "combat") {
       var tx = tracked ? G.px : e.knownX, tz = tracked ? G.pz : e.knownZ;
       var td = Math.hypot(tx - e.x, tz - e.z);
-      headTarget = Math.atan2(tx - e.x, tz - e.z);
+      headTarget = tracked ? Math.atan2(tx - e.x, tz - e.z) : enemyHeadTo(e, tx, tz);
       if (tracked) {
         /* drží si bojovú vzdialenosť podľa triedy/výzbroje a strafuje —
            z 200 m strieľa a približuje sa len po svoj preferred range,
@@ -1261,7 +1263,7 @@ function updateEnemies(dt) {
     } else if (e.state === "alert") {
       var ad = Math.hypot(e.knownX - e.x, e.knownZ - e.z);
       if (ad > 9) {
-        headTarget = Math.atan2(e.knownX - e.x, e.knownZ - e.z);
+        headTarget = enemyHeadTo(e, e.knownX, e.knownZ);
         mv = e.speed * 0.85 * slowMul;
         e.searchBase = null;
       } else { /* na mieste: rozhliadanie, potom späť na hliadku */
@@ -1316,7 +1318,7 @@ function updateEnemies(dt) {
         e.waitT -= dt;
       } else {
         var pd = Math.hypot(e.patrolX - e.x, e.patrolZ - e.z);
-        headTarget = Math.atan2(e.patrolX - e.x, e.patrolZ - e.z);
+        headTarget = enemyHeadTo(e, e.patrolX, e.patrolZ);
         mv = e.speed * 0.42 * slowMul;
         e.patrolT -= dt;
         if (pd < 7 || e.patrolT <= 0) {

@@ -68,6 +68,7 @@ function frame() {
     updateMechCollisions(dt); /* pevné telá mechov + nárazové poškodenie */
     if (typeof updateConvoy === "function") updateConvoy(dt);
     updateSpecial(dt);
+    updateBonuses();
     updateLights();
     hazeFires();
     updatePassivePing(dt);
@@ -168,9 +169,9 @@ function drawMinimap(){
     c.beginPath();
     MAP.route.forEach(function(pt,i){ if(i===0)c.moveTo(X(pt[0]),Z(pt[1])); else c.lineTo(X(pt[0]),Z(pt[1])); });
     c.stroke(); }
-  if(MAP.city){ var half=cityHalf();
+  if(MAP.city){ var half=cityHalf(), halfZ=cityHalf(MAP,true);
     c.fillStyle="rgba(76,81,87,.85)";
-    c.fillRect(X(MAP.city.x-half),Z(MAP.city.z+half),half*2*sc,half*2*sc); }
+    c.fillRect(X(MAP.city.x-half),Z(MAP.city.z+halfZ),half*2*sc,halfZ*2*sc); }
   c.strokeStyle="rgba(255,255,255,.2)"; c.lineWidth=1;
   c.strokeRect(ox+1,oy+1,MAP.w*sc-2,MAP.d*sc-2);
   c.fillStyle="#ffe9a0";
@@ -178,13 +179,11 @@ function drawMinimap(){
     if(d.type==="building"&&!d.dead)c.fillRect(X(d.x)-2,Z(d.z)-2,4,4); });
   /* ciele špeciálnych misií: jantárové značky */
   if(G.special){
-    c.fillStyle="#ffb000"; c.strokeStyle="#ffb000";
-    if(G.mission.id==="blackbox"){
-      var bx2=X(G.special.phase?G.special.homeX:G.special.x),
-          bz2=Z(G.special.phase?G.special.homeZ:G.special.z);
-      c.save(); c.translate(bx2,bz2); c.rotate(Math.PI/4);
-      c.fillRect(-4,-4,8,8); c.restore();
-    }
+    var bx2=X(G.special.phase?G.special.homeX:G.special.x),
+        bz2=Z(G.special.phase?G.special.homeZ:G.special.z);
+    c.fillStyle="#ffb000";
+    c.save(); c.translate(bx2,bz2); c.rotate(Math.PI/4);
+    c.fillRect(-4,-4,8,8); c.restore();
   }
   /* kontakty len v dosahu senzora tvojho mecha (kruh = dosah); vypnutý
      mech má pasívny radar na polovičný dosah — jantárový kruh, kontakty
@@ -197,6 +196,9 @@ function drawMinimap(){
     /* vonkajší slabý kruh = tracking radar: získaný kontakt drží po 2x senzor */
     c.save(); c.strokeStyle="rgba(255,176,0,.32)"; c.lineWidth=1;
     c.setLineDash([2,4]); c.beginPath(); c.arc(pxm,pzm,playerSensorRange()*2*sc,0,7); c.stroke(); c.restore();
+    G.bonuses.forEach(function(b){ /* bonusová krabica v dosahu senzora */
+      if(Math.hypot(b.x-G.px,b.z-G.pz)>playerSensorRange())return;
+      c.fillStyle="#53ff9a"; c.fillRect(X(b.x)-2.5,Z(b.z)-2.5,5,5); });
     G.enemies.forEach(function(e){ if(!sensorContact(e))return;
       c.fillStyle=e.fallen?"#ffb000":"#ff5347"; c.beginPath();
       c.arc(X(e.x),Z(e.z),3.4,0,7); c.fill(); });

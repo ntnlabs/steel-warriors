@@ -375,7 +375,7 @@ function fmtMult(m){ return String(m).replace(".",","); }
    hot = horúca mapa: púšť všade, oáza pri jazere, bez snehu, ridges = horské
    hrebene (úsečky), forests = centrá lesov [x, z, polomer] — stromy sa
    sadia v zhlukoch okolo nich a mimo mesta ich je výrazne viac než
-   predtým, farms = osamotené budovy mimo mesta, forest = hustota stromov. */
+   predtým, bonuses = počet bonusových krabíc (inak 2), farms = osamotené budovy mimo mesta, forest = hustota stromov. */
 var MAPS={
  patrol:{name:T.data_udolie_kamenice,w:900,d:900,start:[0,-353],heading:0,
    lake:{x:-263,z:-233,rx:132,rz:108},city:{x:263,z:248,cols:4,rows:4},
@@ -449,6 +449,11 @@ var MAPS={
    ridges:[{x1:-195,z1:-630,x2:-195,z2:630,h:30,w:90},{x1:195,z1:-630,x2:195,z2:630,h:30,w:90}],
    forests:[[-120,-300,70],[120,320,70],[-110,480,60],[110,-480,60]],
    farms:[[-90,90],[95,-140]],forest:0.7},
+ /* dlhé mesto vyplní celé dno doliny: narrow = rovina a kraj mesta podľa
+    skutočných strán mriežky, nie štvorec; nepriatelia v ňom chodia ulicami */
+ centipede:{name:T.data_sidlisko_stonozka,w:232,d:544,start:[0,-238],heading:0,
+   lake:null,city:{x:0,z:0,cols:6,rows:18,narrow:true},peak:null,desert:null,snowLine:99,rockLine:17,
+   ridges:[],forests:[[-102,-150,45],[102,-60,45],[-102,60,45],[102,170,45]],farms:[],forest:1.8,bonuses:3},
  free:{name:T.data_velke_udolie,w:1080,d:1080,start:[0,-450],heading:0,
    lake:{x:-323,z:-300,rx:147,rz:123},city:{x:293,z:293,cols:4,rows:4},
    peak:{x:-360,z:360,r:165,h:34},desert:{x:360,z:-360,hw:210,hd:210},ridges:[],
@@ -456,11 +461,14 @@ var MAPS={
    farms:[[-90,225],[225,-60],[-390,90],[60,-390]],forest:1.7}
 };
 var MAP=MAPS.patrol; /* aktuálna mapa; nastaví sa pri štarte misie */
-function cityHalf(m){ m=m||MAP; return m&&m.city?Math.max(m.city.cols,m.city.rows)*12+14:0; }
+/* polovica mesta aj s okrajom, naprieč (x) alebo pozdĺž (alongZ) */
+function cityHalf(m,alongZ){
+  var c=(m||MAP).city; if(!c)return 0;
+  return (!c.narrow?Math.max(c.cols,c.rows):alongZ?c.rows:c.cols)*12+14;
+}
 function inCity(x,z,pad){
   if(!MAP.city)return false;
-  var half=cityHalf()+(pad||0);
-  return Math.abs(x-MAP.city.x)<half&&Math.abs(z-MAP.city.z)<half;
+  return Math.abs(x-MAP.city.x)<cityHalf()+(pad||0)&&Math.abs(z-MAP.city.z)<cityHalf(MAP,true)+(pad||0);
 }
 function lakeQ(x,z){
   if(!MAP.lake)return 99;
@@ -490,6 +498,7 @@ var MISSIONS=[
  {id:"stealth",name:T.data_tichy_lov,icon:"⬇",enemies:5,desc:T.data_skutocne_hory_hrebene_a_stity_desiatky_metrov_vysoke,obj:function(g){return T.data_znicene+g.kills+" / 5"}},
  {id:"boss",name:T.data_lov_na_goliasa,icon:"♞",enemies:3,desc:T.data_pustna_arena_960_960_m_s_oazou_tazky_mech_golias_so,obj:function(g){return g.bossDown?T.data_golias_dole:T.data_znic_goliasa_sprievod_zniceny+g.kills}},
  {id:"convoy",name:T.data_sprievod_konvoja,icon:"🚛",enemies:6,desc:T.data_styri_nakladne_vozidla_idu_cestou_cez_udolie_na_seve,obj:function(g){return T.data_konvoj+(g.convoyAlive==null?4:g.convoyAlive)+" / 4 · "+Math.round((g.convoyProgress||0)*100)+" %"}},
+ {id:"centipede",name:T.data_centipede,icon:"⇈",enemies:12,desc:T.data_centipede_popis,obj:function(g){return T.data_koniec_mesta+Math.max(0,Math.round(centipedeEnd()-g.pz))+" m · "+T.data_mechy+g.kills+" / "+g.mission.enemies}},
  {id:"blackbox",name:T.data_cierna_skrinka,icon:"✦",enemies:5,special:true,startHour:22.5,desc:T.data_specialna_misia_v_lesoch_na_severovychode_lezi_vrak,obj:function(g){var sp=g.special||{};var tx=sp.phase?sp.homeX:sp.x,tz=sp.phase?sp.homeZ:sp.z;var d=Math.round(Math.hypot((tx||0)-g.px,(tz||0)-g.pz));return sp.phase>=2?T.data_skrinka_doma:sp.phase?T.data_navrat_so_skrinkou+d+" m":T.data_cierna_skrinka_2+d+" m"}},
  {id:"carnage",name:T.data_carnage,icon:"☠",enemies:12,special:true,startHour:22.5,desc:T.data_specialna_misia_uzky_koridor_a_ty_presne_v_strede_na,obj:function(g){return T.data_locusty+g.kills+" / 12"}},
  {id:"duel",name:T.data_duel_1_1,icon:"⚔",enemies:1,duel:true,desc:T.data_jeden_proti_jednemu_vyber_si_mapu_protivnikoveho_mec,obj:function(g){return T.data_duel_1_1_2+(g.duelName||T.data_protivnik)+" · "+(g.duelDiffName||"")+(g.kills?T.data_dole:"")}},

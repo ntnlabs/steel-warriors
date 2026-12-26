@@ -191,7 +191,7 @@ function renderDuelCfg(){
  /* Špeciálny mech je vo výbere protivníka až keď ho hráč odomkne —
     dovtedy ho AI pilot nedostane ani v 1:1 (filter nižšie) */
  if(duelMech>=0&&!mechUnlocked(MECHS[duelMech]))duelMech=-1;
- var mapKeys=["patrol","city","defense","ambush","stealth","boss","protect","convoy","blackbox","carnage","free"];
+ var mapKeys=["patrol","city","defense","ambush","stealth","boss","protect","convoy","centipede","blackbox","carnage","free"];
  function opts(items,cur,attr){
    return items.map(function(it){
      return "<button type='button' class='duelopt"+(it.v===cur?" sel":"")+"' data-"+attr+"='"+it.v+"'>"+it.t+(it.s?"<small>"+it.s+"</small>":"")+"</button>";

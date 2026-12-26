@@ -246,7 +246,7 @@ function cookOffPlayerSide(side) {
 function propDamage(prop, dmg, dir, point) {
   if (!prop || props.indexOf(prop) < 0) return;
   lastHit = prop;
-  if (prop.kind === "barrelBoom") { explode(prop); return; }
+  if (BOOMS[prop.kind]) { explode(prop); return; }
   prop.hp -= dmg / 7;
   if (prop.kind === "barrel") dentProp(prop, dir);
   if (prop.agg) prop.agg.body.applyImpulse(dir.scale(750), point);
@@ -1367,19 +1367,16 @@ function makeBeacon(x, z, hex) {
   return m;
 }
 function setupSpecial() {
-  G.special = null;
-  if (G.mission.id === "blackbox") {
-    G.special = { phase: 0, x: 255, z: 285,
-      homeX: MAP.start[0], homeZ: MAP.start[1], objT: 0 };
-    G.special.beacon = makeBeacon(G.special.x, G.special.z);
-  }
+  G.special = { phase: 0, x: 255, z: 285,
+    homeX: MAP.start[0], homeZ: MAP.start[1], objT: 0 };
+  G.special.beacon = makeBeacon(G.special.x, G.special.z);
 }
 function updateSpecial(dt) {
   var sp = G && G.special;
   if (!sp || G.over) return;
-  if (G.mission.id !== "blackbox") return;
   sp.objT -= dt;
   if (sp.objT <= 0) { sp.objT = 0.5; updateObjective(); }
+  if (G.mission.id === "centipede") { updateCentipede(); return; }
   var tx = sp.phase ? sp.homeX : sp.x, tz = sp.phase ? sp.homeZ : sp.z;
   if (Math.hypot(tx - G.px, tz - G.pz) > 28) return;
   if (sp.phase === 0) {
@@ -1407,7 +1404,7 @@ function updateSpecial(dt) {
 }
 function checkWin() {
   var m = G.mission;
-  if (m.id === "free" || G.over) return;
+  if (m.id === "free" || m.id === "centipede" || G.over) return; /* mestom treba prejsť, nie ho vyčistiť */
   if (m.id === "protect") {
     if (G.cityTotal && G.cityLost > G.cityTotal / 2) {
       G.loseReason = "city"; gameOver(false);

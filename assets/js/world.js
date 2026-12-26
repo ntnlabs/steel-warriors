@@ -95,73 +95,105 @@ function facadeMaterial(baseHex, seed) {
   return m;
 }
 function cityRoadTexture() {
-  /* cesty a čiary mestečka v jednej textúre; ulice vedú medzi budovami
-     mriežky MAP.city (rozstup 24 m), rovina má cols*24+6 × rows*24+6 m */
-  var city = MAP.city, pw = city.cols * 24 + 6, pd = city.rows * 24 + 6, S = IS_MOBILE ? 1024 : 2048;
-  var dt = new B.DynamicTexture("cityRoads", { width: S, height: S }, scene, true);
-  var c = dt.getContext(), i, j, m;
+  /* jeden blok mesta 24 × 24 m s križovatkou v rohu; opakuje sa po celom meste */
+  var S = IS_MOBILE ? 512 : 1024, dt = new B.DynamicTexture("cityRoads", { width: S, height: S }, scene, true);
+  var c = dt.getContext(), k = S / 24, m;
+  function rect(x, z, w, d) { c.fillRect(x * k, z * k, w * k, d * k); }
   c.clearRect(0, 0, S, S);
-  function rect(x, z, w, d) { c.fillRect(x / pw * S, z / pd * S, w / pw * S, d / pd * S); }
   /* chodníky, potom vozovky, aby na križovatke chodník nepreťal cestu */
   [["#8b8d88", 3.8], ["#4b4e50", 2.8]].forEach(function (band) {
+    var h = band[1];
     c.fillStyle = band[0];
-    for (i = 0; i <= city.cols; i++) rect(3 + i * 24 - band[1], 0, band[1] * 2, pd);
-    for (j = 0; j <= city.rows; j++) rect(0, 3 + j * 24 - band[1], pw, band[1] * 2);
+    rect(0, 0, h, 24); rect(24 - h, 0, h, 24); rect(0, 0, 24, h); rect(0, 24 - h, 24, h);
   });
   /* prerušovaná stredná čiara, mimo križovatiek */
   c.fillStyle = "#c9b264";
   for (m = 5; m < 20; m += 5.4) {
-    for (i = 0; i <= city.cols; i++) for (j = 0; j < city.rows; j++) rect(2.86 + i * 24, 3 + j * 24 + m, 0.28, 2.6);
-    for (j = 0; j <= city.rows; j++) for (i = 0; i < city.cols; i++) rect(3 + i * 24 + m, 2.86 + j * 24, 2.6, 0.28);
+    rect(0, m, 0.14, 2.6); rect(23.86, m, 0.14, 2.6); rect(m, 0, 2.6, 0.14); rect(m, 23.86, 2.6, 0.14);
   }
-  /* priehľadný okraj: za mestom sa textúra už len predlžuje */
-  c.clearRect(0, 0, S, 4); c.clearRect(0, S - 4, S, 4); c.clearRect(0, 0, 4, S); c.clearRect(S - 4, 0, 4, S);
   dt.update(false);
   dt.hasAlpha = true; dt.anisotropicFilteringLevel = 8; dt.coordinatesIndex = 1;
-  dt.wrapU = dt.wrapV = B.Texture.CLAMP_ADDRESSMODE;
+  dt.wrapU = dt.wrapV = B.Texture.WRAP_ADDRESSMODE;
   return dt;
 }
-/* Ulice sú kópia trojuholníkov terénu pod mestom: ležia presne na ňom
-   a kráter ich preliači spolu so zemou (addCrater). */
-function buildRoads() {
-  var city = MAP.city, x0 = city.x - city.cols * 12 - 3, z0 = city.z - city.rows * 12 - 3;
-  var pw = city.cols * 24 + 6, pd = city.rows * 24 + 6;
+/* PÁSY NA ZEMI (ulice, cesta konvoja) sú vyrezané z trojuholníkov terénu:
+   ležia presne na ňom a kráter ich preliači spolu so zemou (addCrater).
+   Bod = [x, y, z, normála 3, uv terénu 2, prípadne ďalšie súradnice].
+   cutPoly nechá časť mnohouholníka, kde je hodnota n na dir strane od lim. */
+function cutPoly(poly, n, dir, lim) {
+  var out = [];
+  poly.forEach(function (a, i) {
+    var b = poly[(i + 1) % poly.length], da = (a[n] - lim) * dir, db = (b[n] - lim) * dir;
+    if (da >= 0) out.push(a);
+    if (da * db < 0) out.push(a.map(function (q, j) { return q + (b[j] - q) * da / (da - db); }));
+  });
+  return out;
+}
+/* trojuholníky terénu ako trojice bodov; extra(x, z) pridá ďalšie súradnice, null bod vynechá */
+function groundPolys(extra) {
   var pos = terrainMesh.getVerticesData(B.VertexBuffer.PositionKind), nor = terrainMesh.getVerticesData(B.VertexBuffer.NormalKind);
-  var uv = terrainMesh.getVerticesData(B.VertexBuffer.UVKind), idx = terrainMesh.getIndices();
+  var uv = terrainMesh.getVerticesData(B.VertexBuffer.UVKind), idx = terrainMesh.getIndices(), at = [], out = [], v;
+  for (v = 0; v < pos.length / 3; v++) {
+    var more = extra(pos[v * 3], pos[v * 3 + 2]);
+    at.push(more && [pos[v * 3], pos[v * 3 + 1] + 0.03, pos[v * 3 + 2],
+      nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2], uv[v * 2], uv[v * 2 + 1]].concat(more));
+  }
+  for (v = 0; v < idx.length; v += 3)
+    if (at[idx[v]] && at[idx[v + 1]] && at[idx[v + 2]]) out.push([at[idx[v]], at[idx[v + 1]], at[idx[v + 2]]]);
+  return out;
+}
+function groundPatch() {
   var vd = new B.VertexData(), at = {};
   vd.positions = []; vd.normals = []; vd.uvs = []; vd.uvs2 = []; vd.indices = [];
-  function outside(lo, hi, k) {
-    return [0, 1, 2].every(function (n) { return pos[idx[k + n] * 3 + lo] < hi[0]; })
-      || [0, 1, 2].every(function (n) { return pos[idx[k + n] * 3 + lo] > hi[1]; });
-  }
-  for (var k = 0; k < idx.length; k += 3) {
-    if (outside(0, [x0, x0 + pw], k) || outside(2, [z0, z0 + pd], k)) continue;
-    for (var n = 0; n < 3; n++) {
-      var v = idx[k + n];
-      if (at[v] == null) {
-        at[v] = vd.positions.length / 3;
-        vd.positions.push(pos[v * 3], pos[v * 3 + 1] + 0.03, pos[v * 3 + 2]);
-        vd.normals.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]);
-        vd.uvs.push(uv[v * 2], uv[v * 2 + 1]);
-        vd.uvs2.push((pos[v * 3] - x0) / pw, (pos[v * 3 + 2] - z0) / pd);
-      }
-      vd.indices.push(at[v]);
+  return {
+    lay: function (poly, uv2) {
+      var ids = poly.map(function (p) {
+        var key = p[0].toFixed(2) + "," + p[2].toFixed(2);
+        if (at[key] == null) {
+          at[key] = vd.positions.length / 3;
+          vd.positions.push(p[0], p[1], p[2]); vd.normals.push(p[3], p[4], p[5]); vd.uvs.push(p[6], p[7]);
+          vd.uvs2.push.apply(vd.uvs2, uv2(p));
+        }
+        return at[key];
+      });
+      for (var n = 2; n < ids.length; n++) vd.indices.push(ids[0], ids[n - 1], ids[n]);
+    },
+    mesh: function (name) {
+      var m = new B.Mesh(name, scene);
+      vd.applyToMesh(m, true);
+      m.isPickable = false; m.parent = worldRoot;
+      return reg(m, false, true, false);
     }
-  }
-  roadMesh = new B.Mesh("cityRoads", scene);
-  vd.applyToMesh(roadMesh, true);
-  var mat = new B.PBRMaterial("roadMat", scene), ground = terrainMesh.material;
-  mat.albedoTexture = cityRoadTexture();
-  ownWorldMat(mat, mat.albedoTexture);
-  mat.transparencyMode = B.PBRMaterial.PBRMATERIAL_ALPHATEST;
+  };
+}
+/* ulice medzi domami mriežky MAP.city (rozstup 24 m), 3 m za krajnú os */
+function buildRoads() {
+  var city = MAP.city, x0 = city.x - city.cols * 12, z0 = city.z - city.rows * 12;
+  var hx = city.cols * 12 + 3, hz = city.rows * 12 + 3, patch = groundPatch();
+  groundPolys(function (x, z) {
+    return Math.abs(x - city.x) < hx + 16 && Math.abs(z - city.z) < hz + 16 && [];
+  }).forEach(function (poly) {
+    [[0, city.x, hx], [2, city.z, hz]].forEach(function (s) {
+      poly = cutPoly(cutPoly(poly, s[0], 1, s[1] - s[2]), s[0], -1, s[1] + s[2]);
+    });
+    patch.lay(poly, function (p) { return [(p[0] - x0) / 24, (p[2] - z0) / 24]; });
+  });
+  roadMesh = patch.mesh("cityRoads");
+  roadMesh.material = worldMat("roadMat", function (n) {
+    var mat = groundPatchMat(n, cityRoadTexture());
+    mat.transparencyMode = B.PBRMaterial.PBRMATERIAL_ALPHATEST;
+    mat.zOffset = -1;
+    return mat;
+  });
+}
+function groundPatchMat(name, tex) {
+  var mat = new B.PBRMaterial(name, scene);
+  mat.albedoTexture = tex;
   mat.detailMap.isEnabled = true; /* zrno zeme zdrsní aj asfalt */
-  mat.detailMap.texture = ground.detailMap.texture;
+  mat.detailMap.texture = terrainMesh.material.detailMap.texture;
   mat.detailMap.diffuseBlendLevel = 0.5; mat.detailMap.bumpLevel = 0.5;
-  mat.metallic = 0;
-  mat.maxSimultaneousLights = MAX_SIM_LIGHTS;
-  mat.zOffset = -1;
-  roadMesh.material = mat; roadMesh.isPickable = false; roadMesh.parent = worldRoot;
-  reg(roadMesh, false, true, false);
+  mat.metallic = 0; mat.maxSimultaneousLights = MAX_SIM_LIGHTS;
+  return mat;
 }
 
 /* CESTA (MAP.route) je vyrezaná z trojuholníkov terénu, takže na ňom leží
@@ -178,61 +210,25 @@ function routeTexture() {
   return dt;
 }
 function buildRoute() {
-  var pos = terrainMesh.getVerticesData(B.VertexBuffer.PositionKind), nor = terrainMesh.getVerticesData(B.VertexBuffer.NormalKind);
-  var uv = terrainMesh.getVerticesData(B.VertexBuffer.UVKind), idx = terrainMesh.getIndices();
   var end = routeLengths().total + 2, last = routePointAt(end), town = MAP.city && MAP.city.z - MAP.city.rows * 12 - 2.1;
   if (town && inCity(last.x, town, 0)) end += (town - last.z) / Math.cos(last.yaw) - 2;
-  var vd = new B.VertexData(), at = {}, near = [], hall = convoyHall(), k, v;
-  vd.positions = []; vd.normals = []; vd.uvs = []; vd.uvs2 = []; vd.indices = [];
-  for (v = 0; v < pos.length / 3; v++) {
-    var rc = routeCoords(pos[v * 3], pos[v * 3 + 2]);
-    near.push(Math.abs(rc.side) > 22 ? null : [pos[v * 3], pos[v * 3 + 1] + 0.03, pos[v * 3 + 2],
-      nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2], uv[v * 2], uv[v * 2 + 1], rc.side, rc.s]);
-  }
-  /* časť mnohouholníka, kde je hodnota n (8 = do strany, 9 = pozdĺž) na dir strane od lim */
-  function cut(poly, n, dir, lim) {
-    var out = [];
-    poly.forEach(function (a, i) {
-      var b = poly[(i + 1) % poly.length], da = (a[n] - lim) * dir, db = (b[n] - lim) * dir;
-      if (da >= 0) out.push(a);
-      if (da * db < 0) out.push(a.map(function (q, j) { return q + (b[j] - q) * da / (da - db); }));
-    });
-    return out;
-  }
-  for (k = 0; k < idx.length; k += 3) {
-    var poly = [near[idx[k]], near[idx[k + 1]], near[idx[k + 2]]];
-    if (!poly[0] || !poly[1] || !poly[2]) continue;
+  var hall = convoyHall(), patch = groundPatch();
+  groundPolys(function (x, z) { /* 8 = do strany od osi, 9 = pozdĺž */
+    var rc = routeCoords(x, z);
+    return Math.abs(rc.side) <= 22 && [rc.side, rc.s];
+  }).forEach(function (poly) {
     if (hall) /* vjazd z ulice k bráne */
-      lay(cut(cut(cut(cut(poly, 0, 1, hall.gate - 2.5), 0, -1, hall.gate + 2.5), 2, 1, hall.street), 2, -1, hall.front + 0.2),
-        function (p) { return (p[0] - hall.gate) / (2 * ROUTE_HALF) + 0.24; });
-    lay(cut(cut(cut(cut(poly, 8, 1, -ROUTE_HALF), 8, -1, ROUTE_HALF), 9, 1, -2), 9, -1, end),
-      function (p) { return p[8] / (2 * ROUTE_HALF) + 0.5; });
-  }
-  function lay(poly, across) {
-    var ids = poly.map(function (p) {
-      var key = p[0].toFixed(2) + "," + p[2].toFixed(2);
-      if (at[key] == null) {
-        at[key] = vd.positions.length / 3;
-        vd.positions.push(p[0], p[1], p[2]); vd.normals.push(p[3], p[4], p[5]); vd.uvs.push(p[6], p[7]);
-        vd.uvs2.push(across(p), p[9] / 14);
-      }
-      return at[key];
-    });
-    for (var n = 2; n < ids.length; n++) vd.indices.push(ids[0], ids[n - 1], ids[n]);
-  }
-  routeMesh = new B.Mesh("convoyRoad", scene);
-  vd.applyToMesh(routeMesh, true);
+      patch.lay(cutPoly(cutPoly(cutPoly(cutPoly(poly, 0, 1, hall.gate - 2.5), 0, -1, hall.gate + 2.5), 2, 1, hall.street), 2, -1, hall.front + 0.2),
+        function (p) { return [(p[0] - hall.gate) / (2 * ROUTE_HALF) + 0.24, p[9] / 14]; });
+    patch.lay(cutPoly(cutPoly(cutPoly(cutPoly(poly, 8, 1, -ROUTE_HALF), 8, -1, ROUTE_HALF), 9, 1, -2), 9, -1, end),
+      function (p) { return [p[8] / (2 * ROUTE_HALF) + 0.5, p[9] / 14]; });
+  });
+  routeMesh = patch.mesh("convoyRoad");
   routeMesh.material = worldMat("convoyRoad", function (n) {
-    var m = new B.PBRMaterial(n, scene);
-    m.albedoTexture = routeTexture();
-    m.metallic = 0; m.maxSimultaneousLights = MAX_SIM_LIGHTS; m.zOffset = -2;
-    m.detailMap.isEnabled = true;
-    m.detailMap.texture = terrainMesh.material.detailMap.texture;
-    m.detailMap.diffuseBlendLevel = 0.5; m.detailMap.bumpLevel = 0.5;
+    var m = groundPatchMat(n, routeTexture());
+    m.zOffset = -2;
     return m;
   });
-  routeMesh.isPickable = false; routeMesh.parent = worldRoot;
-  reg(routeMesh, false, true, false);
 }
 
 /* mokrá zem je tmavšia a leskne sa, asfalt viac než hlina */
@@ -789,16 +785,19 @@ function spawnWorldProps() {
     m.material = crateMat; m.parent = worldRoot;
     return dressProp(addProp(m, "crate", T.world_debna, 55, B.PhysicsShapeType.BOX, 3));
   }
+  /* boom: false modrý, true červený (výbušný), "mega" žltý */
   function barrel(x, z, boom, yOff) {
     var m = B.MeshBuilder.CreateCylinder("barrel", { height: 1.5, diameter: 0.95, tessellation: 18 }, scene);
     m.position.set(x, terrainH(x, z) + 0.75 + (yOff || 0), z);
-    m.material = boom ? MAT.barrelRed : MAT.barrelBlue; m.parent = worldRoot;
+    var mega = boom === "mega";
+    m.material = mega ? MAT.barrelYellow : boom ? MAT.barrelRed : MAT.barrelBlue; m.parent = worldRoot;
     if (!propModelsReady) {
       var band = B.MeshBuilder.CreateCylinder("band", { height: 0.14, diameter: 0.99, tessellation: 18 }, scene);
       band.position.y = 0.35; band.material = MAT.dark; band.parent = m; band.isPickable = false;
     }
-    return dressProp(addProp(m, boom ? "barrelBoom" : "barrel", boom ? T.world_sud_vybusny : T.world_sud,
-      40, B.PhysicsShapeType.CYLINDER, 1), boom ? "#b03222" : "#3d6590");
+    return dressProp(addProp(m, mega ? "barrelMega" : boom ? "barrelBoom" : "barrel",
+      mega ? T.world_sud_mega : boom ? T.world_sud_vybusny : T.world_sud,
+      40, B.PhysicsShapeType.CYLINDER, 1), mega ? "#e0a80e" : boom ? "#b03222" : "#3d6590");
   }
   function block(x, z, yOff, alongX) {
     var m = B.MeshBuilder.CreateBox("block",
@@ -818,7 +817,8 @@ function spawnWorldProps() {
   barrel(sx0 + sr.x * 12.1 + sf.x * 5.4, sz0 + sr.z * 12.1 + sf.z * 5.4, true);
   crate(sx0 - sr.x * 9 + sf.x * 8, sz0 - sr.z * 9 + sf.z * 8);
   barrel(sx0 - sr.x * 11 + sf.x * 10, sz0 - sr.z * 11 + sf.z * 10, true);
-  if (MAP.city) {
+  if (MAP.city && MAP.city.narrow) streetClutter();
+  else if (MAP.city) {
     [[-12, 0], [12, -24], [36, 24], [-36, 24], [12, 24]].forEach(function (o) {
       var px = MAP.city.x + o[0], pz = MAP.city.z + o[1];
       crate(px, pz); crate(px + 1.3, pz + .2);
@@ -840,7 +840,34 @@ function spawnWorldProps() {
   });
   block(sx0 + sf.x * 26 - sr.x * 14, sz0 + sf.z * 26 - sr.z * 14, 0, true);
   block(sx0 + sf.x * 26 - sr.x * 14, sz0 + sf.z * 26 - sr.z * 14, .95, true);
+  if (!(MAP.city && MAP.city.narrow)) megaBarrels();
+  placeBonuses();
   bodiesLabel();
+  /* dlhé mesto: v každej druhej-tretej uličke niečo stojí, pri kraji chodníka */
+  function streetClutter() {
+    var c = MAP.city;
+    for (var row = 1; row <= c.rows; row++) for (var side = -1; side < 2; side += 2) {
+      if (Math.random() < 0.35) continue;
+      var x = c.x + side * (12 + 24 * Math.floor(Math.random() * c.cols / 2)) + (Math.random() - 0.5) * 6;
+      var z = c.z + (row - c.rows / 2) * 24 + (Math.random() < 0.5 ? 3.3 : -3.3), pick = Math.random();
+      if (pick < 0.22) barrel(x, z, "mega");
+      else if (pick < 0.55) { barrel(x, z, true); barrel(x + 1.1, z + 0.4, true); barrel(x - 1.2, z + 0.2, false); }
+      else if (pick < 0.8) { crate(x, z); crate(x + 1.4, z + 0.2); crate(x + 0.6, z + 0.1, 1.25); }
+      else { block(x, z, 0, true); block(x, z, .95, true); }
+    }
+  }
+  /* žltý sud: jeden v meste, ďalší pri osamotenom dome alebo jazere. Nie
+     pri štarte, pri ceste konvoja ani v meste, ktoré má hráč chrániť. */
+  function megaBarrels() {
+    var spots = (MAP.farms || []).map(function (f) { return [f[0] + 7.5, f[1] - 5]; });
+    if (MAP.lake) spots.push([lx - 3, lz + 2]);
+    spots.sort(function () { return Math.random() - 0.5; });
+    if (MAP.city && G.mission.id !== "protect") spots.unshift([MAP.city.x + 33.5, MAP.city.z + 27]);
+    spots.filter(function (p) {
+      return Math.hypot(p[0] - sx0, p[1] - sz0) > 50 && routeDist(p[0], p[1]) > 40
+        && terrainH(p[0], p[1]) > 1 && !buildingBlock(p[0], p[1], 1);
+    }).slice(0, 2).forEach(function (p) { barrel(p[0], p[1], "mega"); });
+  }
 }
 
 /* ---------- efekty sveta ---------- */

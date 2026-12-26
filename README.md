@@ -43,11 +43,13 @@ assets/
   js/effects.js             efekty, pád mecha, výbuchy, trosky
   js/world.js               stavba sveta podľa misie (terén, mesto, lesy)
   js/weather.js             zmeny počasia počas misie, búrka a blesky
+  js/bonus.js               bonusová krabica: vylepšenie zbrane, oprava, rýchlosť
   js/hud.js                 HUD panely, paper-doll diagramy, hlášky
   js/input.js               klávesy, myš, dotyk, tlačidlá HUD
   js/game.js                štart a čistenie misie
   js/pilots.js              AI piloti, stratégie, kombá, štatistiky
   js/enemies.js             spawn nepriateľov, vlny, konvoj, záloha
+  js/centipede.js           misia CENTIPEDE: mechy v bočných uliciach a chôdza ulicami
   js/combat.js              paľba, projektily, poškodenie, náraz, špeciály
   js/sim.js                 simulácia: pohyb, AI, kamery, aktualizácia HUD
   js/main.js                hlavná slučka, inicializácia, minimapa

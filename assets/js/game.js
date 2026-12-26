@@ -117,6 +117,7 @@ function startGameInner() {
     weather: startWeather(), /* jasno / opar / hmla / dážď, mení sa počas misie */
     kills: 0, bldDestroyed: 0, treesDestroyed: 0, wave: 0, spawned: 0,
     score: 0, committed: false, winBonus: 0, bossDown: false, /* body a profil pilota */
+    boost: 0, bonuses: [], /* bonusové krabice: zrýchlenie a tie, čo ešte stoja */
     cityTotal: 0, cityLost: 0, loseReason: null, toSpawn: 0,
     elapsed: 0, graceUntil: 6, spawnQueue: 0, spawnT: 0,
     spawnPts: [], waveT: null, /* posledné spawn body + čakanie na ďalšiu vlnu */
@@ -201,6 +202,7 @@ function startGameInner() {
     spawnEnemyAtRange();
     G.spawnQueue = mission.enemies - 2; G.spawnT = spawnDelay();
   }
+  else if (mission.id === "centipede") spawnCentipede();
   else if (mission.id === "carnage") {
     /* ty v strede úzkeho koridoru, na oboch dlhších koncoch
        skupina 6 Locustov — všetci lovia teba */
@@ -222,7 +224,7 @@ function startGameInner() {
     for (var k = 0; k < firstN; k++) spawnEnemyAtRange();
     G.spawnQueue = mission.enemies - firstN; G.spawnT = spawnDelay();
   }
-  setupSpecial();
+  if (mission.id === "blackbox") setupSpecial();
   buildArmorHUD(); buildWeapHUD(); updateObjective(); updateTorsoDial(true);
   syncPowerBtn(); syncCrouchBtn(); syncSndBtn(); syncLightsBtn();
   var mmCap=document.querySelector("#minimapWrap .cap");
