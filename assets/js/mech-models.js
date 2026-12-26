@@ -1,7 +1,7 @@
 /* ============================================================
    STEEL LEGION '89 — js/mech-models.js
    Hotové 3D modely mechov a zbraní (glTF, assets/models/).
-   Klasický skript (globálny rozsah), poradie načítania určuje
+   Stromy sú v tree-models.js. Klasický skript (globálny rozsah), poradie načítania určuje
    index.html. Texty pre hráča sú v assets/i18n/sk.js (T.*).
 
    mechs/<id mecha>.glb    podvozok bez zbraní

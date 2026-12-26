@@ -172,6 +172,7 @@ function updateSky() {
   var byMoon = moonI > sunI, toLight = byMoon ? toMoon.scale(260) : toSun;
   sun.position.set(G.px + toLight.x, Math.max(toLight.y, 16) + 40, G.pz + toLight.z);
   sun.direction = toLight.scale(-1).normalize();
+  updateTreeShadows();
   sun.intensity = Math.max(0.03, Math.abs(sunI - moonI)); /* pri striedaní plynule cez tmu */
   sun.diffuse.copyFrom(byMoon ? moonCol : P.sun);
   sun.setEnabled(true);

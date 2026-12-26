@@ -45,7 +45,7 @@ function groundTextures() {
   }
   var N = 512, big = tileNoise(N, 8, 256, 0.72), px = new Uint8Array(N * N * 4), i, k, x, z;
   for (i = 0; i < N * N; i++) {
-    k = 1 + (big[i] - 0.5) * 0.9;
+    k = 1 + (big[i] - 0.5) * 0.45;
     px[i * 4] = clamp(170 * k, 0, 255); px[i * 4 + 1] = clamp(156 * k, 0, 255);
     px[i * 4 + 2] = clamp(132 * k, 0, 255); px[i * 4 + 3] = 255;
   }
@@ -64,9 +64,9 @@ function groundTextures() {
   px = new Uint8Array(N * N * 4);
   for (z = 0; z < N; z++) for (x = 0; x < N; x++) { /* R = svetlosť, A a G = sklon, B = drsnosť */
     i = z * N + x;
-    var nx = (h[z * N + (x + N - 1) % N] - h[z * N + (x + 1) % N]) * 2.2,
-        nz = (h[((z + N - 1) % N) * N + x] - h[((z + 1) % N) * N + x]) * 2.2, len = Math.hypot(nx, nz, 1);
-    px[i * 4] = clamp(127.5 + (h[i] - mean) * 190, 0, 255);
+    var nx = (h[z * N + (x + N - 1) % N] - h[z * N + (x + 1) % N]) * 1.7,
+        nz = (h[((z + N - 1) % N) * N + x] - h[((z + 1) % N) * N + x]) * 1.7, len = Math.hypot(nx, nz, 1);
+    px[i * 4] = clamp(127.5 + (h[i] - mean) * 130, 0, 255);
     px[i * 4 + 1] = 127.5 + nz / len * 127; px[i * 4 + 2] = 128; px[i * 4 + 3] = 127.5 + nx / len * 127;
   }
   return groundTex = { patches: patches, grain: tex(px, N) };
@@ -146,7 +146,7 @@ function buildWorld() {
   var pal = {
     grassA: [0.36, 0.51, 0.26], grassB: [0.28, 0.41, 0.20], meadow: [0.54, 0.65, 0.33],
     sandA: [0.85, 0.73, 0.47], sandB: [0.74, 0.60, 0.35], sandWet: [0.60, 0.50, 0.32],
-    snowA: [0.95, 0.96, 0.98], snowB: [0.78, 0.83, 0.90], snowRock: [0.42, 0.45, 0.50],
+    snowA: [1.22, 1.40, 1.72], snowB: [1.06, 1.24, 1.55], snowRock: [0.42, 0.45, 0.50],
     rockA: [0.43, 0.40, 0.37], rockB: [0.29, 0.27, 0.25], dirt: [0.49, 0.42, 0.26],
     forestFloor: [0.25, 0.35, 0.18], steppe: [0.56, 0.54, 0.31]
   };
@@ -380,7 +380,8 @@ function plantMat(name, hex) {
     return m;
   });
 }
-/* časť vzoriek kedysi padla na zakázané miesta; hustota lesa ostáva */
+/* časť pokusov kedysi padla na zakázané miesta (mesto, jazero, cesta) a strom
+   nevyrástol; dnes sa miesto nájde vždy, preto menej, nech je stromov ako predtým */
 var TREE_FILL = 0.88;
 function buildVegetation() {
   var leafMats = ["#63803e", "#708a48", "#58743a", "#7a8f4c"].map(function (hex, i) { return plantMat("leaf" + i, hex); });
@@ -420,8 +421,12 @@ function buildVegetation() {
       var gx = by.x + Math.sin(a) * gap, gz = by.z + Math.cos(a) * gap;
       if (treeFits(gx, gz) && !crowded(stand, gx, gz, 2.8 + spread * 0.35 * edge)) stand.push({ x: gx, z: gz });
     }
+    var main = { conifer: Math.floor(Math.random() * 3), broadleaf: Math.floor(Math.random() * (alone ? 3 : 2)) };
     stand.forEach(function (s, i) {
-      s.pine = pine; s.palm = spread > 1 || where === "grass";
+      s.kind = MAP.hot ? (spread > 1 || where === "grass" ? "palm" : "cactus")
+        : biomeAt(s.x, s.z, terrainH(s.x, s.z)) === "snow" || Math.random() < pine ? "conifer" : "broadleaf";
+      var models = TREE_MODELS[s.kind];
+      s.model = models[Math.random() < 0.85 ? main[s.kind] || 0 : Math.floor(Math.random() * models.length)];
       s.size = alone ? 1.05 + Math.random() * 0.55 : 0.75 + Math.random() * 0.85 * (1 - 0.45 * i / size);
       spots.push(s);
     });
@@ -444,7 +449,7 @@ function buildVegetation() {
     var sc = spot.size;
     grp.scaling.set(sc, sc, sc);
     var entry = { mesh: grp, x: x, z: z, hp: 22, maxHp: 22, type: "tree",
-      radius: 1.6 * sc, dead: false };
+      radius: 1.6 * sc, dead: false, kind: spot.kind, model: treeModelsReady && spot.model };
     function part(mesh, cast) {
       mesh.parent = grp; mesh.metadata = mesh.metadata || {};
       mesh.metadata.shootable = true; mesh.metadata.destRef = entry;
@@ -452,12 +457,18 @@ function buildVegetation() {
       mesh.receiveShadows = true;
       return mesh;
     }
-    if (MAP.hot && !spot.palm) {
+    if (entry.model) {
+      hangTreePart(spot.model + ".trunk", grp).metadata = { shootable: true, destRef: entry };
+      if (spot.kind !== "cactus")
+        hangTreePart(spot.model + (b === "snow" ? ".snow" : ".crown"), grp).metadata = { shootable: true, destRef: entry };
+      entry.snowy = b === "snow";
+      grp.getChildMeshes().forEach(function (m) { m.freezeWorldMatrix(); });
+    } else if (spot.kind === "cactus") {
       part(cyl(null, "cactusTrunk", 2.9, 0.48, 0.64, 0, 1.45, 0, cactusMat, 0, 0, 0, 9), true);
       part(cyl(null, "cactusArm", 1.25, 0.3, 0.3, .58, 2.0, 0, cactusMat, 0, 0, .45, 8), false);
       part(cyl(null, "cactusArmUp", .85, 0.3, 0.3, .92, 2.55, 0, cactusMat, 0, 0, 0, 8), false);
       part(cyl(null, "cactusArm2", 1.25, 0.3, 0.3, -.58, 2.0, 0, cactusMat, 0, 0, -.45, 8), false);
-    } else if (MAP.hot) {
+    } else if (spot.kind === "palm") {
       part(cyl(null, "palmTrunk", 3.4, 0.32, 0.52, 0, 1.7, 0, bark, 0, 0, .14, 8), true);
       for (var lf = 0; lf < 6; lf++) {
         var leaf = B.MeshBuilder.CreateCylinder("palmLeaf",
@@ -469,7 +480,7 @@ function buildVegetation() {
         leaf.parent = holder;
         leaf.metadata = { shootable: true, destRef: entry };
       }
-    } else if (Math.random() < spot.pine) {
+    } else if (spot.kind === "conifer") {
       var snowTop = b === "snow"; /* biele špičky len tam, kde je biela aj zem */
       var pc = pineMats[Math.floor(Math.random() * pineMats.length)];
       part(cyl(null, "trunk", 2.4, 0.52, 0.84, 0, 1.2, 0, bark, 0, 0, 0, 8), false);
@@ -493,14 +504,10 @@ function buildVegetation() {
           blob.material = lc;
           part(blob, bi === 0);
         });
-      if (b === "snow") {
-        var sn = B.MeshBuilder.CreateSphere("snowCap", { diameter: 2.0, segments: 10 }, scene);
-        sn.position.set(0, 4.7, 0); sn.scaling.y = .5; sn.material = snowMat;
-        part(sn, false);
-      }
     }
     G.destructibles.push(entry);
   });
+  treeShadowAt = null; /* nové stromy: tiene rozdeliť znova */
   /* kríky a trsy sú dekorácia, väčšina rastie pri stromoch; skaly zastavia strely aj mechy */
   var bushMats = [leafMats[0], leafMats[2],
     worldMat("dryBush", function (n) { return pbr(n, "#b59a5e", 0.95, 0); })];
@@ -514,6 +521,15 @@ function buildVegetation() {
     if (bh < 1.05 || bh > 10) continue;
     if (inCity(bx, bz, 4) || lakeQ(bx, bz) < 1.05 || routeDist(bx, bz) < 8) continue;
     var bb = biomeAt(bx, bz, bh);
+    if (treeModelsReady) { /* v suchu rastú holé konáre a šípky, inde všetky tri druhy */
+      var arid = bb === "sand" || bb === "dry", shrub = node(worldRoot, "bush", bx, bh - .05, bz);
+      var kind = TREE_MODELS.shrub[arid ? (!MAP.hot && Math.random() < 0.4 ? 2 : 1) : Math.floor(Math.random() * 3)];
+      shrub.rotation.y = Math.random() * 6.3; shrub.scaling.setAll(0.8 + Math.random() * 0.6);
+      hangTreePart(kind + ".trunk", shrub);
+      if (!arid || kind !== "shrub_02") hangTreePart(kind + ".crown", shrub);
+      shrub.getChildMeshes().forEach(function (m) { m.isPickable = false; m.freezeWorldMatrix(); });
+      continue;
+    }
     var bush = B.MeshBuilder.CreateSphere("bush", { diameter: 1.1 + Math.random() * 1.2, segments: 8 }, scene);
     bush.position.set(bx, bh + .35, bz); bush.scaling.y = .7; bush.rotation.y = Math.random() * 3;
     bush.material = bb === "sand" || bb === "dry" ? bushMats[2] : bushMats[bs % 2];
@@ -892,8 +908,16 @@ var TREE_FALLS = [
   { stump: 0.35, lift: 0.3, flat: 0.45 }
 ];
 /* peň s trieskami alebo koreňový bal; jeden mesh na strom */
-function treeStump(d, how, bark) {
-  var s = d.mesh.scaling.y, bits = [], i, a, r;
+function treeStump(d, how, bark, cut) {
+  var s = d.mesh.scaling.y, bits = [], i, a, r, m;
+  if (d.model) {
+    m = treeBrokenPart(d.model, cut);
+    m.isPickable = false; m.metadata = { shootable: false };
+    m.scaling.setAll(s);
+    if (d.kind === "palm" || d.kind === "cactus") { m.scaling.x *= 0.7; m.scaling.z *= 0.7; }
+    if (how.roots) m.position.y = -0.45 * s; /* spoj balu je v päte kmeňa */
+    return m;
+  }
   function bit(h, top, bottom, x, y, z, rx, rz, tess) {
     bits.push(cyl(null, "stump", h, top, bottom, x, y, z, how.roots ? MAT.hill : bark, rx, 0, rz, tess));
   }
@@ -912,7 +936,7 @@ function treeStump(d, how, bark) {
         Math.cos(a) * 0.2, -Math.sin(a) * 0.2, 5);
     }
   }
-  var m = B.Mesh.MergeMeshes(bits, true);
+  m = B.Mesh.MergeMeshes(bits, true);
   m.name = "stump"; m.isPickable = false; m.receiveShadows = true;
   m.metadata = { shootable: false };
   m.scaling.setAll(s);
@@ -928,8 +952,10 @@ function fallTree(d, fx, fz) {
   G.treeFall = ((G.treeFall || 0) + 1 + Math.floor(Math.random() * 4)) % TREE_FALLS.length;
   var how = TREE_FALLS[G.treeFall], grp = d.mesh, s = grp.scaling.y, t0 = performance.now();
   var kids = grp.getChildren(null, true), trunk = kids[0];
-  if (how.split && trunk.name === "cactusTrunk") how = TREE_FALLS[0]; /* kaktus korunu nemá */
-  var L = (how.snap ? 4.6 : 6) * s, h0 = terrainH(d.x, d.z), rise = Math.max(
+  if (how.split && d.kind === "cactus") how = TREE_FALLS[0]; /* kaktus korunu nemá */
+  /* výška, v ktorej sa kmeň oddelil; starý strom z valcov sa láme len nad pahýľom */
+  var cut = how.snap ? how.lift : d.model && !how.roots ? STUMP_CUT : 0;
+  var L = (d.model ? treeHeight[d.model] * 0.8 - cut : how.snap ? 4.6 : 6) * s, h0 = terrainH(d.x, d.z), rise = Math.max(
     terrainH(d.x + fx * L, d.z + fz * L) - h0, 2 * (terrainH(d.x + fx * L / 2, d.z + fz * L / 2) - h0));
   /* koruna drží kmeň trochu nad zemou; zlomený vo výške vrcholom klesá */
   var lying = Math.PI / 2 - Math.atan2(rise, L)
@@ -938,22 +964,29 @@ function fallTree(d, fx, fz) {
   var foot = node(worldRoot, "fallen", d.x, h0, d.z);
   foot.rotation.y = dir;
   grp.parent = foot; grp.position.set(0, 0, 0); grp.rotation.y -= dir;
-  var len = 2 * trunk.position.y, crown = null;
-  var stump = treeStump(d, how, trunk.material);
+  var len = d.model ? treeHeight[d.model] * 0.5 : 2 * trunk.position.y, crown = null;
+  var stump = treeStump(d, how, trunk.material, cut);
   if (how.roots) stump.parent = foot;
   else { stump.parent = worldRoot; stump.position.set(d.x, h0, d.z); }
-  if (how.snap) { /* spodok kmeňa ostal stáť */
+  if (d.model) { /* spodok kmeňa ostal stáť ako peň */
+    kids.forEach(function (m) { m.dispose(); });
+    kids = [hangTreePart(d.model + ".trunk", grp, cut)];
+    if (d.kind !== "cactus") kids.push(hangTreePart(d.model + (d.snowy ? ".snow" : ".crown"), grp, cut));
+    d.stump = stump;
+  } else if (how.snap) { /* spodok kmeňa ostal stáť */
     kids.forEach(function (m) { m.position.y -= how.lift; });
     trunk.scaling.y = (len - how.lift) / len; trunk.position.y = (len - how.lift) / 2;
-  } else if (how.split) {
+  }
+  if (how.split) {
     crown = node(grp, "crown", 0, len, 0);
     kids.slice(1).forEach(function (m) { m.parent = crown; m.position.y -= len; });
   }
+  if (d.model) castTree(d, Math.hypot(d.x - G.px, d.z - G.pz) < 115);
   G.anims.push(function () {
     var k = Math.min(1, (performance.now() - t0) / 700), e = k * k;
     foot.rotation.x = e * lying;
     foot.scaling.z = 1 - e * (1 - (how.flat || 1));
-    foot.position.y = h0 + (how.snap ? 1 : k) * how.lift * s;
+    foot.position.y = h0 + (cut + k * (how.lift - cut)) * s;
     if (crown) { crown.position.y = len + e * how.split; crown.rotation.set(0.3 * e, 0, 0.4 * e); }
     if (k < 1) return true;
     foot.computeWorldMatrix(true);

@@ -69,7 +69,7 @@ try { sun.autoUpdateExtends = false; sun.orthoLeft = -95; sun.orthoRight = 95; s
 shadows.usePercentageCloserFiltering = true;
 shadows.filteringQuality = window.innerWidth < 900 ? B.ShadowGenerator.QUALITY_LOW : B.ShadowGenerator.QUALITY_MEDIUM;
 shadows.bias = 0.0006; shadows.normalBias = 0.02;
-shadows.setDarkness(0.35);
+shadows.setDarkness(0.1);
 
 /* camera-side fill so the side facing the player (incl. the mech's front,
    which the sun never reaches) never falls into a black silhouette;
