@@ -77,9 +77,10 @@ function aimRange(from, dir) {
   return 0; /* do neba */
 }
 /* Vzdialenosť bodu zameriavača: najbližší priesečník mieridla
-   s terénom, budovou, stromom alebo mechom (valec okolo trupu).
-   Analyticky, bez pickWithRay — volá sa každý frame pre HUD aj pri
-   každom výstrele pre konvergenciu, výsledok sa cachuje na frame. */
+   s terénom, budovou, stromom alebo mechom. Mech sa meria presne podľa
+   dielov (mechHit): zbrane v rukách trčia mimo trupu a lúče by sa inak
+   zbiehali až na zemi za ním. Volá sa každý frame pre HUD aj pri každom
+   výstrele pre konvergenciu, výsledok sa cachuje na frame. */
 var frameNo = 0, aimCache = { f: -1, d: 320, p: null, sky: false };
 function rayCylDist(from, dir, cx, cz, r, y0, y1) {
   var ox = from.x - cx, oz = from.z - cz;
@@ -102,8 +103,15 @@ function aimDist() {
   var land = aimRange(from, dir), best = clamp(land || 320, 4, AIM_MAX);
   G.enemies.forEach(function (e) {
     if (e.dead) return;
-    var gy = mechBaseY(e.x, e.z, e.esc);
-    var t = rayCylDist(from, dir, e.x, e.z, 2.0 * (e.esc || 1),
+    var gy = mechBaseY(e.x, e.z, e.esc), esc = e.esc || 1;
+    var ex = e.x - from.x, ez = e.z - from.z, flat = Math.hypot(dir.x, dir.z) || 1;
+    if (Math.abs(ex * dir.z - ez * dir.x) / flat < (4.2 * esc + (e.fallen ? e.barTop : 0))
+        && ex * dir.x + ez * dir.z > -4 * esc) {
+      var mh = mechHit(e.ref, from, dir, best);
+      if (mh) { best = Math.max(1, mh.point.subtract(from).length()); return; }
+    }
+    /* mieridlo medzi nohami či pod rukou: zbiehať sa pri trupe */
+    var t = rayCylDist(from, dir, e.x, e.z, 2.0 * esc,
       gy - 0.5, gy + (e.fallen ? 3.2 : e.barTop + 0.4));
     if (t && t < best) best = t;
   });
@@ -117,7 +125,7 @@ function aimDist() {
     if (d.dead || d.type !== "tree") return;
     var gy = terrainH(d.x, d.z);
     var t = rayCylDist(from, dir, d.x, d.z, Math.max(0.7, d.radius * 0.55),
-      gy - 0.5, gy + 7);
+      gy - 0.5, gy + d.top);
     if (t && t < best) best = t;
   });
   /* budovy: pochod po lúči + bisekcia na stenu (ďaleký bod hrubším
@@ -318,6 +326,9 @@ function fireWeapon(idx) {
   var mt = G.mech.mounts[idx], reach = mt.reach || 1, range = weaponRange(key, mt);
   var aimP = aimPointVec();
   if (aimCache.sky) { var sky = aimRay(); aimP = sky.from.add(sky.dir.scale(range)); }
+  /* cieľ bližšie než ústie (hlaveň opretá o mecha): strela vyjde pred ním */
+  var sight = aimRay().dir, lead = B.Vector3.Dot(aimP.subtract(from), sight);
+  if (lead < 1) from = from.add(sight.scale(lead - 1));
   var dir = aimP.subtract(from);
   dir = dir.length() > 0.5 ? dir.normalize() : aimDirVec();
   if (w.arc) dir = elevDir(Math.atan2(dir.x, dir.z), shotElev(key, from, aimP, reach));
@@ -455,7 +466,6 @@ function collectProjNear(p, reach) {
   G.destructibles.forEach(function (d) {
     if (d.dead) return;
     var tree = d.type === "tree";
-    if (tree && p.fromEnemy) return; /* nepriateľské strely stromy nezastavia */
     var dx = d.x - x, dz = d.z - z;
     var r = reach + (tree ? d.radius : (d.w + d.d) / 2 + 1);
     if (dx * dx + dz * dz > r * r) return;
@@ -532,6 +542,13 @@ function projMechHit(p, ref, reach) {
   var dir = p.vel.clone().normalize();
   return mechHit(ref, p.mesh.position.subtract(dir), dir, reach * 2 + 1);
 }
+/* Raketa pod minimálnym dosahom: hlavica ešte nie je odistená, o pancier
+   sa len rozbije, bez výbuchu a bez škody. Trafený o strelcovi vie. */
+function dudHit(at, e) {
+  explodeFx(at.x, at.y, at.z, .3, false);
+  sndEnemyImpact(at, "mg", "torso", false, 2, null);
+  if (e) enemyCombat(e, true);
+}
 /* Zásah strely v jej aktuálnom bode: spôsobí škodu a vráti true, keď
    strela končí. Okolie jej pripraví collectProjNear(). */
 function projectileHit(p) {
@@ -571,38 +588,43 @@ function projectileHit(p) {
     } else explodeFx(pp.x, ph + .4, pp.z, .3, false);
   }
   if (!hit && !p.fromEnemy) {
-    if (pArmed) {
-      for (var ei = 0; ei < G.enemies.length; ei++) {
-        var e2 = G.enemies[ei], hitE = false;
-        var reach2 = 4.2 * e2.esc + (e2.fallen ? e2.barTop : 0);
-        if (Math.hypot(e2.x - pp.x, e2.z - pp.z) > reach2) continue;
-        var eb2 = terrainH(e2.x, e2.z);
-        if (pp.y < eb2 + e2.barTop * 1.25 && (p.passed || (p.passed = [])).indexOf(e2) < 0) {
-          p.passed.push(e2);
-          var mh2 = projMechHit(p, e2.ref, reach2);
-          if (mh2) { damageEnemy(e2, p.dmg, mh2.point, null, wKey, mh2.meta); hit = true; break; }
+    for (var ei = 0; ei < G.enemies.length; ei++) {
+      var e2 = G.enemies[ei], hitE = false;
+      var reach2 = 4.2 * e2.esc + (e2.fallen ? e2.barTop : 0);
+      if (Math.hypot(e2.x - pp.x, e2.z - pp.z) > reach2) continue;
+      var eb2 = terrainH(e2.x, e2.z);
+      if (pp.y < eb2 + e2.barTop * 1.25 && (p.passed || (p.passed = [])).indexOf(e2) < 0) {
+        p.passed.push(e2);
+        var mh2 = projMechHit(p, e2.ref, reach2);
+        if (mh2) {
+          if (pArmed) damageEnemy(e2, p.dmg, mh2.point, null, wKey, mh2.meta); else dudHit(mh2.point, e2);
+          hit = true; break;
         }
-        if (e2.fallen && e2.ref.fall) {
-          var fx2 = e2.x + e2.ref.fall.dir.x * e2.barTop * .8,
-              fz2 = e2.z + e2.ref.fall.dir.z * e2.barTop * .8;
-          var abx = fx2 - e2.x, abz = fz2 - e2.z;
-          var tt = clamp(((pp.x - e2.x) * abx + (pp.z - e2.z) * abz) /
-            Math.max(.01, abx * abx + abz * abz), 0, 1);
-          hitE = Math.hypot(pp.x - (e2.x + abx * tt), pp.z - (e2.z + abz * tt)) < 2.6 &&
-            pp.y > eb2 - .4 && pp.y < eb2 + 3.2;
-        } else {
-          hitE = Math.hypot(e2.x - pp.x, e2.z - pp.z) < 2.9 &&
-            pp.y > eb2 - .4 && pp.y < eb2 + e2.barTop + .5;
-        }
-        if (hitE) { damageEnemy(e2, p.dmg, pp.clone(), null, wKey); hit = true; break; }
+      }
+      if (e2.fallen && e2.ref.fall) {
+        var fx2 = e2.x + e2.ref.fall.dir.x * e2.barTop * .8,
+            fz2 = e2.z + e2.ref.fall.dir.z * e2.barTop * .8;
+        var abx = fx2 - e2.x, abz = fz2 - e2.z;
+        var tt = clamp(((pp.x - e2.x) * abx + (pp.z - e2.z) * abz) /
+          Math.max(.01, abx * abx + abz * abz), 0, 1);
+        hitE = Math.hypot(pp.x - (e2.x + abx * tt), pp.z - (e2.z + abz * tt)) < 2.6 &&
+          pp.y > eb2 - .4 && pp.y < eb2 + 3.2;
+      } else {
+        hitE = Math.hypot(e2.x - pp.x, e2.z - pp.z) < 2.9 &&
+          pp.y > eb2 - .4 && pp.y < eb2 + e2.barTop + .5;
+      }
+      if (hitE) {
+        if (pArmed) damageEnemy(e2, p.dmg, pp.clone(), null, wKey); else dudHit(pp, e2);
+        hit = true; break;
       }
     }
-    if (!hit && pArmed) {
+    if (!hit) {
       for (var vi2 = 0; vi2 < (G.convoy || []).length; vi2++) {
         var vv = G.convoy[vi2];
         if (!vv.dead && Math.hypot(vv.x - pp.x, vv.z - pp.z) < 3.4 &&
             pp.y > terrainH(vv.x, vv.z) - .4 && pp.y < terrainH(vv.x, vv.z) + 4.4) {
-          damageConvoy(vv, p.dmg, true, pp.clone()); hit = true; break;
+          if (pArmed) damageConvoy(vv, p.dmg, true, pp.clone()); else dudHit(pp);
+          hit = true; break;
         }
       }
     }
@@ -612,18 +634,6 @@ function projectileHit(p) {
         if (pArmed) damageObject(bd, p.dmg, pp);
         explodeFx(pp.x, pp.y, pp.z, pArmed ? .5 : .3, false);
         hit = true;
-      }
-    }
-    if (!hit) {
-      for (var di = 0; di < projNear.trees.length; di++) {
-        var d2 = projNear.trees[di];
-        if (!d2.dead &&
-            Math.hypot(d2.x - pp.x, d2.z - pp.z) < d2.radius &&
-            pp.y < terrainH(d2.x, d2.z) + 7) {
-          if (pArmed) damageObject(d2, p.dmg, pp);
-          explodeFx(pp.x, pp.y, pp.z, pArmed ? .5 : .3, false);
-          hit = true; break;
-        }
       }
     }
     if (!hit && pArmed) {
@@ -636,6 +646,16 @@ function projectileHit(p) {
           hit = true; break;
         }
       }
+    }
+  }
+  /* stromy zastavia strely oboch strán */
+  for (var di = 0; di < projNear.trees.length && !hit; di++) {
+    var d2 = projNear.trees[di];
+    if (!d2.dead && Math.hypot(d2.x - pp.x, d2.z - pp.z) < d2.radius && pp.y < terrainH(d2.x, d2.z) + d2.top) {
+      if (pArmed) damageObject(d2, p.dmg, pp, p.fromEnemy);
+      if (p.fromEnemy) sndNearImpact(pp, wKey);
+      explodeFx(pp.x, pp.y, pp.z, pArmed ? .5 : .3, false);
+      hit = true;
     }
   }
   if (!hit && p.fromEnemy && projNear.building) {
@@ -664,8 +684,10 @@ function projectileHit(p) {
     }
     if (mhP || (toYou < 3.4 && pp.y < topP && pp.y > terrainH(G.px, G.pz) - .4)) {
       var at = mhP ? mhP.point : pp.clone();
-      damagePlayer(p.dmg, p.ox, p.oz, wKey, p.level || 0, at, p.attacker, false, mhP && mhP.meta);
-      explodeFx(at.x, at.y, at.z, .5, false);
+      if (pArmed) {
+        damagePlayer(p.dmg, p.ox, p.oz, wKey, p.level || 0, at, p.attacker, false, mhP && mhP.meta);
+        explodeFx(at.x, at.y, at.z, .5, false);
+      } else dudHit(at);
       hit = true;
     }
   }

@@ -917,9 +917,10 @@ function enemyFire(e, dist) {
     var perp = along > 0 ? toP.subtract(dir.scale(along)).length() : 999;
     var blocked = segmentBuilding(from.x, from.z, G.px, G.pz)
       || (hit && hit.pickedMesh.name === "rock" && hit.distance < along); /* kameň kryje ako pred strelou */
+    var tree = hit && hit.distance < along && (hit.pickedMesh.metadata || {}).destRef;
+    if (tree && tree.type === "tree") { blocked = true; damageObject(tree, enemyWeaponDmg(e, wp, WEAPONS.laser.dmg), end, true); }
     var pHit = (dist < 45 ? 0.55 : dist < 100 ? 0.42 : dist < 180 ? 0.34 : dist < 260 ? 0.27 : 0.22) + (e.ai ? e.ai.pHitAdd : 0)
-      + (e.strat ? e.strat.pHitAdd : 0) + (e.pilotMatch ? 0.03 : 0)
-      - (e.coverW || 0) * 0.05; /* stromy kryjú aj pred laserom */
+      + (e.strat ? e.strat.pHitAdd : 0) + (e.pilotMatch ? 0.03 : 0);
     if (groundPace(G) > 6) pHit -= 0.12;
     if (G.crouchAmt > 0.5) pHit -= 0.08; /* čupiaci mech = menší profil */
     pHit = clamp(pHit, 0.05, 0.85) * blind; /* slepý v noci trafí laserom polovične */

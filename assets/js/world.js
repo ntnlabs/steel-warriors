@@ -450,6 +450,7 @@ function buildVegetation() {
     grp.scaling.set(sc, sc, sc);
     var entry = { mesh: grp, x: x, z: z, hp: 22, maxHp: 22, type: "tree",
       radius: 1.6 * sc, dead: false, kind: spot.kind, model: treeModelsReady && spot.model };
+    entry.top = entry.model ? treeHeight[entry.model] * sc : 7; /* po vrchol zastaví strelu */
     function part(mesh, cast) {
       mesh.parent = grp; mesh.metadata = mesh.metadata || {};
       mesh.metadata.shootable = true; mesh.metadata.destRef = entry;
@@ -862,7 +863,7 @@ function damageObject(d, dmg, point, byEnemy, attacker) {
     d.dead = true;
     if (d.type === "tree") {
       G.treesDestroyed++;
-      addScore(5);
+      if (!byEnemy) addScore(5);
       explodeFx(d.x, terrainH(d.x, d.z) + 2, d.z, 1.1, false, 9);
       fallTree(d);
     } else {
@@ -1021,7 +1022,7 @@ function blastTrees(at, dmg, byPlayer) {
   G.destructibles.forEach(function (d) {
     if (d.dead || d.type !== "tree") return;
     var dx = d.x - at.x, dz = d.z - at.z, dist = Math.hypot(dx, dz);
-    if (dist > 6.5 || at.y > terrainH(d.x, d.z) + 9) return;
+    if (dist > 6.5 || at.y > terrainH(d.x, d.z) + d.top + 2) return;
     d.hp -= dmg * 3.2 * Math.min(1, 1 - (dist - 1.5) / 5);
     if (d.hp <= 0) ramTree(d, dx, dz, byPlayer);
   });
