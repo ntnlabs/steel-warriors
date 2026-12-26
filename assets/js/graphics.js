@@ -823,6 +823,10 @@ function waterSpeedMul(x, z, scale) {
   var full = Math.min(0.95, Math.max(0.6, 0.38 + 0.42 * sc));
   return 1 - (1 - full) * depthFrac;
 }
+/* Zrúcanina domu je prejazdná, ale v sutinách ide každý mech (hráč aj
+   nepriateľ) o štvrtinu pomalšie. */
+var RUIN_SPEED = 0.75;
+function ruinSpeedMul(x, z) { return buildingBlock(x, z, 1, true) ? RUIN_SPEED : 1; }
 /* Svah spomaľuje do kopca a pomáha z kopca — symetricky pre hráča
    aj nepriateľov. grade = stúpanie v smere pohybu (1 = 45°). */
 function slopeSpeedMul(x,z,dirX,dirZ){
@@ -842,8 +846,9 @@ function biomeAt(x,z,h){
   return "grass";
 }
 function toLocal(d,x,z){ var rot=d.mesh.rotation.y||0, c=Math.cos(rot), s=Math.sin(rot), dx=x-d.x, dz=z-d.z; return [dx*c-dz*s, dx*s+dz*c]; }
-function buildingBlock(x,z,pad){
-  for(var i=0;i<G.destructibles.length;i++){ var d=G.destructibles[i]; if(d.dead||d.type!=="building")continue;
+/* budova (ruin = zrúcanina), ktorej pôdorys rozšírený o pad kryje bod */
+function buildingBlock(x,z,pad,ruin){
+  for(var i=0;i<G.destructibles.length;i++){ var d=G.destructibles[i]; if(d.type!=="building"||!!d.dead!==!!ruin)continue;
     if(Math.hypot(x-d.x,z-d.z)>Math.hypot(d.w,d.d)/2+pad+1.5)continue;
     var l=toLocal(d,x,z);
     if(Math.abs(l[0])<d.w/2+pad&&Math.abs(l[1])<d.d/2+pad)return d;
