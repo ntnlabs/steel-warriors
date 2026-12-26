@@ -154,9 +154,16 @@ function updateSky() {
   if (sunFlare) {
     sunFlare.dir.copyFromFloats(Math.cos(sunA) * 0.82, elev, -0.42).normalize();
     sunFlare.tint.copyFrom(P.sun);
-    sunFlare.power = clamp(elev * 8, 0, 1) * (1 - mist) * (hz.fog < 1 ? 1 : 0.75);
+    sunFlare.power = clamp(elev * 8, 0, 1) * (1 - mist) * (hz.fog < 1 ? 1 : 0.75)
+      * (1 - cloudAt(sunFlare.dir)); /* oblak pred slnkom odlesky zhasne */
   }
   if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
+  /* oblaky: cez deň biele, na úsvite a súmraku do farby slnka, v noci ich
+     vidno len v svetle mesiaca */
+  var day = clamp(elev * 3 + 0.8, 0, 1), cloudLit = B.Color3.Lerp(P.sun, new B.Color3(1, 1, 1), 0.25 + 0.6 * dayF)
+    .scale(0.95 * day).add(moonCol.scale(moonI * 0.16));
+  lightClouds(cloudLit, B.Color3.Lerp(mid, P.fog, 0.6).scale(0.35 + 0.35 * dayF), mid,
+    moonI > sunI ? toMoon : new B.Vector3(Math.cos(sunA) * 0.82, elev, -0.42).normalize());
   scene.fogColor.copyFrom(fogCol.toGammaSpace());
   scene.fogDensity = (0.0018 - dayF * 0.0005) * hz.fog; /* večer a v noci hustejší, ale mech na 450 m vidno (okrem hmly) */
   scene.clearColor = new B.Color4(bot.r, bot.g, bot.b, 1);
@@ -176,7 +183,6 @@ function updateSky() {
   scene.ambientColor.set(0.03 + dayF * 0.41, 0.03 + dayF * 0.37, 0.035 + dayF * 0.325);
   if (renderPipe) renderPipe.imageProcessing.exposure = 0.8 + dayF * 0.24;
   if (starMesh) starMesh.material.alpha = clamp(-elev * 2.4 - 0.05, 0, 0.95) * (1 - mist);
-  if (cloudGroup) cloudGroup.userData.mat.alpha = (0.06 + dayF * 0.16) * (1 - mist);
   if (waterMat) {
     waterMat.setVector3("sunDir", toLight.clone().normalize());
     /* odlesk zhasne, keď je slnko pod obzorom, a s mesiacom zase nabehne */

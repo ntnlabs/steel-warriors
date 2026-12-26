@@ -9,7 +9,7 @@
    Rozloženie určuje MAP (veľkosť, jazero, mesto, vrch, púšť, hrebene,
    lesy), grafika je z laboratória: PBR materiály s procedurálnymi
    textúrami, shader voda, tiene a Havok props. */
-var worldRoot = null, terrainMesh = null, waterMesh = null, waterMat = null, cloudGroup = null;
+var worldRoot = null, terrainMesh = null, waterMesh = null, waterMat = null;
 var starMesh = null, moonMesh = null, worldAggs = [];
 
 /* Materiály sveta majú dva režimy, aby sa pri reštarte misie nehromadili:
@@ -264,24 +264,7 @@ function buildWorld() {
     hill.material = hillMat; hill.isPickable = false; hill.parent = worldRoot;
     hill.freezeWorldMatrix();
   }
-  cloudGroup = node(worldRoot, "clouds", 0, 0, 0);
-  var cloudMat = ownWorldMat(new B.StandardMaterial("cloudMat", scene));
-  cloudMat.diffuseColor = new B.Color3(1, 1, 1);
-  cloudMat.emissiveColor = new B.Color3(0.85, 0.87, 0.9);
-  cloudMat.alpha = 0.2; cloudMat.disableLighting = true;
-  cloudGroup.userData = { mat: cloudMat };
-  for (i = 0; i < (IS_MOBILE ? 7 : 12); i++) {
-    var cl = node(cloudGroup, "cloud", (Math.random() * 2 - 1) * (MAP.w / 2 + 160),
-      78 + Math.random() * 36, (Math.random() * 2 - 1) * (MAP.d / 2 + 160));
-    var n = 3 + Math.floor(Math.random() * 3);
-    for (var cj = 0; cj < n; cj++) {
-      var cm = box(cl, "cloudBox", 16 + Math.random() * 24, 2.0 + Math.random() * 1.6,
-        8 + Math.random() * 9, (Math.random() - .5) * 28, (Math.random() - .5) * 1.6,
-        (Math.random() - .5) * 11, cloudMat);
-      cm.isPickable = false; shadows.removeShadowCaster(cm);
-    }
-    cl.userData = { v: .55 + Math.random() * .8 };
-  }
+  resetClouds();
   var starMat = ownWorldMat(new B.StandardMaterial("starMat", scene));
   starMat.emissiveColor = new B.Color3(1, 1, 1);
   starMat.diffuseColor = new B.Color3(0, 0, 0);
@@ -289,6 +272,7 @@ function buildWorld() {
   starMat.fogEnabled = false; /* hviezdy a mesiac sú za oparom, inak by v ňom stmavli */
   starMesh = B.MeshBuilder.CreateSphere("star", { diameter: 1.7, segments: 6 }, scene);
   starMesh.material = starMat; starMesh.isPickable = false; starMesh.parent = skyDome;
+  starMesh.alphaIndex = 0; /* pod oblakmi */
   for (i = 0; i < 420; i++) {
     var sa = Math.random() * Math.PI * 2, se = Math.random() * Math.PI * .46 + 0.06;
     var mtx = B.Matrix.Translation(Math.cos(sa) * Math.cos(se) * 720,
@@ -308,10 +292,10 @@ function buildWorld() {
    spln (4 z 30), okolo dňa 0 je nov. lag = o koľko mesiac zaostáva za
    slnkom na oblohe: spln vychádza pri západe slnka, prvá štvrť vtedy už
    stojí vysoko a okolo polnoci zapadne. light = podiel svetla splnu.
-   Deň sa dá určiť aj napevno: index.html?mesiac=14 */
+   V testovacej verzii sa deň dá určiť napevno: ?mesiac=14 */
 function buildMoon() {
-  var day = /[?&]mesiac=(\d+)/.exec(location.search);
-  day = day ? day[1] % 30 : Math.floor(Math.random() * 30);
+  var day = parseInt(testParam("mesiac"), 10);
+  day = day >= 0 ? day % 30 : Math.floor(Math.random() * 30);
   var lag = (day + 0.5) / 30 * Math.PI * 2;
   var edge = day >= 13 && day <= 16 ? -1 : Math.cos(lag); /* hranica tieňa: 1 nov, -1 spln */
   var mat = new B.StandardMaterial("moonMat", scene);
@@ -330,6 +314,7 @@ function buildMoon() {
   moonMesh = new B.Mesh("moon", scene);
   shape.applyToMesh(moonMesh);
   moonMesh.material = mat; moonMesh.isPickable = false; moonMesh.parent = skyDome;
+  moonMesh.alphaIndex = 1; /* nad hviezdami, pod oblakmi */
   moonMesh.userData = { lag: lag, light: Math.pow((1 - edge) / 2, 1.5) };
 }
 
@@ -946,7 +931,8 @@ function cleanupWorld() {
   if (starMesh) starMesh.dispose(false, true);
   if (moonMesh) moonMesh.dispose(false, true);
   waterMat = null;
-  terrainMesh = null; waterMesh = null; cloudGroup = null;
+  terrainMesh = null; waterMesh = null;
   starMesh = null; moonMesh = null;
+  cloudDome.setEnabled(false);
   sunFlare.power = 0; updateSunFlare(0); /* v hangári slnko nesvieti */
 }

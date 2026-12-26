@@ -74,11 +74,18 @@ v `assets/js/mech-models.js`. Pravidlá pre `.glb` (mená kĺbov, úchyt a
 
 - Id mechov: `locust`, `jenner`, `wolverine`, `battlemaster`, `catapult`.
 - Id zbraní: `ac10`, `laser`, `srm`, `lrm`, `ppc`, `mg`.
-- Starý vzhľad na porovnanie: `http://localhost:8000/?stary`
-- Deň mesačného cyklu napevno (0 nov, 7 prvá štvrť, 14 spln): `http://localhost:8000/?mesiac=14`
-- Počasie napevno (0 jasno, 1 bežný opar, 2 hmla): `http://localhost:8000/?opar=2`
 - Čo model nemá alebo sa nenačíta (chýba súbor, otvorenie cez file://),
   postaví hra po starom z kociek a beží ďalej.
+
+## Testovacia a ostrá verzia
+
+Jediný vypínač je `TEST_BUILD` na začiatku `assets/js/data.js`. Pred vydaním
+sa prepne na `false`: tým sa zamknú mechy, ktoré si hráč musí získať, a adresa
+stránky prestane hru ovplyvňovať. Kým je `true`, fungujú:
+
+- `?stary` — starý vzhľad na porovnanie
+- `?mesiac=14` — deň mesačného cyklu (0 nov, 7 prvá štvrť, 14 spln)
+- `?opar=2` — počasie (0 jasno, 1 bežný opar, 2 hmla)
 
 ## Preklad
 

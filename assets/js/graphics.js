@@ -508,6 +508,96 @@ var skyDome = null;
   dome.isPickable = false; skyDome = dome; dome.fogEnabled = false;
 })();
 
+/* ---------- oblaky ----------
+   Priehľadná kupola pred slnkom, mesiacom a hviezdami. Tvar dáva šum
+   v textúre premietnutý na rovinu nad hlavou; ten istý šum číta aj
+   cloudAt(), aby odlesky slnka vedeli, že je pred ním oblak. */
+var cloudDome = null, cloudMat = null;
+var CLOUD_N = 512, cloudNoise = null;
+var clouds = { cover: 0, x: 0, z: 0 }; /* podiel oblohy a posun vetrom */
+(function buildClouds() {
+  var N = CLOUD_N, sum = new Float32Array(N * N), amp = 1, i, x, z;
+  for (var cells = 4; cells <= 128; cells *= 2, amp *= 0.52) { /* oktávy, bez švu na okraji */
+    var grid = new Float32Array(cells * cells), step = cells / N;
+    for (i = 0; i < grid.length; i++) grid[i] = Math.random();
+    for (z = 0; z < N; z++) {
+      var gz = z * step, z0 = Math.floor(gz), fz = gz - z0, z1 = (z0 + 1) % cells;
+      fz = fz * fz * (3 - 2 * fz);
+      for (x = 0; x < N; x++) {
+        var gx = x * step, x0 = Math.floor(gx), fx = gx - x0, x1 = (x0 + 1) % cells;
+        fx = fx * fx * (3 - 2 * fx);
+        var a = grid[z0 * cells + x0], b = grid[z0 * cells + x1], c = grid[z1 * cells + x0], d = grid[z1 * cells + x1];
+        sum[z * N + x] += amp * (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz);
+      }
+    }
+  }
+  /* podľa poradia: hodnota = podiel miest s nižším šumom, takže cover
+     naozaj znamená, akú časť oblohy oblaky zakryjú */
+  var order = Float32Array.from(sum).sort(), px = new Uint8Array(N * N * 4);
+  cloudNoise = new Uint8Array(N * N);
+  for (i = 0; i < sum.length; i++) {
+    var lo = 0, hi = order.length;
+    while (lo < hi) { var m = (lo + hi) >> 1; if (order[m] < sum[i]) lo = m + 1; else hi = m; }
+    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = cloudNoise[i] = Math.round(lo / order.length * 255);
+    px[i * 4 + 3] = 255;
+  }
+  var tex = B.RawTexture.CreateRGBATexture(px, N, N, scene, true, false, B.Texture.TRILINEAR_SAMPLINGMODE);
+  tex.wrapU = tex.wrapV = B.Texture.WRAP_ADDRESSMODE;
+
+  cloudMat = new B.ShaderMaterial("cloudMat", scene, {
+    vertexSource: "precision highp float; attribute vec3 position; uniform mat4 worldViewProjection; varying vec3 vP;" +
+      "void main(){ vP=position; gl_Position=(worldViewProjection*vec4(position,1.0)).xyww; }",
+    fragmentSource: "precision highp float; varying vec3 vP; uniform sampler2D noise; uniform vec2 wind; uniform float cover;" +
+      "uniform vec3 lit; uniform vec3 shade; uniform vec3 sky; uniform vec3 lightDir;" +
+      "void main(){ vec3 d=normalize(vP); if(d.y<0.015) discard;" +
+      " vec2 uv=d.xz/(d.y+0.14)*0.2+wind;" +
+      " float big=texture2D(noise,uv).r, fine=texture2D(noise,uv*3.7+wind*0.6).r;" +
+      " float n=big*0.84+fine*0.16;" +
+      " float a=smoothstep(1.0-cover,1.0-cover+0.3,n);" +
+      /* svetlejšia strana k svetlu, hrubý stred tmavší, okraj proti svetlu žiari */
+      " float toward=texture2D(noise,uv+lightDir.xz*0.028).r;" +
+      " float l=clamp(0.72+(big-toward)*2.2-a*0.3+fine*0.16,0.0,1.0);" +
+      " float s=max(dot(d,lightDir),0.0);" +
+      " vec3 c=mix(shade,lit,l)+lit*pow(s,14.0)*(1.0-a)*0.45;" +
+      " float far=smoothstep(0.015,0.3,d.y);" +
+      " gl_FragColor=vec4(mix(sky,c,0.35+0.65*far),a*far*0.94); }"
+  }, { attributes: ["position"], samplers: ["noise"], needAlphaBlending: true,
+       uniforms: ["worldViewProjection", "wind", "cover", "lit", "shade", "sky", "lightDir"] });
+  cloudMat.setTexture("noise", tex);
+  cloudMat.disableDepthWrite = true;
+  cloudDome = B.MeshBuilder.CreateSphere("clouds", { diameter: 1690, segments: 24, sideOrientation: B.Mesh.BACKSIDE }, scene);
+  cloudDome.material = cloudMat; cloudDome.parent = skyDome;
+  cloudDome.isPickable = false; cloudDome.alphaIndex = 2; /* po hviezdach a mesiaci, pred ostatnými priehľadnými */
+  cloudDome.setEnabled(false);
+})();
+function resetClouds() { /* nová misia: oblačnosť podľa počasia, iný kus oblohy */
+  var r = hazeNow().clouds;
+  clouds.cover = r[0] + Math.random() * (r[1] - r[0]);
+  clouds.x = Math.random(); clouds.z = Math.random();
+  cloudDome.setEnabled(clouds.cover > 0);
+}
+function moveClouds(dt) {
+  clouds.x += dt * 0.0011; clouds.z += dt * 0.0004;
+  cloudMat.setVector2("wind", new B.Vector2(clouds.x, clouds.z));
+}
+function lightClouds(lit, shade, sky, lightDir) {
+  cloudMat.setFloat("cover", clouds.cover);
+  cloudMat.setColor3("lit", lit); cloudMat.setColor3("shade", shade);
+  cloudMat.setColor3("sky", sky); cloudMat.setVector3("lightDir", lightDir);
+  moveClouds(0);
+}
+function cloudAt(d) { /* ako husto je zakrytý smer d (0..1), rovnako ako v shaderi */
+  if (!clouds.cover || d.y < 0.015) return 0;
+  function at(u, v) {
+    var N = CLOUD_N, x = Math.floor((u - Math.floor(u)) * N) % N, z = Math.floor((v - Math.floor(v)) * N) % N;
+    return cloudNoise[z * N + x] / 255;
+  }
+  var k = 0.2 / (d.y + 0.14), u = d.x * k + clouds.x, v = d.z * k + clouds.z;
+  var n = at(u, v) * 0.84 + at(u * 3.7 + clouds.x * 0.6, v * 3.7 + clouds.z * 0.6) * 0.16;
+  function step(a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+  return step(1 - clouds.cover, 1.3 - clouds.cover, n) * step(0.015, 0.3, d.y);
+}
+
 /* ---------- odlesky v objektíve pri pohľade do slnka (lens flare) ----------
    Či slnko vidno, zisťuje grafická karta (occlusion query na malej kocke
    v smere slnka), takže ho zakryje kopec, strom, mech aj rám kokpitu.
@@ -533,23 +623,14 @@ var sunFlare = null, sunProbe = null;
     stops.forEach(function (s) { g.addColorStop(s[0], "rgba(255,255,255," + s[1] + ")"); });
     return g;
   }
+  /* len mäkký závoj okolo slnka a pár rozostrených kruhov, žiadne lúče */
   var glow = tex("flareGlow", function (c) {
-    c.fillStyle = radial(c, [[0, 0.9], [0.08, 0.42], [0.3, 0.12], [1, 0]]);
+    c.fillStyle = radial(c, [[0, 0.8], [0.06, 0.5], [0.16, 0.24], [0.36, 0.09], [0.65, 0.025], [1, 0]]);
     c.fillRect(0, 0, 256, 256);
-    c.fillStyle = radial(c, [[0, 0.5], [0.4, 0.12], [1, 0]]);
-    for (var i = 0; i < 3; i++) { /* šesť lúčov clony */
-      var a = i / 3 * Math.PI + 0.26, x = Math.cos(a), y = Math.sin(a);
-      c.beginPath();
-      c.moveTo(128 + x * 127, 128 + y * 127); c.lineTo(128 - y * 3, 128 + x * 3);
-      c.lineTo(128 - x * 127, 128 - y * 127); c.lineTo(128 + y * 3, 128 - x * 3);
-      c.fill();
-    }
   });
-  var ghost = tex("flareGhost", function (c) { /* šesťhran clony, jasnejší k okraju */
-    c.beginPath();
-    for (var i = 0; i < 6; i++) c.lineTo(128 + Math.cos(i / 6 * 6.2832 + 0.26) * 118, 128 + Math.sin(i / 6 * 6.2832 + 0.26) * 118);
-    c.closePath();
-    c.fillStyle = radial(c, [[0, 0.25], [0.7, 0.4], [1, 0.75]]); c.fill();
+  var ghost = tex("flareGhost", function (c) {
+    c.fillStyle = radial(c, [[0, 0.3], [0.6, 0.38], [0.8, 0.5], [0.9, 0.3], [1, 0]]);
+    c.fillRect(0, 0, 256, 256);
   });
 
   sunFlare = new B.LensFlareSystem("sunFlare", { position: new B.Vector3(0, 0, 0) }, scene);
@@ -558,10 +639,9 @@ var sunFlare = null, sunProbe = null;
   sunFlare.power = 0; sunFlare.seen = 0; sunFlare.dir = new B.Vector3(0, 1, 0);
   sunFlare.tint = new B.Color3(1, 1, 1);
   /* poloha: 1 = slnko, 0 = stred obrazu, -1 = oproti slnku */
-  [[0.95, 1, glow, 1, 0.94, 0.82, 0.55], [0.05, 0.58, ghost, 0.5, 0.9, 1, 0.28],
-   [0.09, 0.34, ghost, 1, 0.75, 0.4, 0.20], [0.035, 0.12, ghost, 0.6, 1, 0.7, 0.34],
-   [0.15, -0.3, ghost, 0.55, 0.7, 1, 0.15], [0.06, -0.55, ghost, 1, 0.6, 0.35, 0.26],
-   [0.26, -0.95, ghost, 0.7, 0.85, 1, 0.09]].forEach(function (f) {
+  [[1.5, 1, glow, 1, 0.93, 0.8, 0.5], [0.06, 0.45, ghost, 1, 0.8, 0.55, 0.13],
+   [0.11, 0.2, ghost, 0.6, 0.85, 1, 0.08], [0.05, -0.25, ghost, 0.7, 1, 0.8, 0.12],
+   [0.2, -0.6, ghost, 0.75, 0.8, 1, 0.06]].forEach(function (f) {
     var fl = B.LensFlare.AddFlare(f[0], f[1], new B.Color3(0, 0, 0), "", sunFlare);
     fl.texture = f[2]; fl.base = new B.Color3(f[3], f[4], f[5]).scale(f[6]);
   });

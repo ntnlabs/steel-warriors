@@ -185,7 +185,7 @@ function takeWeaponModel(id, m) {
 }
 /* Nikdy nezlyhá: čo sa nenačítalo, zostane z kociek. */
 function loadModels() {
-  if (/[?&]stary\b/.test(location.search)) return Promise.resolve();
+  if (testParam("stary") !== null) return Promise.resolve();
   function load(dir, take) {
     return function (id) {
       return Promise.resolve().then(function () {

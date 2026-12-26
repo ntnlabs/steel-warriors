@@ -9,6 +9,19 @@
    STEEL LEGION '89 — retro mech hra. Flat shading, žiadne textúry.
    ============================================================ */
 
+/* TESTOVACIA VERZIA: jediný vypínač všetkého, čo hráč nesmie dostať.
+   true  = všetky mechy odomknuté a platia parametre v adrese (testParam)
+   false = ostrá verzia: nič z toho neexistuje, adresa hru neovplyvní.
+   Pred vydaním prepnúť na false. */
+var TEST_BUILD=true;
+/* hodnota ?parametra z adresy; null = nie je tam alebo je to ostrá verzia.
+   Adresu nikde inde nečítať, inak by parameter obišiel vypínač. */
+function testParam(name){
+  if(!TEST_BUILD)return null;
+  var m=new RegExp("[?&]"+name+"(?:=([^&]*))?(?:&|$)").exec(location.search);
+  return m?m[1]||"":null;
+}
+
 /* ---------- DÁTA ---------- */
 /* twist = o koľko stupňov sa veža (torzo) otočí na každú stranu od nôh:
    skaut LOCUST takmer dozadu (±170°), najväčší BATTLEMASTER len ±45°, ostatní medzi tým.
@@ -132,14 +145,15 @@ function playerSensor(){ return Math.round(((G&&G.mech&&G.mech.sensor)||176)*haz
    fog = násobok hustoty oparu, mist = o koľko je zatiahnutá obloha.
    Hmla platí pre všetkých rovnako: sensor skracuje senzory hráča aj
    nepriateľov, sight to, ako ďaleko ťa ich piloti vidia očami.
-   Natvrdo na skúšanie: index.html?opar=0 jasno, 1 bežný, 2 hmla */
+   clouds = koľko oblohy zakryjú oblaky (od–do).
+   V testovacej verzii natvrdo: ?opar=0 jasno, 1 bežný, 2 hmla */
 var HAZES=[
-  {chance:0.3,fog:0.5,mist:0,sensor:1,sight:1},
-  {chance:0.5,fog:1,mist:0,sensor:1,sight:1},
-  {chance:0.2,fog:3,mist:1,sensor:0.7,sight:0.5}];
+  {chance:0.3,fog:0.5,mist:0,clouds:[0.12,0.35],sensor:1,sight:1},
+  {chance:0.5,fog:1,mist:0,clouds:[0.35,0.7],sensor:1,sight:1},
+  {chance:0.2,fog:3,mist:1,clouds:[0,0],sensor:0.7,sight:0.5}];
 function rollHaze(){
-  var fix=/[?&]opar=([0-2])/.exec(location.search);
-  if(fix)return HAZES[+fix[1]];
+  var fix=testParam("opar");
+  if(fix&&HAZES[+fix])return HAZES[+fix];
   var r=Math.random(), i=0;
   while(i<HAZES.length-1&&(r-=HAZES[i].chance)>=0)i++;
   return HAZES[i];
@@ -491,10 +505,7 @@ var DIFFS=[
 var DRIVER={name:"NTN",points:0,kills:0,missions:0,wins:0,best:0,byMission:{},byMech:{},won:{}};
 /* Špeciálny mech sa odomkne po splnení oboch špeciálnych misií;
    do odomknutia sa v textoch hry nespomína — ani meno, ani nič. */
-/* DOČASNE pre testovanie: true = všetky mechy sú odomknuté pre hráča aj
-   v dueli. Pred vydaním vrátiť na false. */
-var TEST_UNLOCK_ALL=true;
-function mechUnlocked(m){ return TEST_UNLOCK_ALL||mechEarned(m); }
+function mechUnlocked(m){ return TEST_BUILD||mechEarned(m); }
 /* naozaj získaný mech, bez testovacieho prepínača */
 function mechEarned(m){
   if(!m||!m.unlock||m.unlock.type==="start")return true;

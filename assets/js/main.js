@@ -60,12 +60,7 @@ function frame() {
     if (skyT <= 0) { skyT = 0.25; updateSky(); }
     else if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
     updateSunFlare(dt);
-    if (cloudGroup) cloudGroup.getChildren().forEach(function (cl) {
-      cl.position.x += cl.userData.v * dt;
-      var cloudSpan = Math.max(MAP.w, MAP.d) / 2 + 180;
-      if (cl.position.x - G.px > cloudSpan) cl.position.x = G.px - cloudSpan;
-      if (cl.position.x - G.px < -cloudSpan) cl.position.x = G.px + cloudSpan;
-    });
+    moveClouds(dt);
     fill.position.copyFrom(camera.position);
     fill.direction = (G.camMode === 2 ? aimDirVec()
       : camTarget.subtract(camera.position)).normalize();
