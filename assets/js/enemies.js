@@ -413,6 +413,49 @@ function routeCoords(x, z) {
   }
   return best;
 }
+/* Hala oproti koncu cesty, bránou k nej: konvoj ide od juhu cez prvú
+   ulicu mestečka rovno dnu. gate = x stredu brány, front = z priečelia,
+   street = z, kde sa končí vozovka ulice. */
+function convoyHall() {
+  if (!MAP.route || !MAP.city || !buildingModelsReady) return null;
+  var c = MAP.city, col = Math.round((MAP.route[MAP.route.length - 1][0] - c.x) / 24 + (c.cols - 1) / 2);
+  var x = c.x + (col - (c.cols - 1) / 2) * 24 + 1.5, z = c.z - (c.rows - 1) * 12;
+  return { col: col, row: 0, x: x, z: z, gate: x - GATE_HALL.x, front: z - HOUSES[GATE_HALL.model][1] / 2, street: z - 9.4 };
+}
+/* Posledný úsek od konca cesty do haly: oblúk k bráne a rovno dnu,
+   kým sa auto celé nestratí v tme. Body po pol metri. */
+function convoyTail() {
+  var hall = convoyHall(), from = routePointAt(1e9), pts = [], last = null, gone = 0;
+  if (!hall) return null;
+  var z1 = hall.front - 5, z2 = hall.front + 0.5 + GATE_HALL.deep + 4, L = z1 - from.z;
+  function add(x, z) {
+    if (last) gone += Math.hypot(x - last[0], z - last[1]);
+    if (!last || gone >= pts.length * 0.5) pts.push({ x: x, z: z, yaw: last ? Math.atan2(x - last[0], z - last[1]) : from.yaw });
+    last = [x, z];
+  }
+  for (var i = 0; i <= 400; i++) {
+    var t = i / 400, a = t * t * (3 - 2 * t), b = t * (1 - t) * (1 - t);
+    add(from.x + (hall.gate - from.x) * a + Math.tan(from.yaw) * L * b, from.z + L * t);
+  }
+  for (var z = z1; z <= z2; z += 0.05) add(hall.gate, z);
+  return pts;
+}
+function convoyPoint(s) {
+  var total = routeLengths().total, tail = G.convoyTail;
+  if (!tail || s <= total) return routePointAt(s);
+  var i = clamp((s - total) * 2, 0, tail.length - 1), a = tail[Math.floor(i)], b = tail[Math.min(tail.length - 1, Math.floor(i) + 1)], k = i % 1;
+  return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: a.yaw + (b.yaw - a.yaw) * k };
+}
+/* Kde má auto dôjsť: do haly. Keď ju niekto zbúral alebo je brána
+   zatarasená vrakom, zastavia autá pred ňou v rade za sebou. */
+function convoyBlocked(w) { return w.dead && w.s > G.convoyIn - 29; }
+function convoyStop() {
+  var hall = G.convoyHall, end = G.convoyIn - (hall && hall.dead ? 14 : 0);
+  G.convoy.forEach(function (w) { if (convoyBlocked(w)) end = Math.min(end, w.s - 9); });
+  if (hall && end === G.convoyIn) return end;
+  return end - 9 * G.convoy.filter(function (w) { return w.arrived && !w.dead && !w.inside; }).length;
+}
+
 /* Pruh, ktorým auto obíde vraky: o koľko metrov vpravo od osi. Každý
    pruh si vopred prejde a berie najbližší k osi, v ktorom o vrak
    neškrtne; keď taký niet, ten s najväčšou medzerou. */
@@ -420,7 +463,7 @@ var STEER = 0.42; /* vybočenie na meter jazdy */
 /* odstup od osi vraku: dve polovice auta a pol metra, šikmý vrak je širší */
 function wreckRoom(w) { return 2.15 + 1.65 * Math.cos(w.turn) + 3.8 * Math.abs(Math.sin(w.turn)); }
 function convoyLane(v) {
-  var wrecks = G.convoy.filter(function (w) { return w.dead && Math.abs(w.s - v.s) < 32; });
+  var wrecks = G.convoy.filter(function (w) { return w.dead && Math.abs(w.s - v.s) < 32 && !convoyBlocked(w); });
   if (!wrecks.length) return 0;
   var lanes = [0], best = null;
   wrecks.forEach(function (w) { lanes.push(w.side + wreckRoom(w), w.side - wreckRoom(w)); });
@@ -439,7 +482,7 @@ function convoyLane(v) {
 }
 /* auto na ceste: poloha podľa v.s a v.side, predok podľa smeru jazdy */
 function placeConvoy(v, turn) {
-  var rp = routePointAt(v.s);
+  var rp = convoyPoint(v.s);
   v.x = rp.x + Math.cos(rp.yaw) * v.side; v.z = rp.z - Math.sin(rp.yaw) * v.side;
   v.yaw = rp.yaw + (turn || 0);
   v.mesh.position.set(v.x, terrainH(v.x, v.z), v.z);
@@ -448,6 +491,8 @@ function placeConvoy(v, turn) {
 function buildConvoyWorld() {
   G.convoy = []; G.convoyAlive = 4; G.convoyProgress = 0;
   if (!MAP.route) return;
+  G.convoyTail = convoyTail();
+  G.convoyIn = routeLengths().total + (G.convoyTail ? (G.convoyTail.length - 1) / 2 : -6);
   if (G.mission.id !== "convoy") return; /* duel na ceste: cesta áno, vozidlá nie */
   var cargoCols = ["#6e7a4a", "#7a6248", "#5d6e7a", "#86684e"];
   for (var vi = 0; vi < 4; vi++) {
@@ -512,7 +557,7 @@ function buildConvoyWorld() {
   }
 }
 function damageConvoy(v, dmg, byPlayer, point, attacker) {
-  if (!v || v.dead || !G || G.over || G.pilotStatsFinalized) return;
+  if (!v || v.dead || v.inside || !G || G.over || G.pilotStatsFinalized) return;
   if (attacker && attacker.statRec) {
     var convCapped = Math.min(dmg, Math.max(0, v.hp));
     attacker.statRec.objDmg += convCapped;
@@ -637,13 +682,19 @@ function updateConvoy(dt) {
   });
   var speed = !anyThreat && G.ambushTriggered ? 13
     : G.ambushTriggered ? 3.4 : 7.2;
-  var leadS = 0, arrived = 0;
+  var leadS = 0, arrived = 0, hall = G.convoyHall;
+  if (hall && !hall.dead) { /* brána sa otvorí pred prvým autom a ostane tak */
+    var near = hall.gateOpen > 0 || G.convoy.some(function (v) { return !v.dead && v.s > G.convoyIn - 60; });
+    if (near && hall.gateOpen < 1) slideGate(hall, Math.min(1, hall.gateOpen + dt / 2.5));
+  }
   G.convoy.forEach(function (v) {
     if (v.dead) return;
     if (!v.arrived) {
+      var stop = convoyStop(), had = v.s;
       v.s += speed * dt;
-      if (v.s >= total - 6) {
-        v.s = total - 6; v.arrived = true;
+      if (v.s >= stop) {
+        v.s = Math.max(had, stop); v.arrived = true;
+        if (hall && stop === G.convoyIn) { v.inside = true; v.mesh.setEnabled(false); }
         showMsg(T.enemies_vozidlo_v_cieli, G.convoy.filter(function (o) {
           return o.arrived && !o.dead;
         }).length + " / " + G.convoyAlive);
@@ -656,7 +707,7 @@ function updateConvoy(dt) {
     placeConvoy(v, v.turn);
     if (v.s > leadS) leadS = v.s;
     if (v.arrived) arrived++;
-    if (v.hp < v.maxHp * 0.55) {
+    if (v.hp < v.maxHp * 0.55 && !v.inside) {
       v.smokeT -= dt;
       if (v.smokeT <= 0) {
         v.smokeT = 0.22;
@@ -666,9 +717,9 @@ function updateConvoy(dt) {
       }
     }
   });
-  G.convoyProgress = clamp(leadS / total, 0, 1);
+  G.convoyProgress = clamp(leadS / G.convoyIn, 0, 1);
   if (!G.ambushTriggered && G.elapsed > 6 &&
-      (G.convoyProgress > 0.42 || Math.hypot(G.px - 0, G.pz - 55) < 78))
+      (leadS > total * 0.42 || Math.hypot(G.px - 0, G.pz - 55) < 78))
     triggerAmbush();
   updateConvoy._t = (updateConvoy._t || 0) - dt;
   if (updateConvoy._t <= 0) { updateConvoy._t = 0.5; updateObjective(); }

@@ -182,7 +182,7 @@ function buildRoute() {
   var uv = terrainMesh.getVerticesData(B.VertexBuffer.UVKind), idx = terrainMesh.getIndices();
   var end = routeLengths().total + 2, last = routePointAt(end), town = MAP.city && MAP.city.z - MAP.city.rows * 12 - 2.1;
   if (town && inCity(last.x, town, 0)) end += (town - last.z) / Math.cos(last.yaw) - 2;
-  var vd = new B.VertexData(), at = {}, near = [], k, v;
+  var vd = new B.VertexData(), at = {}, near = [], hall = convoyHall(), k, v;
   vd.positions = []; vd.normals = []; vd.uvs = []; vd.uvs2 = []; vd.indices = [];
   for (v = 0; v < pos.length / 3; v++) {
     var rc = routeCoords(pos[v * 3], pos[v * 3 + 2]);
@@ -202,17 +202,23 @@ function buildRoute() {
   for (k = 0; k < idx.length; k += 3) {
     var poly = [near[idx[k]], near[idx[k + 1]], near[idx[k + 2]]];
     if (!poly[0] || !poly[1] || !poly[2]) continue;
-    poly = cut(cut(cut(cut(poly, 8, 1, -ROUTE_HALF), 8, -1, ROUTE_HALF), 9, 1, -2), 9, -1, end);
+    if (hall) /* vjazd z ulice k bráne */
+      lay(cut(cut(cut(cut(poly, 0, 1, hall.gate - 2.5), 0, -1, hall.gate + 2.5), 2, 1, hall.street), 2, -1, hall.front + 0.2),
+        function (p) { return (p[0] - hall.gate) / (2 * ROUTE_HALF) + 0.24; });
+    lay(cut(cut(cut(cut(poly, 8, 1, -ROUTE_HALF), 8, -1, ROUTE_HALF), 9, 1, -2), 9, -1, end),
+      function (p) { return p[8] / (2 * ROUTE_HALF) + 0.5; });
+  }
+  function lay(poly, across) {
     var ids = poly.map(function (p) {
       var key = p[0].toFixed(2) + "," + p[2].toFixed(2);
       if (at[key] == null) {
         at[key] = vd.positions.length / 3;
         vd.positions.push(p[0], p[1], p[2]); vd.normals.push(p[3], p[4], p[5]); vd.uvs.push(p[6], p[7]);
-        vd.uvs2.push(p[8] / (2 * ROUTE_HALF) + 0.5, p[9] / 14);
+        vd.uvs2.push(across(p), p[9] / 14);
       }
       return at[key];
     });
-    for (v = 2; v < ids.length; v++) vd.indices.push(ids[0], ids[v - 1], ids[v]);
+    for (var n = 2; n < ids.length; n++) vd.indices.push(ids[0], ids[n - 1], ids[n]);
   }
   routeMesh = new B.Mesh("convoyRoad", scene);
   vd.applyToMesh(routeMesh, true);
@@ -686,14 +692,15 @@ function buildBuildings() {
   var awnMats = ["#b03a2e", "#2e6e8a", "#3a7a44"].map(function (hex, i) {
     return worldMat("awnMat" + i, function (n) { return pbr(n, hex, 0.8, 0); });
   });
-  function building(x, z, w, hh, d, isCity, model) {
+  function building(x, z, w, hh, d, isCity, model, convoy) {
     var y = terrainH(x, z);
     var grp = node(worldRoot, "building", x, model ? y : y - 0.35, z);
-    grp.rotation.y = model ? Math.floor(Math.random() * 4) * Math.PI / 2
+    grp.rotation.y = convoy ? Math.PI : model ? Math.floor(Math.random() * 4) * Math.PI / 2
       : (Math.random() < .5 ? 0 : Math.PI / 2) * (Math.random() < .25 ? 1 : 0);
     var entry = { mesh: grp, x: x, z: z, hp: 130, maxHp: 130, type: "building",
       radius: Math.max(w, d) * .62, dead: false, h: hh, w: w, d: d, parts: [],
-      city: !!isCity, model: model };
+      city: !!isCity, model: model, convoy: !!convoy };
+    if (convoy) G.convoyHall = entry;
     if (isCity) G.cityTotal++;
     function part(mesh, cast) {
       mesh.parent = grp; mesh.metadata = mesh.metadata || {};
@@ -752,10 +759,16 @@ function buildBuildings() {
     }
   }
   if (MAP.city) {
-    var skip = G.mission.id === "protect" ? .06 : .14;
+    var skip = G.mission.id === "protect" ? .06 : .14, hall = convoyHall(), size;
     for (var bx = 0; bx < MAP.city.cols; bx++) for (var bz = 0; bz < MAP.city.rows; bz++) {
+      if (hall && hall.col === bx && hall.row === bz) {
+        size = HOUSES[GATE_HALL.model];
+        building(hall.x, hall.z, size[0], size[2], size[1], true, GATE_HALL.model, true);
+        continue;
+      }
       if (Math.random() < skip) continue;
-      var model = buildingModelsReady && pickCityHouse(bx, bz), size = HOUSES[model];
+      var model = buildingModelsReady && pickCityHouse(bx, bz);
+      size = HOUSES[model];
       building(MAP.city.x + (bx - (MAP.city.cols - 1) / 2) * 24,
         MAP.city.z + (bz - (MAP.city.rows - 1) / 2) * 24,
         size ? size[0] : 9 + Math.random() * 4, size ? size[2] : 6 + Math.random() * 12,

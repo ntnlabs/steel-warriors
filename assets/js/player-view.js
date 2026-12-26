@@ -929,7 +929,7 @@ function updateLights() {
   });
   (G.convoy || []).forEach(function (v) {
     if (v.beams) v.beams.forEach(function (b) {
-      var on = !v.dead && night > 0.22;
+      var on = !v.dead && night > 0.22 && !(b.name === "beam" && v.s > G.convoyIn - 20); /* pred bránou zhasne */
       if (b.isEnabled() !== on) b.setEnabled(on);
     });
   });

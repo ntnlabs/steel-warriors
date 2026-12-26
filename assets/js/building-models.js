@@ -27,13 +27,78 @@ function takeBuildingModel(name, container) {
     var key = /^chunk_\d+/.test(mesh.name) ? mesh.name.match(/^chunk_\d+/)[0]
       : name + "." + (/^ruin/.test(mesh.name) ? "ruin" : "house");
     var list = houseShapes[key] || (houseShapes[key] = []);
-    list.push(mat.name !== "SL plaster" ? [sourceMesh(key, vd, mat)] : PLASTERS.map(function (hex) {
+    var made = mat.name !== "SL plaster" ? [sourceMesh(key, vd, mat)] : PLASTERS.map(function (hex) {
       var tint = B.Color3.FromHexString(hex).toLinearSpace(), own = new B.VertexData();
       own.positions = vd.positions; own.normals = vd.normals; own.uvs = vd.uvs; own.indices = vd.indices;
       own.colors = Array.from(vd.colors).map(function (c, i) { return c * [tint.r, tint.g, tint.b, 1][i % 4]; });
       return sourceMesh(key, own, mat);
-    }));
+    });
+    list.push(made);
+    if (key === GATE_HALL.model + ".house") {
+      var open = GATE_HALL.model + ".open";
+      (houseShapes[open] || (houseShapes[open] = [])).push(mat.name === "SL building" ? [cutGate(open, vd, mat)] : made);
+    }
   });
+}
+/* HALA S BRÁNOU, do ktorej vojde konvoj. Brána je v modeli jedna rovná
+   plocha; tu sa z haly vyreže a rozdelí na dve krídla, čo zájdu za múr. Rozmery v súradniciach domu: stred x, šírka, výška, rovina z. */
+var GATE_HALL = { model: "hall_02", x: 2.66, w: 4.5, h: 5.09, z: 5.54, deep: 3 };
+function cutGate(name, vd, mat) {
+  var p = vd.positions, out = reshape(vd), leaves = [new B.VertexData(), new B.VertexData()];
+  out.indices = [];
+  leaves.forEach(function (l) { l.positions = []; l.normals = []; l.colors = []; l.uvs = []; l.indices = []; });
+  for (var k = 0; k < vd.indices.length; k += 3) {
+    var tri = [vd.indices[k], vd.indices[k + 1], vd.indices[k + 2]];
+    var gate = tri.every(function (v) {
+      return Math.abs(p[v * 3 + 2] - GATE_HALL.z) < 0.02 && Math.abs(p[v * 3] - GATE_HALL.x) < GATE_HALL.w / 2 + 0.02;
+    }) && tri.some(function (v) { return p[v * 3 + 1] > 5; });
+    if (!gate) { out.indices.push(tri[0], tri[1], tri[2]); continue; }
+    /* krídlo je celá brána, ktorej druhá hrana sa posunie do stredu */
+    var us = tri.map(function (v) { return vd.uvs[v * 2]; }), mid = (Math.min.apply(null, us) + Math.max.apply(null, us)) / 2;
+    leaves.forEach(function (l, side) {
+      tri.forEach(function (v) {
+        var keep = (p[v * 3] > GATE_HALL.x) === !!side;
+        l.indices.push(l.positions.length / 3);
+        l.positions.push(keep ? p[v * 3] : GATE_HALL.x, p[v * 3 + 1], p[v * 3 + 2]);
+        l.normals.push(vd.normals[v * 3], vd.normals[v * 3 + 1], vd.normals[v * 3 + 2]);
+        l.colors.push(vd.colors[v * 4], vd.colors[v * 4 + 1], vd.colors[v * 4 + 2], 1);
+        l.uvs.push(keep ? vd.uvs[v * 2] : mid, vd.uvs[v * 2 + 1]);
+      });
+    });
+  }
+  houseShapes.gate = leaves.map(function (l) { return [sourceMesh("gate", l, mat)]; });
+  return sourceMesh(name, out, mat);
+}
+/* vnútro za bránou: dlážka, steny a strop tmavnú do čiernej, v ktorej auto zmizne */
+function hallInside() {
+  var g = GATE_HALL, x0 = g.x - g.w / 2, x1 = g.x + g.w / 2, z0 = g.z - 0.02, z1 = g.z - g.deep, y0 = 0.06, y1 = g.h;
+  var vd = new B.VertexData();
+  vd.positions = []; vd.normals = []; vd.colors = []; vd.indices = [];
+  [[[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, 1, 0], [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1], 0, -1, 0],
+    [[x0, y0, z0], [x0, y1, z0], [x0, y1, z1], [x0, y0, z1], 1, 0, 0], [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1], -1, 0, 0],
+    [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1]].forEach(function (q) {
+    var n = vd.positions.length / 3;
+    for (var i = 0; i < 4; i++) {
+      var lit = q[i][2] === z0 ? 1 : 0;
+      vd.positions.push(q[i][0], q[i][1], q[i][2]); vd.normals.push(q[4], q[5], q[6]); vd.colors.push(lit, lit, lit, 1);
+    }
+    vd.indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  });
+  var m = new B.Mesh("hallInside", scene);
+  vd.applyToMesh(m);
+  m.material = worldMat("hallInside", function (name) {
+    var mat = pbr(name, "#24221f", 1, 0);
+    mat.backFaceCulling = false; mat.specularIntensity = 0; mat.environmentIntensity = 0;
+    return mat;
+  });
+  m.receiveShadows = true;
+  return m;
+}
+/* brána: k = 0 zavretá, 1 otvorená; obe krídla idú za múr s oknami,
+   na druhej strane brány naň nie je miesto */
+function slideGate(d, k) {
+  d.gateOpen = k;
+  d.gate.forEach(function (m, side) { m.position.x = -(1 + side) * k * (GATE_HALL.w / 2 + 0.05); });
 }
 /* Mapa svietiacich okien z atlasu: svieti sklo (prvé dve políčka
    tretieho radu), rámy a siluety za ním ostanú tmavšie. */
@@ -84,8 +149,18 @@ function freezeHouse(at) {
 function raiseHouse(d) {
   d.tint = Math.floor(Math.random() * PLASTERS.length);
   d.house = node(d.mesh, "house", 0, 0, 0);
-  hangHouse(d.model + ".house", d.house, d.tint, d);
+  hangHouse(d.model + (d.convoy ? ".open" : ".house"), d.house, d.tint, d);
+  if (d.convoy) {
+    var inside = hallInside();
+    inside.parent = d.house; inside.metadata = { shootable: true, destRef: d };
+  }
   freezeHouse(d.house);
+  if (d.convoy) {
+    var had = d.house.getChildMeshes();
+    hangHouse("gate", d.house, 0, d);
+    d.gate = d.house.getChildMeshes().filter(function (m) { return had.indexOf(m) < 0; });
+    slideGate(d, 0);
+  }
 }
 /* Mesto: haly na jednom kraji, k stredu vyššie domy. */
 function pickCityHouse(col, row) {
