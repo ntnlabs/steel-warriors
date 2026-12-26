@@ -1096,7 +1096,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
       specs.push({ role: "aim", x: at * (aimN === 1 ? 0.78 : 0.85) * tw,
         y: (aimN === 1 ? 3.22 : 2.95) * th,
         z: (aimN === 1 ? 0.80 : 0.88) * td, r: 0.23, yawOff: 0,
-        tilt: 0, aimFollow: 1, beamLen: 150, beamDia: 15, angle: 0.42, range: 225 });
+        tilt: lampLayout.aimTilt || 0, aimFollow: 1, beamLen: 150, beamDia: 15, angle: 0.42, range: 225 });
     }
     /* track lampy stále pozerajú na cieľ (kardan nezávislý od veže):
        prvá na vrchu zbraňového podu na pravom pleci, druhá pri

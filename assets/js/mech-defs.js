@@ -67,6 +67,8 @@ window.STEEL_LEGION = (function () {
               goTilt = sklon go lámp nadol v radiánoch, inak 0,055 ≈ 3°.
               Závisí od výšky lampy: nižšia lampa potrebuje menší sklon,
               aby svietila rovnako ďaleko.
+              aimTilt = to isté pre aim lampy, inak 0 (rovno s mieridlom);
+              záporné svieti vyššie (Locust o 1°).
               goAngle = šírka kužeľa go lampy v radiánoch (inak 0,85).
               goFan = natočenie krajnej go lampy do strany v radiánoch
               (BattleMaster 1,17 ≈ 67°, štyri lampy tak pokryjú 180°).
@@ -109,7 +111,7 @@ window.STEEL_LEGION = (function () {
       /* jedna pod nosom na cestu, jedna pri kabíne mieri. Bežec potrebuje
          vidieť ďaleko pred seba: cestná je užšia, jasnejšia a drží sklon,
          aj keď sa trup v šprinte nakláňa */
-      lights: { hp: 13, go: 1, aim: 1, goPower: 2, goTilt: 0.075, goAngle: 0.55 }
+      lights: { hp: 13, go: 1, aim: 1, aimTilt: -0.01745, goPower: 2, goTilt: 0.075, goAngle: 0.55 }
     },
     {
       id: "jenner", name: "JENNER", desig: "JR7-D", tons: 35, cls: "ĽAHKÝ · ÚTOČNÝ",

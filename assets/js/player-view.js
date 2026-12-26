@@ -462,6 +462,20 @@ var sparkTex = (function () {
   dt.update(); dt.hasAlpha = true;
   return dt;
 })();
+/* OPAR na časticiach. Dym v ňom splýva s okolím ako mech pod ním. Oheň
+   sa k obrazu pripočítava a farba oparu by ho rozjasnila, preto len
+   slabne: hazeAt = koľko z bodu prejde oparom ku kamere (0..1). */
+function hazeAt(pos) {
+  var d = B.Vector3.Distance(camera.globalPosition, pos) * scene.fogDensity;
+  return Math.exp(-d * d);
+}
+function hazeFires() {
+  scene.particleSystems.forEach(function (ps) {
+    if (ps.name !== "fire" || !ps.emitRate) return;
+    var h = hazeAt(ps.emitter.getAbsolutePosition());
+    ps.color1.a = 0.9 * h; ps.color2.a = 0.85 * h;
+  });
+}
 function burst(pos, count, c1, c2, power, size, life, gravity, blend) {
   var ps = new B.ParticleSystem("burst", count, scene);
   ps.particleTexture = sparkTex;
@@ -476,7 +490,14 @@ function burst(pos, count, c1, c2, power, size, life, gravity, blend) {
   ps.direction2 = new B.Vector3(1, 1.2, 1);
   ps.minEmitPower = power * 0.4; ps.maxEmitPower = power;
   ps.gravity = new B.Vector3(0, gravity, 0);
-  ps.blendMode = blend === "standard" ? B.ParticleSystem.BLENDMODE_STANDARD : B.ParticleSystem.BLENDMODE_ADD;
+  if (blend === "standard") {
+    ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD; ps.applyFog = true;
+  } else {
+    var h = hazeAt(pos);
+    ps.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+    ps.color1 = new B.Color4(c1.r, c1.g, c1.b, c1.a * h);
+    ps.color2 = new B.Color4(c2.r, c2.g, c2.b, c2.a * h);
+  }
   ps.targetStopDuration = 0.24;
   /* NIE disposeOnStop: Babylon by zavolal dispose() a ten predvolene
      zničí aj particleTexture — zdieľaný sparkTex pre všetky častice.
@@ -784,7 +805,7 @@ function updateLights() {
       Math.cos(trackAim.wantYaw) * Math.cos(trackAim.pitch));
     playerSpotTrack.angle = trackGrp.angle;
     playerSpotTrack.range = trackGrp.range;
-    playerSpotTrack.intensity = 7500 * (0.3 + 0.7 * night) * flick
+    playerSpotTrack.intensity = 11250 * (0.3 + 0.7 * night) * flick
       * Math.pow(trackGrp.frac, 0.7);
   } else playerSpotTrack.intensity = 0;
   /* go svieti kam idem (smer nôh), aim kam mierim (veža) */
@@ -815,7 +836,7 @@ function updateLights() {
   var goPower = playerRefs && playerRefs.lampLayout.goPower || 1;
   aimSpot(playerSpotGo, "go", fan ? 2400 : 1700 * goPower, G.heading + goYaw(playerRefs), fan ? -1 : 0);
   if (fan) aimSpot(playerSpotTrack, "go", 2400, G.heading + goYaw(playerRefs), 1);
-  aimSpot(playerSpotAim, "aim", 6500, G.heading - G.torso);
+  aimSpot(playerSpotAim, "aim", 9750, G.heading - G.torso);
   /* nepriatelia: kužele všetkým svietiacim, skutočné svetlo len
      dvom najbližším; mech s rozbitými lampami nesvieti vôbec */
   var lit = [];
@@ -877,7 +898,7 @@ function updateLights() {
       Math.cos(eYaw) * Math.cos(eBeamPitch)).normalize();
     spotOut(sp, e.refs);
     sp.angle = grp.angle; sp.range = grp.range;
-    sp.intensity = (grp.role === "go" ? 1500 * (e.refs.lampLayout.goPower || 1) : 3800) * night
+    sp.intensity = (grp.role === "go" ? 1500 * (e.refs.lampLayout.goPower || 1) : 5700) * night
       * Math.pow(grp.frac, 0.7);
   });
   (G.convoy || []).forEach(function (v) {

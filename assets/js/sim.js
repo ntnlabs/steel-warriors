@@ -126,7 +126,7 @@ function updateSky() {
   }
   if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
   scene.fogColor.copyFrom(P.fog);
-  scene.fogDensity = 0.0030 - dayF * 0.0017;
+  scene.fogDensity = 0.0018 - dayF * 0.0005; /* večer a v noci hustejší, ale mech na 450 m vidno */
   scene.clearColor = new B.Color4(P.fog.r, P.fog.g, P.fog.b, 1);
   var toSun = new B.Vector3(Math.cos(sunA) * 260, Math.max(elev * 240, 16), -120);
   sun.position.set(G.px + toSun.x, toSun.y + 40, G.pz + toSun.z);

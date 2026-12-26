@@ -52,6 +52,7 @@ function frame() {
     if (typeof updateConvoy === "function") updateConvoy(dt);
     updateSpecial(dt);
     updateLights();
+    hazeFires();
     updatePassivePing(dt);
     updateProjectiles(dt);
     if (G.anims) G.anims = G.anims.filter(function (fn) { return fn(); });

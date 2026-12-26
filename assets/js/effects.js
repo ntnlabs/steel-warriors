@@ -181,7 +181,7 @@ function makeEmitter(anchor, fire) {
   ps.minEmitBox = new B.Vector3(-0.22, -0.1, -0.22);
   ps.maxEmitBox = new B.Vector3(0.22, 0.15, 0.22);
   if (fire) {
-    ps.color1 = new B.Color4(1, 0.62, 0.18, 0.9);
+    ps.color1 = new B.Color4(1, 0.62, 0.18, 0.9); /* krytie riadi hazeFires */
     ps.color2 = new B.Color4(0.95, 0.3, 0.06, 0.85);
     ps.colorDead = new B.Color4(0.3, 0.08, 0.02, 0);
     ps.minSize = 0.45; ps.maxSize = 1.05;
@@ -202,6 +202,7 @@ function makeEmitter(anchor, fire) {
     ps.minEmitPower = 0.7; ps.maxEmitPower = 1.5;
     ps.gravity = new B.Vector3(0, 0.75, 0);
     ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD;
+    ps.applyFog = true;
   }
   ps.emitRate = 0;
   ps.start();
