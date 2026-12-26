@@ -5,7 +5,7 @@
    index.html. Texty pre hráča sú v assets/i18n/sk.js (T.*).
 
    mechs/<id mecha>.glb    podvozok bez zbraní
-   mechs/textures/         spoločné textúry mechov (Wolverine má svoje v .glb)
+   mechs/textures/         spoločné textúry všetkých mechov
    weapons/<id zbrane>.glb zbraň; visí na hociktorom mechovi
    weapons/textures/       spoločné textúry všetkých zbraní
 
@@ -28,9 +28,11 @@
      berú z modelu, kamera pilota ide s hlavou,
    - lampy: uzly lamp_0, lamp_1…, stred uzla = stred skla, najprv
      lampy na cestu (pod panvou, idú s nohami), potom mieriace (pod
-     trupom); počty: lights v mech-defs.js. V uzle je len sklo
-     s vlastným materiálom, kryt patrí k panve či trupu. Bez nich
-     postaví hra lampy z valcov,
+     trupom), nakoniec sledujúce (track, pod trupom); počty: lights
+     v mech-defs.js. V uzle je len sklo s vlastným materiálom (12),
+     kryt patrí k panve či trupu. Výnimka je track lampa: v uzle má aj
+     celé otočné puzdro, stred uzla = os otáčania. Bez nich postaví hra
+     lampy z valcov,
    - zbraň: koreň má extras.gamePivot weapon_<id> a stred v mieste
      úchytu, uzol muzzle_<id> je ústie; tvar musí sedieť vľavo aj
      vpravo,
@@ -43,15 +45,14 @@
 var MODEL_DIR = "assets/models/";
 /* rovnaké ?v= ako tento skript, aby po výmene modelu neostal starý v pamäti prehliadača */
 var MODEL_VER = (/\?.*/.exec((document.currentScript || {}).src || "") || [""])[0];
-/* antenna, lamps: miesta súčiastok, ktoré na model dáva hra (lamps len
-   mech, ktorý nemá lampy priamo v modeli).
+/* antenna: miesto antény, ktorú na model dáva hra.
    pose: postoj nôh, ak je iný než v build: uhol bedra a kolena v rad
    (záporné koleno = ohýba sa dozadu ako u vtáka), foot = špička / 1,3.
    pods: úchyt zbrane na pravom pleci v trupe (ľavý je zrkadlovo).
    top: kabína je zapustená v trupe a mech končí až nad ňou, v tejto výške
    trupu. Hlava je potom pre zásahy len kabína sama a nesklápa sa */
 var MODEL_MECHS = {
-  wolverine: { antenna: [-0.84, 2.43, -0.70], lamps: [null, [-1.14, 3.06, 0.52]] },
+  wolverine: { antenna: [-0.84, 2.43, -0.70] },
   locust: { pose: { hip: 0.557, knee: -1.168, foot: 0.89 } },
   jenner: { antenna: [-0.25, 2.76, -0.48] },
   battlemaster: { antenna: [-0.29, 3.04, -0.48] },

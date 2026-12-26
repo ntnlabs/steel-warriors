@@ -644,6 +644,17 @@ function spotOut(sp, refs) {
 function goYaw(refs) {
   return refs && refs.lamps ? hipsYaw(refs, refs.lamps[0]) : 0;
 }
+/* o koľko je track lampa natočená voči veži, keď má svietiť do svetového
+   smeru want. Točí sa najviac 3 rad/s a len po medze trackTo: za nimi jej
+   bráni vlastný mech (hlava, pod) a cieľ tam neosvetlí */
+function trackTurn(refs, want, torsoYaw) {
+  var to = refs.lampLayout.trackTo || [-1.5, 1.5], full = Math.PI * 2;
+  var d = want - torsoYaw;
+  var step = 3 * clamp(G.elapsed - (refs.trackT || 0), 0, 0.1), now = refs.trackYaw || 0;
+  refs.trackT = G.elapsed;
+  d = clamp(d - Math.round(d / full) * full, to[0], to[1]);
+  return refs.trackYaw = now + clamp(d - now, -step, step);
+}
 function stabilizeLamps(refs, aimPitch, track) {
   if (!refs || !refs.lamps || !refs.torso) return;
   var world = refs.torso.computeWorldMatrix(true), inv = B.Matrix.Invert(world), invHips = null;
@@ -786,12 +797,10 @@ function updateLights() {
     var lp = lampWorldPos(playerRefs, "track");
     if (lp) {
       var dx = tp.x - lp.x, dy = tp.y - lp.y, dz = tp.z - lp.z;
-      var wantYaw = Math.atan2(dx, dz);
-      var yawLocal = ((wantYaw - (G.heading - G.torso) + Math.PI * 3)
-        % (Math.PI * 2)) - Math.PI;
-      trackAim = { yawLocal: clamp(yawLocal, -1.5, 1.5),
+      var turn = trackTurn(playerRefs, Math.atan2(dx, dz), G.heading - G.torso);
+      trackAim = { yawLocal: turn,
         pitch: clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.6, 0.6),
-        wantYaw: wantYaw };
+        yaw: G.heading - G.torso + turn };
     }
   }
   stabilizeLamps(playerRefs, G.power === "off" ? 0 : G.pitch, trackAim);
@@ -800,9 +809,9 @@ function updateLights() {
     var tPos = lampWorldPos(playerRefs, "track");
     if (tPos) playerSpotTrack.position.copyFrom(tPos);
     playerSpotTrack.direction.set(
-      Math.sin(trackAim.wantYaw) * Math.cos(trackAim.pitch),
+      Math.sin(trackAim.yaw) * Math.cos(trackAim.pitch),
       Math.sin(trackAim.pitch),
-      Math.cos(trackAim.wantYaw) * Math.cos(trackAim.pitch));
+      Math.cos(trackAim.yaw) * Math.cos(trackAim.pitch));
     playerSpotTrack.angle = trackGrp.angle;
     playerSpotTrack.range = trackGrp.range;
     playerSpotTrack.intensity = 11250 * (0.3 + 0.7 * night) * flick
@@ -857,12 +866,9 @@ function updateLights() {
     var eTrack = null;
     if (lampGroup(e.refs, "track")) {
       if (e.state === "combat" && e.tracked) {
-        var wantYawE = Math.atan2(G.px - e.x, G.pz - e.z);
-        var yawLocalE = ((wantYawE - (e.heading + (e.torsoAng || 0))
-          + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        eTrack = { yawLocal: clamp(yawLocalE, -1.5, 1.5), pitch: eAimPitch };
-        e._trackYaw = wantYawE;
-      } else eTrack = { yawLocal: 0, pitch: 0 };
+        eTrack = { yawLocal: trackTurn(e.refs, Math.atan2(G.px - e.x, G.pz - e.z),
+          e.heading + (e.torsoAng || 0)), pitch: eAimPitch };
+      } else eTrack = { yawLocal: trackTurn(e.refs, 0, 0), pitch: 0 };
     }
     stabilizeLamps(e.refs, eAimPitch, eTrack);
     /* kužele podľa vypínača pilota (updateEnemyLights); pri štarte
@@ -891,7 +897,7 @@ function updateLights() {
     var pos = lampWorldPos(e.refs, grp.role);
     if (pos) sp.position.copyFrom(pos);
     var eYaw = grp.role === "go" ? e.heading + goYaw(e.refs)
-      : grp.role === "track" && e._trackYaw != null ? e._trackYaw : eyaw;
+      : grp.role === "track" ? eyaw + (e.refs.trackYaw || 0) : eyaw;
     var eBeamPitch = (e._aimPitch || 0) * grp.aimFollow - grp.tilt;
     sp.direction.set(Math.sin(eYaw) * Math.cos(eBeamPitch),
       Math.sin(eBeamPitch),

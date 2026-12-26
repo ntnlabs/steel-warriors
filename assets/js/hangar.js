@@ -55,8 +55,7 @@ function mechArt(m){
    lampDots+='<div class="lampdot" style="left:'+Math.round(50+gt*30)+'%;top:46%"></div>'; }
  for(var ai=0;ai<aimN;ai++){ var at=aimN===1?0:ai===0?-1:1;
    lampDots+='<div class="lampdot" style="left:'+Math.round(50+at*36)+'%;top:'+(aimN===1?2:14)+'%"></div>'; }
- if(m.lights&&m.lights.track) lampDots+='<div class="lampdot" style="left:92%;top:6%"></div>';
- if(m.lights&&m.lights.track>1) lampDots+='<div class="lampdot" style="left:14%;top:14%"></div>';
+ if(m.lights&&m.lights.track) lampDots+='<div class="lampdot" style="left:8%;top:6%"></div>';
  return '<div class="m" style="width:'+(w+22)+'px">'
  +'<div class="head" style="width:'+(b.head==="sensor"?8:b.head==="command"?14:10)+'px;height:7px"></div>'
  +'<div class="torso" style="width:'+w+'px;height:'+h+'px">'+arms+lampDots+'</div>'

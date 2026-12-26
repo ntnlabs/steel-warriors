@@ -60,8 +60,8 @@ window.STEEL_LEGION = (function () {
               ide (smer nôh, široký kužeľ, slabšie; BattleMaster 4 do prednej
               pologule), aim = lampy po stranách hlavy svietia kam sa mieri,
               track = lampy, ktoré stále sledujú cieľ (kardan nezávislý
-              od veže, úzky kužeľ, silnejšie). Wolverine má len dve
-              track lampy a žiadne iné, Locust 1+1. Každá
+              od veže, úzky kužeľ, silnejšie). Wolverine má namiesto aim
+              jednu track lampu na ramene, Locust 1+1. Každá
               lampa má vlastné hp a dá sa rozstrieľať. Platí symetricky.
               Go lampy modelov sú na panve, idú s nohami.
               goTilt = sklon go lámp nadol v radiánoch, inak 0,055 ≈ 3°.
@@ -72,6 +72,8 @@ window.STEEL_LEGION = (function () {
               goAngle = šírka kužeľa go lampy v radiánoch (inak 0,85).
               goFan = natočenie krajnej go lampy do strany v radiánoch
               (BattleMaster 1,17 ≈ 67°, štyri lampy tak pokryjú 180°).
+              trackTo = kam sa track lampa dotočí voči veži, [vľavo, vpravo]
+              v radiánoch; ďalej jej bráni vlastný mech (slepý uhol).
               goHp, goPower = vlastné hp a násobok jasu go lámp,
               ak sa líšia od ostatných (Jenner, Locust).
      build  = proporcie siluety; cockpit = rám a displeje kabíny.
@@ -162,9 +164,9 @@ window.STEEL_LEGION = (function () {
         arms: true, head: "standard", hunch: 0, pack: 1.0, tanks: 2, antenna: 1.65
       },
       cockpit: { style: "standard", pillar: 1.0, screens: 2, dash: 1.0, accent: "#37e0c8" },
-      /* len dve lampy, obe sledujú cieľ: jedna na vrchu zbraňového
-         podu na pravom pleci, druhá pri hlave na ľavej strane */
-      lights: { hp: 14, go: 0, aim: 0, track: 2 }
+      /* dve na cestu a jedna otočná na ľavom ramene, ktorá sleduje cieľ;
+         doprava jej od 40° bráni vlastná hlava a zbraňový pod */
+      lights: { hp: 14, go: 2, aim: 0, track: 1, goTilt: 0.03, trackTo: [-1.5, 0.7] }
     },
     {
       id: "battlemaster", name: "BATTLEMASTER", desig: "BLR-1G", tons: 85, cls: "ŤAŽKÝ · VELITELSKÝ",

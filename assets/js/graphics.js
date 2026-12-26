@@ -1225,8 +1225,8 @@ function buildMech(def, loadoutOverride, cloneMats) {
            sklon mieridla celý): úzky kužeľ, silnejšie. Locust 1
            vedľa hlavy (nie v strede pred kokpitom), ostatní 2.
      track = lampy stále sledujú cieľ (kardan nezávislý od veže).
-           Wolverine má len dve track lampy: na vrchu zbraňového
-           podu a pri hlave na opačnej strane.
+           Wolverine má namiesto aim jednu otočnú track lampu na
+           ľavom ramene, oproti zbraňovému podu.
      Každá lampa je skutočný komponent: puzdro + šošovka +
      ochranný rám, vlastné hp, dá sa rozstrieľať
      (metadata.lampIndex) a vtedy zhasne len ona. Rig je
@@ -1257,34 +1257,29 @@ function buildMech(def, loadoutOverride, cloneMats) {
         z: (aimN === 1 ? 0.80 : 0.88) * td, r: 0.23, yawOff: 0,
         tilt: lampLayout.aimTilt || 0, aimFollow: 1, beamLen: 150, beamDia: 15, angle: 0.42, range: 225 });
     }
-    /* track lampy stále pozerajú na cieľ (kardan nezávislý od veže):
-       prvá na vrchu zbraňového podu na pravom pleci, druhá pri
-       hlave na ľavej strane */
-    for (var ti = 0; ti < trackN; ti++) {
-      if (ti === 0)
-        specs.push({ role: "track", x: 1.55 * tw, y: 3.45 * th, z: 0.55 * td,
-          r: 0.25, yawOff: 0, tilt: 0, aimFollow: 1, bracketH: 0.85,
-          beamLen: 165, beamDia: 17, angle: 0.5, range: 245 });
-      else
-        specs.push({ role: "track", x: -0.85 * tw, y: 2.95 * th, z: 0.88 * td,
-          r: 0.23, yawOff: 0, tilt: 0, aimFollow: 1, bracketH: 0.62,
-          beamLen: 165, beamDia: 17, angle: 0.5, range: 245 });
-    }
-    /* iný tvar trupu = lampa môže sedieť inde (napr. mimo skla kabíny) */
-    if (model) (model.cfg.lamps || []).forEach(function (at, i) {
-      if (at && specs[i]) { specs[i].x = at[0]; specs[i].y = at[1]; specs[i].z = at[2]; }
-    });
+    /* track lampa stále pozerá na cieľ (kardan nezávislý od veže),
+       kým jej nebráni vlastný mech: trackTo v mech-defs.js */
+    for (var ti = 0; ti < trackN; ti++)
+      specs.push({ role: "track", x: -1.2 * tw, y: 3.3 * th, z: 0.23 * td,
+        r: 0.25, yawOff: 0, tilt: 0, aimFollow: 1, bracketH: 0.85,
+        beamLen: 165, beamDia: 17, angle: 0.5, range: 245 });
     /* lampa z modelu: na trupe alebo panve (podľa súboru) sedí len sklo,
        natáča sa iba kužeľ svetla. Kryt je súčasťou modelu, v kokpite sa
-       preto nič neskrýva. */
-    function modelLamp(li, parts, at) {
+       preto nič neskrýva. Track lampa sa otáča celá aj s puzdrom. */
+    function modelLamp(li, parts, at, turns) {
       var seat = model.on["lamp_" + li] === "pelvis" ? pelvisN : torsoN;
-      var lensMat = cloneMatShared(parts[0].mesh.material, "lampLens" + def.id + li);
-      var glass = hangModelParts(parts, node(seat, "lampSeat", at.x, at.y, at.z), mats, baseMats);
-      glass.forEach(function (m) { m.material = lensMat; m.metadata.lampIndex = li; });
-      return { rig: node(seat, "lampRig", at.x, at.y, at.z), lensMat: lensMat, body: [],
+      var rig = node(seat, "lampRig", at.x, at.y, at.z);
+      var lens = parts.find(function (p) { return p.num === "12"; }) || parts[0];
+      var lensMat = cloneMatShared(lens.mesh.material, "lampLens" + def.id + li);
+      hangModelParts(parts, turns ? rig : node(seat, "lampSeat", at.x, at.y, at.z), mats, baseMats)
+        .forEach(function (m, i) {
+          if (parts[i] === lens) m.material = lensMat;
+          m.metadata.lampIndex = li;
+        });
+      var box = lens.mesh.getBoundingInfo().boundingBox;
+      return { rig: rig, lensMat: lensMat, body: [],
         lensOff: lensMat.albedoColor.clone(),
-        r: parts[0].mesh.getBoundingInfo().boundingBox.extendSize.x / 0.925 };
+        r: box.extendSize.x / 0.925, front: turns ? box.maximum.z : 0.24 };
     }
     function blockLamp(li, spec) {
       var lx = spec.x, ly = spec.y, lz = spec.z, r = spec.r;
@@ -1318,10 +1313,10 @@ function buildMech(def, loadoutOverride, cloneMats) {
     }
     specs.forEach(function (spec, li) {
       var own = model && model.parts["lamp_" + li];
-      var lamp = own ? modelLamp(li, own, model.at["lamp_" + li]) : blockLamp(li, spec);
+      var lamp = own ? modelLamp(li, own, model.at["lamp_" + li], spec.role === "track") : blockLamp(li, spec);
       var rig = lamp.rig, r = lamp.r;
       var beamLen = spec.beamLen / def.scale;
-      var beam = beamCone(rig, beamLen, r * 1.7, spec.beamDia / def.scale, 0, 0, 0.24,
+      var beam = beamCone(rig, beamLen, r * 1.7, spec.beamDia / def.scale, 0, 0, lamp.front || 0.24,
         spec.role === "go" ? beamGoMat : beamMat);
       beamMeshes.push(beam);
       var glowBall = null; /* sklo z modelu svieti samo, guľa žiary by ho zakryla */
