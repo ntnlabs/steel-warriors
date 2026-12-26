@@ -147,7 +147,7 @@ function playerSensor(){ return Math.round(((G&&G.mech&&G.mech.sensor)||176)*wea
    fog = násobok hustoty oparu, mist = o koľko je zatiahnutá obloha.
    Počasie platí pre všetkých rovnako: sensor skracuje senzory hráča aj
    nepriateľov, sight to, ako ďaleko ťa ich piloti vidia očami.
-   clouds = koľko oblohy zakryjú oblaky (od–do), label = nápis pri hodinách.
+   clouds = koľko oblohy zakryjú oblaky (od–do).
    Dážď má tri sily (rain 0..1): grip = o koľko m/s za sekundu vedia nohy
    najviac zmeniť pohyb mecha, zvyšok sa šmýka (moveOnGround); cool =
    násobok chladenia; bolts = blesk v priemere raz za toľko sekúnd.
@@ -157,10 +157,10 @@ function playerSensor(){ return Math.round(((G&&G.mech&&G.mech.sensor)||176)*wea
 var HAZES=[
   {chance:0.25,fog:0.5,mist:0,clouds:[0.12,0.35],sensor:1,sight:1},
   {chance:0.43,fog:1,mist:0,clouds:[0.35,0.7],sensor:1,sight:1},
-  {chance:0.17,fog:3,mist:1,clouds:[0,0],sensor:0.7,sight:0.5,label:"phase_fog"},
-  {chance:0.06,fog:1.4,mist:0.5,clouds:[0.85,0.95],sensor:0.95,sight:0.85,label:"phase_rain1",rain:0.35,grip:7,cool:1.01},
-  {chance:0.05,fog:1.9,mist:0.75,clouds:[1,1],sensor:0.88,sight:0.7,label:"phase_rain2",rain:0.65,grip:4.2,cool:1.02,bolts:60},
-  {chance:0.04,fog:2.6,mist:0.95,clouds:[1,1],sensor:0.8,sight:0.55,label:"phase_rain3",rain:1,grip:2.8,cool:1.05,bolts:20}];
+  {chance:0.17,fog:3,mist:1,clouds:[0,0],sensor:0.7,sight:0.5},
+  {chance:0.06,fog:1.4,mist:0.5,clouds:[0.85,0.95],sensor:0.95,sight:0.85,rain:0.35,grip:7,cool:1.01},
+  {chance:0.05,fog:1.9,mist:0.75,clouds:[1,1],sensor:0.88,sight:0.7,rain:0.65,grip:4.2,cool:1.02,bolts:60},
+  {chance:0.04,fog:2.6,mist:0.95,clouds:[1,1],sensor:0.8,sight:0.55,rain:1,grip:2.8,cool:1.05,bolts:20}];
 function rollHaze(turn){ /* turn = koľké žrebovanie v misii */
   var fix=testParam("opar");
   if(fix&&HAZES[+fix[turn%fix.length]])return HAZES[+fix[turn%fix.length]];

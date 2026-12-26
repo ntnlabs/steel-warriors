@@ -215,7 +215,7 @@ function updateSky() {
   }
   document.getElementById("clockTxt").textContent = fmtHour(h);
   document.getElementById("phaseTxt").textContent =
-    phaseName(h) + (weatherLabel() && " · " + weatherLabel()) + (G.timePaused ? " · ⏸" : " · ×" + G.timeSpeed);
+    phaseName(h) + (G.timePaused ? " · ⏸" : " · ×" + G.timeSpeed);
 }
 
 /* ---------- animácia mecha (chôdza z laboratória) ---------- */

@@ -57,10 +57,6 @@ function rainKind() {
   });
   return best;
 }
-function weatherLabel() { /* nápis pri hodinách */
-  var kind = rainKind();
-  return kind ? T[kind.label] : hazeNow().mist > 0.5 ? T.phase_fog : "";
-}
 
 /* ---------- BÚRKA ----------
    Blesky podľa sily dažďa (bolts v HAZES): v slabom žiadne, v lejaku
