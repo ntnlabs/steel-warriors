@@ -500,6 +500,7 @@ function updateProjectiles(dt) {
     var pp = p.mesh.position, power = rangePower(p, Math.hypot(pp.x - p.ox, pp.z - p.oz));
     p.dmg = p.dmg0 * power;
     if (p.kind === "ppc") p.mesh.scaling.setAll(power);
+    if (hit && p.armed && (p.kind === "missile" || p.kind === "srm")) blastTrees(pp, p.dmg, !p.fromEnemy);
     if (hit || !power || Math.hypot(pp.x - G.px, pp.z - G.pz) > camera.maxZ) {
       p.mesh.dispose(false, false); /* materiály projektilov sú zdieľané z cache */
       projectiles.splice(pi, 1);
@@ -537,7 +538,7 @@ function projectileHit(p) {
   var pArmed = p.minRange ? !!p.armed : true;
   var pp = p.mesh.position, ph = terrainH(pp.x, pp.z), hit = false;
   var wKey = p.kind === "missile" ? "lrm" : p.kind === "srm" ? "srm"
-    : p.kind === "ac" ? "ac10" : p.kind;
+    : p.kind === "ac" ? "ac10" : p.kind, rocket = wKey === "lrm" || wKey === "srm";
   if (pp.y <= ph + .2) {
     hit = true;
     if (p.fromEnemy) sndNearImpact(pp, wKey);
@@ -546,6 +547,7 @@ function projectileHit(p) {
       addCrater(pp.x, pp.z, p.kind === "missile" ? 2.4 : 1.6);
       if (!p.fromEnemy) {
         G.destructibles.forEach(function (d) {
+          if (rocket && d.type === "tree") return; /* rieši blastTrees */
           if (!d.dead && Math.hypot(d.x - pp.x, d.z - pp.z) < d.radius + 2.4)
             damageObject(d, p.dmg * .7, pp);
         });

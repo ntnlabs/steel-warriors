@@ -496,7 +496,7 @@ function updatePlayer(dt) {
     * loadoutSpeedMul(G.loadout, mechDef,
         G.loadout.map(function (w, i) { return G.wInt[i] > 0; })); /* náklad -10/+30 % */
   if (inWater) targetSpeed *= waterSpeedMul(G.px, G.pz, mechDef.scale);
-  targetSpeed *= ruinSpeedMul(G.px, G.pz);
+  targetSpeed *= wreckSpeedMul(G.px, G.pz);
   if (fwd) targetSpeed *= slopeSpeedMul(G.px, G.pz,
     Math.sin(G.heading) * Math.sign(fwd), Math.cos(G.heading) * Math.sign(fwd));
   G.speed += (targetSpeed - G.speed) * Math.min(1, dt * 2.2);
@@ -1200,7 +1200,7 @@ function updateEnemies(dt) {
     }
     var slowMul = Math.max(0.35, 1 - e.legWear)
       * waterSpeedMul(e.x, e.z, e.esc) /* voda spomaľuje podľa veľkosti aj nepriateľa */
-      * ruinSpeedMul(e.x, e.z)
+      * wreckSpeedMul(e.x, e.z)
       * slopeSpeedMul(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading))
       * loadoutSpeedMul(e.weapons.map(function (w) { return w.key; }), e.def,
           e.weapons.map(function (w) { return w.int > 0; })); /* náklad -10/+30 % symetricky */

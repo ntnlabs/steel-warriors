@@ -957,6 +957,7 @@ function fallTree(d, fx, fz) {
   var cut = how.snap ? how.lift : d.model && !how.roots ? STUMP_CUT : 0;
   var L = (d.model ? treeHeight[d.model] * 0.8 - cut : how.snap ? 4.6 : 6) * s, h0 = terrainH(d.x, d.z), rise = Math.max(
     terrainH(d.x + fx * L, d.z + fz * L) - h0, 2 * (terrainH(d.x + fx * L / 2, d.z + fz * L / 2) - h0));
+  d.lies = [d.x + fx * L, d.z + fz * L]; /* kam siaha kmeň (wreckSpeedMul) */
   /* koruna drží kmeň trochu nad zemou; zlomený vo výške vrcholom klesá */
   var lying = Math.PI / 2 - Math.atan2(rise, L)
     + (how.snap ? Math.asin(how.lift * s / L) - 0.05 : how.flat ? 0 : -0.1);
@@ -1012,6 +1013,18 @@ function ramTree(d, fx, fz, byPlayer) {
   /* praskot kmeňa priestorovo: prevalený strom ďaleko nepočuť */
   sndCrunch(new B.Vector3(d.x, terrainH(d.x, d.z) + 2, d.z), 10);
   updateObjective(); checkWin();
+}
+/* Výbuch rakety láme stromy naokolo, komukoľvek patrí: do 1,5 m od kmeňa
+   stačí jedna, ďalej slabne a za 6,5 m už nič. Strom padá od výbuchu. */
+function blastTrees(at, dmg, byPlayer) {
+  if (!G || G.over || G.pilotStatsFinalized) return;
+  G.destructibles.forEach(function (d) {
+    if (d.dead || d.type !== "tree") return;
+    var dx = d.x - at.x, dz = d.z - at.z, dist = Math.hypot(dx, dz);
+    if (dist > 6.5 || at.y > terrainH(d.x, d.z) + 9) return;
+    d.hp -= dmg * 3.2 * Math.min(1, 1 - (dist - 1.5) / 5);
+    if (d.hp <= 0) ramTree(d, dx, dz, byPlayer);
+  });
 }
 function collapseBuilding(d) {
   if (d.bodyMat) {

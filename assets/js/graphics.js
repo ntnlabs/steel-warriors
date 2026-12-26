@@ -833,7 +833,14 @@ function waterSpeedMul(x, z, scale) {
 /* Zrúcanina domu je prejazdná, ale v sutinách ide každý mech (hráč aj
    nepriateľ) o štvrtinu pomalšie. */
 var RUIN_SPEED = 0.75;
-function ruinSpeedMul(x, z) { return buildingBlock(x, z, 1, true) ? RUIN_SPEED : 1; }
+/* Každý ležiaci kmeň pod nohami uberie 2 % (najviac päť kmeňov). */
+var TRUNK_SPEED = 0.98;
+function wreckSpeedMul(x, z) {
+  var trunks = G.destructibles.filter(function (d) {
+    return d.lies && segDist(x, z, d.x, d.z, d.lies[0], d.lies[1]) < 1.8;
+  }).length;
+  return (buildingBlock(x, z, 1, true) ? RUIN_SPEED : 1) * Math.pow(TRUNK_SPEED, Math.min(5, trunks));
+}
 /* Svah spomaľuje do kopca a pomáha z kopca — symetricky pre hráča
    aj nepriateľov. grade = stúpanie v smere pohybu (1 = 45°). */
 function slopeSpeedMul(x,z,dirX,dirZ){
