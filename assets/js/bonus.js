@@ -25,7 +25,7 @@ function bonusBox(x, z) {
     reg(box(at, "bonusBox", 1.8, 1.2, 1.2, 0, 0.6, 0, steel), true, true, false);
     reg(box(at, "bonusLamp", 0.25, 0.25, 0.25, 0, 1.32, 0, bonusSignal()), false, false, false);
   }
-  var halo = B.MeshBuilder.CreatePlane("bonusHalo", { size: 5 }, scene);
+  var halo = B.MeshBuilder.CreatePlane("bonusHalo", { size: 3.6 }, scene);
   halo.material = worldMat("bonusHalo", function (n) {
     var h = new B.StandardMaterial(n, scene);
     var t = new B.DynamicTexture(n, { width: 64, height: 64 }, scene, false), c = t.getContext();
@@ -38,9 +38,9 @@ function bonusBox(x, z) {
     return h;
   });
   halo.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
-  halo.position.y = 1.4; halo.parent = at; halo.isPickable = false;
+  halo.parent = worldRoot; halo.isPickable = false; /* nie na krabici: jej natočenie by žiaru stočilo nabok */
   halo.metadata = { shootable: false };
-  G.bonuses.push({ x: x, z: z, at: at });
+  G.bonuses.push({ x: x, z: z, at: at, halo: halo });
 }
 /* Pri dome, v meste alebo pri lese; ďaleko od štartu aj od seba. */
 function placeBonuses() {
@@ -71,12 +71,17 @@ function updateBonuses() {
   var beat = Math.pow(0.5 + 0.5 * Math.sin(performance.now() / 260), 3);
   bonusSignal().emissiveColor.set(0.1 + 0.25 * beat, 0.7 + 1.3 * beat, 0.3 + 0.6 * beat);
   worldMat("bonusHalo").alpha = 0.12 + 0.7 * beat;
+  G.bonuses.forEach(function (b) { /* žiara visí medzi majákom a kamerou, inak by krabicu preťala */
+    var lamp = b.at.position.add(new B.Vector3(0, 1.35, 0));
+    b.halo.setAbsolutePosition(lamp.add(camera.position.subtract(lamp).normalize().scale(1.3)));
+  });
   if (G.over || G.power !== "on") return;
   G.bonuses = G.bonuses.filter(function (b) {
     if (Math.hypot(b.x - G.px, b.z - G.pz) > 1.2 + 1.9 * G.mech.scale) return true;
     takeBonus();
     burst(b.at.position.add(new B.Vector3(0, 1.2, 0)), 40, new B.Color4(0.4, 1, 0.6, 1), new B.Color4(0.1, 0.7, 0.35, 1), 6, 0.6, 0.8, 1);
     b.at.dispose(false, false);
+    b.halo.dispose(false, false);
     return false;
   });
 }
