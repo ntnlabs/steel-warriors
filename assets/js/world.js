@@ -159,7 +159,10 @@ function buildWorld() {
   var terrainMat = new B.PBRMaterial("terrainMat", scene);
   terrainMat.albedoTexture = detailTexture();
   ownWorldMat(terrainMat, terrainMat.albedoTexture);
-  terrainMat.roughness = 0.96; terrainMat.metallic = 0;
+  /* v daždi je zem tmavšia a leskne sa */
+  var wetness = hazeNow().rain ? 0.5 + 0.5 * hazeNow().rain : 0;
+  terrainMat.roughness = 0.96 - 0.5 * wetness; terrainMat.metallic = 0;
+  terrainMat.albedoColor = B.Color3.White().scale(1 - 0.4 * wetness);
   terrainMat.maxSimultaneousLights = MAX_SIM_LIGHTS;
   terrainMesh.material = terrainMat;
   terrainMesh.parent = worldRoot;
@@ -202,7 +205,13 @@ function buildWorld() {
       " gl_Position = worldViewProjection * vec4(position,1.0); }",
     fragmentSource: "precision highp float; varying vec3 vW; varying vec3 vN;" +
       "uniform float time; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 deep; uniform vec3 skyCol; uniform vec3 cameraPosition;" +
-      "uniform vec3 hazeCol; uniform float hazeDensity;" +
+      "uniform vec3 hazeCol; uniform float hazeDensity; uniform float rain;" +
+      /* kruhy po kvapkách: v každom štvorci siete sa rozbieha jeden, zakaždým inde */
+      "float drops(vec2 g){ vec2 c = floor(g); float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);" +
+      " float age = time * 1.3 + h, t = fract(age), r = fract(h * 57.3 + floor(age) * 0.618);" +
+      " if (r > rain) return 0.0;" +
+      " float d = distance(fract(g), vec2(0.5) + (vec2(r / rain, fract(r * 91.7)) - 0.5) * 0.3);" +
+      " return smoothstep(0.045, 0.0, abs(d - t * 0.3)) * (1.0 - t) * (1.0 - t); }" +
       "void main(){ vec3 rip = vec3(" +
       " sin(vW.x*0.55 + time*1.4) + sin(vW.z*0.8 - time*1.1) + sin((vW.x+vW.z)*0.34 + time*0.7)," +
       " 0.0," +
@@ -216,16 +225,19 @@ function buildWorld() {
       " vec3 hv = normalize(normalize(sunDir) + viewDir);" +
       " col += sunCol * pow(max(dot(n, hv), 0.0), 110.0) * 1.15;" +
       " col += sunCol * pow(max(dot(n, hv), 0.0), 9.0) * 0.10;" +
+      " if (rain > 0.0) col += (skyCol + 0.04) * (drops(vW.xz * 0.8) + drops(vW.zx * 1.2 + 3.7))" +
+      " * 0.45 * exp(-distance(cameraPosition, vW) * 0.02);" +
       /* opar rovnako, ako ho PBR materiály rátajú na teréne okolo */
       " float h = distance(cameraPosition, vW) * hazeDensity;" +
       " col = mix(hazeCol, col, pow(exp(-h * h), 2.2));" +
       " gl_FragColor = vec4(col, 0.88); }"
   }, { attributes: ["position", "normal"],
-       uniforms: ["worldViewProjection", "world", "time", "sunDir", "sunCol", "deep", "skyCol", "cameraPosition", "hazeCol", "hazeDensity"],
+       uniforms: ["worldViewProjection", "world", "time", "sunDir", "sunCol", "deep", "skyCol", "cameraPosition", "hazeCol", "hazeDensity", "rain"],
        needAlphaBlending: true });
   waterMat.backFaceCulling = false;
   ownWorldMat(waterMat);
   waterMat.setFloat("time", 0);
+  waterMat.setFloat("rain", hazeNow().rain || 0);
   waterMesh = B.MeshBuilder.CreateDisc("lake", { radius: 1, tessellation: 64 }, scene);
   waterMesh.scaling.set(MAP.lake.rx, MAP.lake.rz, 1);
   waterMesh.rotation.x = -Math.PI / 2;
@@ -265,6 +277,7 @@ function buildWorld() {
     hill.freezeWorldMatrix();
   }
   resetClouds();
+  resetRain();
   var starMat = ownWorldMat(new B.StandardMaterial("starMat", scene));
   starMat.emissiveColor = new B.Color3(1, 1, 1);
   starMat.diffuseColor = new B.Color3(0, 0, 0);
@@ -721,6 +734,7 @@ function addCrater(x, z, r) {
   G.craters.push(c);
 }
 function spawnDust(x, y, z, bio, count, spread) {
+  if (hazeNow().rain && bio !== "snow") bio = "water"; /* mokrá zem nepráši, špliecha */
   var col = bio === "water" ? new B.Color4(0.75, 0.9, 0.95, 0.9)
     : bio === "snow" ? new B.Color4(0.92, 0.95, 0.98, 0.85)
     : bio === "sand" ? new B.Color4(0.85, 0.72, 0.48, 0.8)

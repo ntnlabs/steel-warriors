@@ -1659,44 +1659,67 @@ function updatePassivePing(dt){
    a pískanie má harmonickú. Syčanie berie jasný šum — pôvodný
    zdroj bol lowpassovaný a vo výškach z neho skoro nič nezostalo,
    preto znelo prehrievanie nevýrazne aj po zosilnení. */
+/* nekonečný šum pre teplo a dážď: alpha blízko 0 = tmavý, blízko 1 = biely */
+function noiseLoop(alpha, amp) {
+  var len = Math.floor(AC.sampleRate * 4);
+  var buf = AC.createBuffer(1, len, AC.sampleRate);
+  var d = buf.getChannelData(0), lp = 0;
+  for (var i = 0; i < len; i++) {
+    var w = Math.random() * 2 - 1;
+    lp += alpha * (w - lp);
+    d[i] = lp * amp;
+  }
+  var fade = Math.floor(AC.sampleRate * 0.8);
+  for (var j = 0; j < fade; j++) {
+    var k = j / fade;
+    d[j] = d[j] * k + d[len - fade + j] * (1 - k);
+  }
+  return buf;
+}
+function noiseLayer(buf, type, freq, q, rate) {
+  var src = AC.createBufferSource();
+  src.buffer = buf; src.loop = true;
+  if (rate) src.playbackRate.value = rate;
+  var f = AC.createBiquadFilter();
+  f.type = type; f.frequency.value = freq; f.Q.value = q;
+  var g = AC.createGain(); g.gain.value = 0;
+  src.connect(f); f.connect(g); g.connect(sfxBus);
+  src.start();
+  return { src: src, f: f, g: g };
+}
+/* dážď: šum podľa sily, v kokpite tlmený; šmyk hráčovho mecha je počuť */
+var rainNodes = null;
+function updateRainSound() {
+  if (!AC || !SND || sndMuted) return;
+  var on = typeof G !== "undefined" && G && G.running && !G.paused && !G.over;
+  var rain = on && hazeNow().rain || 0;
+  if (!rainNodes) {
+    if (!rain) return;
+    try {
+      rainNodes = { fall: noiseLayer(noiseLoop(0.8, 1), "lowpass", 6000, 0.4, 1.3),
+        drum: noiseLayer(noiseLoop(0.3, 1.9), "lowpass", 420, 0.5, 0.9),
+        skid: noiseLayer(noiseLoop(0.5, 1.5), "bandpass", 620, 0.7, 0.8) };
+    } catch (e) { rainNodes = { dead: true }; }
+  }
+  if (rainNodes.dead) return;
+  var t = AC.currentTime, inside = on && G.camMode === 2;
+  rainNodes.fall.g.gain.setTargetAtTime(0.13 * rain, t, 0.3);
+  rainNodes.fall.f.frequency.setTargetAtTime(inside ? 1500 : 6000, t, 0.1);
+  rainNodes.drum.g.gain.setTargetAtTime((inside ? 0.16 : 0.07) * rain, t, 0.3);
+  rainNodes.skid.g.gain.setTargetAtTime(
+    rain ? 0.3 * smooth01(((G.skid || 0) - 0.6) / 4) : 0, t, 0.08);
+}
 var heatNodes = null;
 function smooth01(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }
 function updateHeatSound(dt) {
   if (!AC || !SND || sndMuted) return;
   if (!heatNodes) {
     try {
-      var len = Math.floor(AC.sampleRate * 4);
-      function noiseBuf(alpha, amp) {
-        var buf = AC.createBuffer(1, len, AC.sampleRate);
-        var d = buf.getChannelData(0), lp = 0;
-        for (var i = 0; i < len; i++) {
-          var w = Math.random() * 2 - 1;
-          lp += alpha * (w - lp);
-          d[i] = lp * amp;
-        }
-        var fade = Math.floor(AC.sampleRate * 0.8);
-        for (var j = 0; j < fade; j++) {
-          var k = j / fade;
-          d[j] = d[j] * k + d[len - fade + j] * (1 - k);
-        }
-        return buf;
-      }
-      var darkBuf = noiseBuf(0.35, 1.9);   /* hučanie: mäkký tmavý šum */
-      var brightBuf = noiseBuf(0.92, 1.05); /* para: skoro biely šum */
-      function layer(buf, type, freq, q, rate) {
-        var src = AC.createBufferSource();
-        src.buffer = buf; src.loop = true;
-        if (rate) src.playbackRate.value = rate;
-        var f = AC.createBiquadFilter();
-        f.type = type; f.frequency.value = freq; f.Q.value = q;
-        var g = AC.createGain(); g.gain.value = 0;
-        src.connect(f); f.connect(g); g.connect(sfxBus);
-        src.start();
-        return { src: src, f: f, g: g };
-      }
-      var hum = layer(darkBuf, "lowpass", 260, 0.6, 1);
-      var mid = layer(brightBuf, "bandpass", 1050, 0.8, 1.23);
-      var hiss = layer(brightBuf, "bandpass", 3600, 0.65, 1.61);
+      var darkBuf = noiseLoop(0.35, 1.9);   /* hučanie: mäkký tmavý šum */
+      var brightBuf = noiseLoop(0.92, 1.05); /* para: skoro biely šum */
+      var hum = noiseLayer(darkBuf, "lowpass", 260, 0.6, 1);
+      var mid = noiseLayer(brightBuf, "bandpass", 1050, 0.8, 1.23);
+      var hiss = noiseLayer(brightBuf, "bandpass", 3600, 0.65, 1.61);
       function whistleOsc(mult) {
         var osc = AC.createOscillator();
         osc.type = "sine"; osc.frequency.value = 950 * mult;

@@ -598,6 +598,70 @@ function cloudAt(d) { /* ako husto je zakrytý smer d (0..1), rovnako ako v shad
   return step(1 - clouds.cover, 1.3 - clouds.cover, n) * step(0.015, 0.3, d.y);
 }
 
+/* ---------- dážď ----------
+   Kvapky sú jeden mesh: každá je pásik so svojím miestom v kvádri okolo
+   kamery. Padanie aj opakovanie kvádra ráta grafická karta, takže počet
+   kvapiek procesor nezaťažuje. Sila dažďa = počet, rýchlosť a dĺžka. */
+var rainMesh = null, rainMat = null;
+var RAIN_BOX = 40, RAIN_MAX = 6500;
+var rainFall = new B.Vector3(0, 0, 0), rainShift = new B.Vector3(0, 0, 0);
+(function buildRain() {
+  var pos = [], uv = [], idx = [];
+  for (var i = 0; i < RAIN_MAX; i++) {
+    var x = Math.random(), y = Math.random(), z = Math.random(), v = i * 4;
+    pos.push(x, y, z, x, y, z, x, y, z, x, y, z);
+    uv.push(-1, 0, 1, 0, 1, 1, -1, 1);
+    idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+  }
+  rainMat = new B.ShaderMaterial("rainMat", scene, {
+    vertexSource: "precision highp float; attribute vec3 position; attribute vec2 uv;" +
+      "uniform mat4 viewProjection; uniform vec3 cameraPosition; uniform vec3 shift; uniform vec3 fall; uniform float box;" +
+      "uniform vec3 lampPos[2]; uniform vec3 lampDir[2]; uniform vec2 lampOn;" +
+      "varying float vA; varying vec2 vUv; varying float vLit;" +
+      /* kvapka v kuželi hráčovho reflektora zasvieti */
+      "float glint(vec3 w,vec3 at,vec3 to,float on){ vec3 l=w-at; float d=length(l);" +
+      " return on*smoothstep(0.88,0.98,dot(l/d,to))/(d*d+40.0); }" +
+      "void main(){ vec3 r=(fract(position+(shift-cameraPosition)/box)-0.5)*box;" +
+      " float d=length(r); vec3 dir=normalize(fall);" +
+      " float w=max(0.011,d*0.0011);" +
+      " vec3 p=r-dir*uv.y*length(fall)*0.032+normalize(cross(dir,r)+vec3(0.0001,0.0,0.0))*uv.x*w;" +
+      /* tesne pri oku nič (kokpit), na okraji kvádra kvapky miznú */
+      " vA=smoothstep(2.5,6.0,d)*(1.0-smoothstep(box*0.34,box*0.5,d))*min(1.0,0.011/w+0.35); vUv=uv;" +
+      " vec3 at=p+cameraPosition;" +
+      " vLit=glint(at,lampPos[0],lampDir[0],lampOn.x)+glint(at,lampPos[1],lampDir[1],lampOn.y);" +
+      " gl_Position=viewProjection*vec4(at,1.0); }",
+    fragmentSource: "precision highp float; varying float vA; varying vec2 vUv; varying float vLit; uniform vec3 tint;" +
+      "void main(){ float a=(1.0-abs(vUv.x))*smoothstep(1.0,0.2,vUv.y)*vA; gl_FragColor=vec4(tint+vec3(1.0,0.93,0.8)*vLit,a*0.6); }"
+  }, { attributes: ["position", "uv"], needAlphaBlending: true,
+       uniforms: ["viewProjection", "cameraPosition", "shift", "fall", "box", "tint", "lampPos", "lampDir", "lampOn"] });
+  rainMat.backFaceCulling = false; rainMat.disableDepthWrite = true;
+  rainMat.setFloat("box", RAIN_BOX);
+  rainMesh = new B.Mesh("rain", scene);
+  var vd = new B.VertexData();
+  vd.positions = pos; vd.uvs = uv; vd.indices = idx; vd.applyToMesh(rainMesh);
+  rainMesh.material = rainMat; rainMesh.isPickable = false;
+  rainMesh.alwaysSelectAsActiveMesh = true; rainMesh.alphaIndex = 1e6;
+  rainMesh.setEnabled(false);
+})();
+function resetRain() { /* nová misia: sila podľa počasia, náhodný vietor */
+  var rain = hazeNow().rain || 0, wind = Math.random() * 6.28, blow = 1 + 6 * rain * rain;
+  rainMesh.setEnabled(rain > 0);
+  if (!rain) return;
+  rainMesh.subMeshes[0].indexCount = Math.round(RAIN_MAX * rain * (IS_MOBILE ? 0.4 : 1)) * 6;
+  rainFall.set(Math.sin(wind) * blow, -(13 + 9 * rain), Math.cos(wind) * blow);
+  rainMat.setVector3("fall", rainFall);
+}
+function moveRain(dt) {
+  if (!rainMesh.isEnabled()) return;
+  ["x", "y", "z"].forEach(function (k) { rainShift[k] = (rainShift[k] + rainFall[k] * dt) % RAIN_BOX; });
+  rainMat.setVector3("shift", rainShift);
+  var spots = [playerSpotGo, playerSpotTrack.intensity > playerSpotAim.intensity ? playerSpotTrack : playerSpotAim];
+  function xyz(key) { return spots.reduce(function (a, s) { return a.concat(s[key].asArray()); }, []); }
+  rainMat.setArray3("lampPos", xyz("position")); rainMat.setArray3("lampDir", xyz("direction"));
+  rainMat.setVector2("lampOn", new B.Vector2(spots[0].intensity * 0.012, spots[1].intensity * 0.004));
+}
+function lightRain(tint) { rainMat.setColor3("tint", tint); }
+
 /* ---------- odlesky v objektíve pri pohľade do slnka (lens flare) ----------
    Či slnko vidno, zisťuje grafická karta (occlusion query na malej kocke
    v smere slnka), takže ho zakryje kopec, strom, mech aj rám kokpitu.

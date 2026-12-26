@@ -85,7 +85,7 @@ stránky prestane hru ovplyvňovať. Kým je `true`, fungujú:
 
 - `?stary` — starý vzhľad na porovnanie
 - `?mesiac=14` — deň mesačného cyklu (0 nov, 7 prvá štvrť, 14 spln)
-- `?opar=2` — počasie (0 jasno, 1 bežný opar, 2 hmla)
+- `?opar=2` — počasie (0 jasno, 1 bežný opar, 2 hmla, 3 slabý dážď, 4 dážď, 5 lejak)
 
 ## Preklad
 

@@ -84,13 +84,15 @@ window.STEEL_LEGION = (function () {
               (inak 0,34), lift = o koľko vyššie dvíha nohy v behu, bob =
               zvislé hojdanie (inak 0,12), roll = násobok kolísania do
               strán, rigid = zbrane sú pevne na trupe a nekývu sa.
+     rainproof = dážď mu nevadí: nešmýka sa, senzor a pilot vidia ako
+              za sucha (chladí ho ako každého).
      mounts[].only = zbrane, ktoré mount vezme (inak všetky),
      mounts[].reach = násobok ich dostrelu (horné pody CATAPULTA 1,2). */
   var MECHS = [
     {
       id: "locust", name: "LOCUST", desig: "LCT-1V", tons: 20, cls: "ĽAHKÝ · SKAUT",
       armor: 120, speed: 33, heat: 14, slots: 2, scale: 0.82,
-      twist: 170, twistRate: 1.7, rear: 1.8, turn: 1.15, sensor: 200,
+      twist: 170, twistRate: 1.7, rear: 1.8, turn: 1.15, sensor: 200, rainproof: true,
       colHex: "#7a8c5a", col2Hex: "#4c5c3a", accent: "#c96a2c", marking: "03",
       desc: "20 ton papiera a odvahy. Najrýchlejší v hangári, ale jeden zásah z PPC a píšeš domov z nemocnice.",
       profile: "rýchlosť a veža ±170° — limity sú tesné vo všetkom",

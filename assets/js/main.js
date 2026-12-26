@@ -61,6 +61,7 @@ function frame() {
     else if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
     updateSunFlare(dt);
     moveClouds(dt);
+    moveRain(dt);
     fill.position.copyFrom(camera.position);
     fill.direction = (G.camMode === 2 ? aimDirVec()
       : camTarget.subtract(camera.position)).normalize();
@@ -90,6 +91,7 @@ function frame() {
   if (flash.intensity > 0) flash.intensity = Math.max(0, flash.intensity - dt * 2600);
   updateServo(dt);
   updateHeatSound(dt);
+  updateRainSound();
   updateZoom(dt); /* aj v pauze/hangári: zoom sa plynule vráti na 1× */
   scene.render();
 }
