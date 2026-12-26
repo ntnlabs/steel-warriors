@@ -178,7 +178,14 @@ function drawMinimap(){
   G.destructibles.forEach(function(d){
     if(d.type==="building"&&!d.dead)c.fillRect(X(d.x)-2,Z(d.z)-2,4,4); });
   /* ciele špeciálnych misií: jantárové značky */
-  if(G.special){
+  if(G.special&&G.special.flags)G.special.flags.forEach(function(f){
+    /* vlajka: farba majiteľa, bliká, kým ju niekto berie */
+    if(f.busy&&performance.now()%600<250)return;
+    c.fillStyle=f.mine?FLAG_LOOK.mine[1]:FLAG_LOOK.theirs[1];
+    c.beginPath(); c.arc(X(f.x),Z(f.z),6,0,7); c.fill();
+    c.fillStyle="#10160f"; c.font="bold 9px sans-serif"; c.textAlign="center"; c.fillText(f.name,X(f.x),Z(f.z)+3.2);
+  });
+  else if(G.special){
     var bx2=X(G.special.phase?G.special.homeX:G.special.x),
         bz2=Z(G.special.phase?G.special.homeZ:G.special.z);
     c.fillStyle="#ffb000";

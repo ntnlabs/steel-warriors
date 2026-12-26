@@ -505,6 +505,7 @@ function explode(prop, by) {
   var distPlayer = Math.hypot(G ? G.px - pos.x : 999, G ? G.pz - pos.z : 999);
   shake = Math.min(big > 1 ? 0.9 : 0.5, shake + Math.max(0.06, 0.42 * big - distPlayer * 0.012));
   if (how.house) megaBlast(pos, how, by);
+  else if (G && G.mission.id === "minefield") shakeHouses(pos, how.r, MINE_HOUSE, by);
   function hurt(d) { return how.dmg * (1 - d / how.r) + 4; }
   if (distPlayer < how.r && G && !G.over)
     damagePlayer(hurt(distPlayer), pos.x, pos.z, "explosion", 0, null, by);
@@ -550,21 +551,26 @@ function explode(prop, by) {
   });
   removeProp(prop);
 }
+/* Vlna (90 m/s) ublíži domom: pri stene power, na dosah r nič. */
+function shakeHouses(pos, r, power, by) {
+  G.destructibles.forEach(function (d) {
+    if (d.dead || d.type === "tree") return;
+    var dist = Math.max(0, Math.hypot(d.x - pos.x, d.z - pos.z) - Math.min(d.w, d.d) / 2); /* k stene, nie k stredu */
+    if (dist < r) pendingBooms.push({ at: performance.now() + 60 + dist * 11,
+      run: function () { damageObject(d, power * (1 - dist / r), null, !!by, by); } });
+  });
+}
 /* Žltý sud: vlna od neho postupne (90 m/s) zvalí domy a stromy, po zemi
    sa valí prach a nad miestom ostane stáť dymový hríb. */
 function megaBlast(pos, how, by) {
   var now = performance.now();
   function later(dist, run) { pendingBooms.push({ run: run, at: now + 60 + dist * 11 }); }
   addCrater(pos.x, pos.z, 6);
+  shakeHouses(pos, how.r, how.house, by);
   G.destructibles.forEach(function (d) {
-    if (d.dead) return;
+    if (d.dead || d.type !== "tree") return;
     var dx = d.x - pos.x, dz = d.z - pos.z, dist = Math.hypot(dx, dz);
-    if (d.type === "tree") {
-      if (dist < how.r * 0.85) later(dist, function () { ramTree(d, dx, dz, !by); });
-      return;
-    }
-    dist = Math.max(0, dist - Math.min(d.w, d.d) / 2); /* k stene, nie k stredu */
-    if (dist < how.r) later(dist, function () { damageObject(d, how.house * (1 - dist / how.r), null, !!by, by); });
+    if (dist < how.r * 0.85) later(dist, function () { ramTree(d, dx, dz, !by); });
   });
   for (var a = 0; a < 14; a++) {
     var s = Math.sin(a * 0.449), c = Math.cos(a * 0.449), q = 9 + (a % 2) * 7;

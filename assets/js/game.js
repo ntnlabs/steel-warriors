@@ -204,6 +204,8 @@ function startGameInner() {
     G.spawnQueue = mission.enemies - 2; G.spawnT = spawnDelay();
   }
   else if (mission.id === "centipede") spawnCentipede();
+  else if (mission.id === "minefield") spawnMinefield();
+  else if (mission.id === "flags") spawnFlags();
   else if (mission.id === "carnage") {
     /* ty v strede úzkeho koridoru, na oboch dlhších koncoch
        skupina 6 Locustov — všetci lovia teba */

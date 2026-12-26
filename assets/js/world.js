@@ -494,9 +494,10 @@ function buildVegetation() {
   var spots = [];
   function treeFits(x, z) {
     var h = terrainH(x, z);
-    return Math.abs(x) < MAP.w / 2 - 14 && Math.abs(z) < MAP.d / 2 - 14 && h >= 1.1 && h <= 24
+    return Math.abs(x) < MAP.w / 2 - 14 && Math.abs(z) < MAP.d / 2 - 14 && h >= (MAP.deep ? 0.3 : 1.1) && h <= 24
       && !inCity(x, z, 6) && routeDist(x, z) >= 11 && lakeQ(x, z) >= 1.08 /* mesto, cesta konvoja, jazero */
       && Math.hypot(x - MAP.start[0], z - MAP.start[1]) >= 16             /* čistinka pri štarte */
+      && !nearFlag(x, z, FLAG_R - 1)
       && !(MAP.clear && Math.hypot(x - MAP.clear[0], z - MAP.clear[1]) < MAP.clear[2])
       && !(MAP.farms || []).some(function (f) { return Math.hypot(x - f[0], z - f[1]) < 10; });
   }
@@ -509,9 +510,9 @@ function buildVegetation() {
     var pine = where === "dry" ? 0 : alone ? 0.4 : where === "snow" || Math.random() < 0.55 ? 0.92 : 0.1, stand = [{ x: cx, z: cz }];
     for (var grow = 0; grow < size * 8 && stand.length < size; grow++) {
       var by = stand[Math.floor(Math.random() * stand.length)], a = Math.random() * Math.PI * 2;
-      var edge = stand.length / size, gap = 2.9 + Math.random() * (2.6 + spread * edge);
+      var edge = stand.length / size, gap = (MAP.deep ? 5.2 : 2.9) + Math.random() * (2.6 + spread * edge);
       var gx = by.x + Math.sin(a) * gap, gz = by.z + Math.cos(a) * gap;
-      if (treeFits(gx, gz) && !crowded(stand, gx, gz, 2.8 + spread * 0.35 * edge)) stand.push({ x: gx, z: gz });
+      if (treeFits(gx, gz) && !crowded(MAP.deep ? spots.concat(stand) : stand, gx, gz, MAP.deep ? 4.6 : 2.8 + spread * 0.35 * edge)) stand.push({ x: gx, z: gz });
     }
     var main = { conifer: Math.floor(Math.random() * 3), broadleaf: Math.floor(Math.random() * (alone ? 3 : 2)) };
     stand.forEach(function (s, i) {
@@ -524,14 +525,14 @@ function buildVegetation() {
     });
   }
   var woods = MAP.forests || [];
-  for (var tries = 0; spots.length < count && tries < 3000; tries++) {
+  for (var tries = 0; spots.length < count && tries < 3000; tries++) { /* MAP.deep = les všade, redší, ale bez lúk */
     if (tries < woods.length * 2) { /* každý les z dvoch porastov, ktoré sa dotýkajú alebo je medzi nimi čistina */
       var fc = woods[tries % woods.length], fa = Math.random() * Math.PI * 2, fr = Math.random() * 0.45 * fc[2];
       plant(fc[0] + Math.sin(fa) * fr, fc[1] + Math.cos(fa) * fr,
         Math.round(count * 0.31 / woods.length * (0.5 + Math.random())), 6);
     } else
       plant((Math.random() * 2 - 1) * (MAP.w / 2 - 18), (Math.random() * 2 - 1) * (MAP.d / 2 - 18),
-        Math.random() < 0.5 ? 1 : 2 + Math.floor(Math.random() * 6), 1);
+        MAP.deep ? 6 + Math.floor(Math.random() * 20) : Math.random() < 0.5 ? 1 : 2 + Math.floor(Math.random() * 6), MAP.deep ? 2 : 1);
   }
   spots.forEach(function (spot) {
     var x = spot.x, z = spot.z, h = terrainH(x, z);
@@ -642,7 +643,7 @@ function buildVegetation() {
      menší než obrys, lebo kameň je hranatý a pri zemi užší */
   for (var rk = 0; rk < Math.min(85, areaK * 0.24); rk++) {
     var rx = (Math.random() * 2 - 1) * (MAP.w / 2 - 16), rz = (Math.random() * 2 - 1) * (MAP.d / 2 - 16), rh = terrainH(rx, rz);
-    if (rh < 1 || inCity(rx, rz, 2) || routeDist(rx, rz) < 8) continue;
+    if (rh < 1 || inCity(rx, rz, 2) || routeDist(rx, rz) < 8 || nearFlag(rx, rz, FLAG_R + 2)) continue;
     if (rockModelsReady) { pickRock(rx, rz); continue; }
     var rext = addRock(rx, rz, .7 + Math.random() * 1.9, 0);
     G.rocks.push({ x: rx, z: rz, r: (rext.x + rext.z) / 2 * 0.85 });
@@ -652,7 +653,7 @@ function buildVegetation() {
   var piles = 2 + Math.floor(Math.random() * 3);
   for (var pt = 0; pt < 80 && piles > 0; pt++) {
     var px = (Math.random() * 2 - 1) * (MAP.w / 2 - 60), pz = (Math.random() * 2 - 1) * (MAP.d / 2 - 60), ph = terrainH(px, pz);
-    if (ph < 1.05 || ph > 24 || inCity(px, pz, 14) || routeDist(px, pz) < 18 || lakeQ(px, pz) < 1.15) continue;
+    if (ph < 1.05 || ph > 24 || inCity(px, pz, 14) || routeDist(px, pz) < 18 || lakeQ(px, pz) < 1.15 || nearFlag(px, pz, FLAG_R + 6)) continue;
     if (Math.hypot(px - MAP.start[0], pz - MAP.start[1]) < 45) continue;
     if ((MAP.farms || []).some(function (f) { return Math.hypot(px - f[0], pz - f[1]) < 22; })) continue;
     if (G.destructibles.some(function (d) { return Math.hypot(px - d.x, pz - d.z) < 8; })) continue; /* stromy */
@@ -755,7 +756,7 @@ function buildBuildings() {
     }
   }
   if (MAP.city) {
-    var skip = G.mission.id === "protect" ? .06 : .14, hall = convoyHall(), size;
+    var skip = G.mission.id === "minefield" ? 0 : G.mission.id === "protect" ? .06 : .14, hall = convoyHall(), size;
     for (var bx = 0; bx < MAP.city.cols; bx++) for (var bz = 0; bz < MAP.city.rows; bz++) {
       if (hall && hall.col === bx && hall.row === bz) {
         size = HOUSES[GATE_HALL.model];
@@ -817,7 +818,8 @@ function spawnWorldProps() {
   barrel(sx0 + sr.x * 12.1 + sf.x * 5.4, sz0 + sr.z * 12.1 + sf.z * 5.4, true);
   crate(sx0 - sr.x * 9 + sf.x * 8, sz0 - sr.z * 9 + sf.z * 8);
   barrel(sx0 - sr.x * 11 + sf.x * 10, sz0 - sr.z * 11 + sf.z * 10, true);
-  if (MAP.city && MAP.city.narrow) streetClutter();
+  if (G.mission.id === "minefield") layMines(barrel);
+  else if (MAP.city && MAP.city.narrow) streetClutter();
   else if (MAP.city) {
     [[-12, 0], [12, -24], [36, 24], [-36, 24], [12, 24]].forEach(function (o) {
       var px = MAP.city.x + o[0], pz = MAP.city.z + o[1];
@@ -1004,6 +1006,8 @@ function damageObject(d, dmg, point, byEnemy, attacker) {
     attacker.statRec.objDmg += objCapped;
     pilotStatsOf(attacker.pilot.name).objDmg += objCapped;
   }
+  if (G.mission.id === "minefield" && d.type !== "tree") /* už poškodený dom stojí body, celý 50 */
+    addScore(-Math.round(Math.min(dmg, d.hp) / d.maxHp * 50));
   d.hp -= dmg;
   if (!byEnemy) showHitmarker();
   var px = point ? point.x : d.x, py = point ? point.y : terrainH(d.x, d.z) + 3,
@@ -1033,7 +1037,7 @@ function damageObject(d, dmg, point, byEnemy, attacker) {
           showMsg(T.world_budova_mesta, "−50 · " + standing + " / " + G.cityTotal);
           tone(220, .3, "sawtooth", .07, 110);
         }
-      } else if (!byEnemy) {
+      } else if (!byEnemy && G.mission.id !== "minefield") {
         /* budova je civilný cieľ: −50 bodov. Výnimky: BOJ O NOVÚ BAŇU,
            kde je demolícia rozkaz, a FREE ROAM bez rozkazov — tam +50.
            Budovu zničenú nepriateľom hráč neplatí. */

@@ -1405,6 +1405,8 @@ function updateSpecial(dt) {
   sp.objT -= dt;
   if (sp.objT <= 0) { sp.objT = 0.5; updateObjective(); }
   if (G.mission.id === "centipede") { updateCentipede(); return; }
+  if (G.mission.id === "minefield") { updateMinefield(); return; }
+  if (sp.flags) { updateFlags(dt); return; }
   var tx = sp.phase ? sp.homeX : sp.x, tz = sp.phase ? sp.homeZ : sp.z;
   if (Math.hypot(tx - G.px, tz - G.pz) > 28) return;
   if (sp.phase === 0) {
@@ -1432,7 +1434,11 @@ function updateSpecial(dt) {
 }
 function checkWin() {
   var m = G.mission;
-  if (m.id === "free" || m.id === "centipede" || G.over) return; /* mestom treba prejsť, nie ho vyčistiť */
+  if (m.id === "free" || m.id === "centipede" || m.id === "flags" || G.over) return; /* nestačí všetko zničiť */
+  if (m.id === "minefield") {
+    if (G.bldDestroyed) { G.loseReason = "house"; gameOver(false); }
+    return;
+  }
   if (m.id === "protect") {
     if (G.cityTotal && G.cityLost > G.cityTotal / 2) {
       G.loseReason = "city"; gameOver(false);
@@ -1463,7 +1469,7 @@ function checkWin() {
 function gameOver(won) {
   if (G.over) return;
   G.over = true; G.firing = false; G.firing2 = false; G.alphaFire = false;
-  if (!won) {
+  if (!won && G.loseReason !== "house") {
     explodeFx(G.px, terrainH(G.px, G.pz) + 3, G.pz,
       Math.min(3.1, 1.6 + G.mech.tons / 60), true, G.mech.tons);
     sndMechDown(null, G.mech.tons);
@@ -1472,6 +1478,7 @@ function gameOver(won) {
   var secs = Math.round(G.elapsed); /* herný čas: pauza sa nepočíta */
   document.getElementById("endTitle").textContent = won ? T.combat_misia_splnena
     : G.loseReason === "city" ? T.combat_mesto_padlo
+    : G.loseReason === "house" ? T.combat_dom_spadol
     : G.loseReason === "convoy" ? T.combat_konvoj_strateny : T.combat_mech_zniceny;
   document.getElementById("endTitle").style.color = won ? "var(--amber)" : "var(--red)";
   document.getElementById("endStats").innerHTML =
@@ -1482,6 +1489,7 @@ function gameOver(won) {
       : G.loseReason === "city"
         ? T.combat_nova_bana_padla_z_mesta_stoji_uz_len + (G.cityTotal - G.cityLost) +
           T.combat_z + G.cityTotal + T.combat_budov_utocnikov_treba_zastavit_skor_nez_sa_dostanu_k
+      : G.loseReason === "house" ? T.combat_dom_spadol_popis
       : G.loseReason === "convoy"
         ? T.combat_z_konvoja_zostalo_len + G.convoyAlive + T.combat_vozidlo_zaloha_pri_ceste_urobila_svoje_nabuduce_chod
         : T.combat_tvoj + G.mech.name + T.combat_zostal_v_udoli_ako_pamatnik_nabuduce_menej_hrdinstva) +

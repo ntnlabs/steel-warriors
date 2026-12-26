@@ -51,6 +51,8 @@ assets/
   js/pilots.js              AI piloti, stratégie, kombá, štatistiky
   js/enemies.js             spawn nepriateľov, vlny, konvoj, záloha
   js/centipede.js           misia CENTIPEDE: mechy v bočných uliciach a chôdza ulicami
+  js/minefield.js           misia MÍNOVÉ POLE: rozloženie sudov a cesta, ktorou sa vždy dá prejsť
+  js/flags.js               misia CAPTURE THE FLAG: vlajky a čo pri nich robia nepriatelia
   js/combat.js              paľba, projektily, poškodenie, náraz, špeciály
   js/sim.js                 simulácia: pohyb, AI, kamery, aktualizácia HUD
   js/main.js                hlavná slučka, inicializácia, minimapa

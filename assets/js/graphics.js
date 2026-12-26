@@ -871,8 +871,16 @@ function biomeAt(x,z,h){
 }
 function toLocal(d,x,z){ var rot=d.mesh.rotation.y||0, c=Math.cos(rot), s=Math.sin(rot), dx=x-d.x, dz=z-d.z; return [dx*c-dz*s, dx*s+dz*c]; }
 /* budova (ruin = zrúcanina), ktorej pôdorys rozšírený o pad kryje bod */
+/* domy bez stromov: pýta sa na ne každý mech v každej snímke a stromov sú v lese tisíce */
+function houses(){
+  if(G.housesOf!==G.destructibles.length){
+    G.housesOf=G.destructibles.length;
+    G.houses=G.destructibles.filter(function(d){return d.type==="building";});
+  }
+  return G.houses;
+}
 function buildingBlock(x,z,pad,ruin){
-  for(var i=0;i<G.destructibles.length;i++){ var d=G.destructibles[i]; if(d.type!=="building"||!!d.dead!==!!ruin)continue;
+  for(var i=0,list=houses();i<list.length;i++){ var d=list[i]; if(!!d.dead!==!!ruin)continue;
     if(Math.hypot(x-d.x,z-d.z)>Math.hypot(d.w,d.d)/2+pad+1.5)continue;
     var l=toLocal(d,x,z);
     if(Math.abs(l[0])<d.w/2+pad&&Math.abs(l[1])<d.d/2+pad)return d;
@@ -907,7 +915,7 @@ function pointInBuilding(x,y,z,pad){
 }
 function segmentBuilding(x1,z1,x2,z2){
   var best=0, segLen=Math.hypot(x2-x1,z2-z1); if(segLen<.01)return 0;
-  for(var i=0;i<G.destructibles.length;i++){ var d=G.destructibles[i]; if(d.dead||d.type!=="building")continue;
+  for(var i=0,list=houses();i<list.length;i++){ var d=list[i]; if(d.dead)continue;
     if(Math.hypot((x1+x2)/2-d.x,(z1+z2)/2-d.z)>segLen/2+Math.hypot(d.w,d.d)/2+1)continue;
     var a=toLocal(d,x1,z1), b=toLocal(d,x2,z2);
     var hw=d.w/2+.35, hd=d.d/2+.35, t0=0, t1=1, ok=true;

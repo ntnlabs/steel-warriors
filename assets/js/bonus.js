@@ -46,7 +46,7 @@ function bonusBox(x, z) {
 function placeBonuses() {
   G.bonuses = [];
   if (G.mission.id === "duel") return;
-  var want = MAP.bonuses || 2, city = MAP.city, spots = [], i;
+  var want = MAP.bonuses != null ? MAP.bonuses : 2, city = MAP.city, spots = [], i;
   (MAP.farms || []).forEach(function (f) { spots.push([f[0], f[1], 9, 15]); });
   (MAP.forests || []).forEach(function (f) { spots.push([f[0], f[1], 0, f[2] * 0.8]); });
   for (i = 0; city && i < (city.narrow ? 60 : 4); i++) /* bočná ulica medzi dvoma križovatkami */

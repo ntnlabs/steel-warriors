@@ -1328,7 +1328,7 @@ function updateEnemies(dt) {
       } else {
         var pd = Math.hypot(e.patrolX - e.x, e.patrolZ - e.z);
         headTarget = enemyHeadTo(e, e.patrolX, e.patrolZ);
-        mv = e.speed * 0.42 * slowMul;
+        mv = e.speed * (e.rush ? 0.85 : 0.42) * slowMul; /* rush: beží po stratenú vlajku */
         e.patrolT -= dt;
         if (pd < 7 || e.patrolT <= 0) {
           pickPatrol(e);
