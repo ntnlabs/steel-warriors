@@ -202,6 +202,7 @@ function buildWorld() {
       " gl_Position = worldViewProjection * vec4(position,1.0); }",
     fragmentSource: "precision highp float; varying vec3 vW; varying vec3 vN;" +
       "uniform float time; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 deep; uniform vec3 skyCol; uniform vec3 cameraPosition;" +
+      "uniform vec3 hazeCol; uniform float hazeDensity;" +
       "void main(){ vec3 rip = vec3(" +
       " sin(vW.x*0.55 + time*1.4) + sin(vW.z*0.8 - time*1.1) + sin((vW.x+vW.z)*0.34 + time*0.7)," +
       " 0.0," +
@@ -213,9 +214,12 @@ function buildWorld() {
       " vec3 hv = normalize(normalize(sunDir) + viewDir);" +
       " col += sunCol * pow(max(dot(n, hv), 0.0), 110.0) * 1.15;" +
       " col += sunCol * pow(max(dot(n, hv), 0.0), 9.0) * 0.10;" +
+      /* opar rovnako, ako ho PBR materiály rátajú na teréne okolo */
+      " float h = distance(cameraPosition, vW) * hazeDensity;" +
+      " col = mix(hazeCol, col, pow(exp(-h * h), 2.2));" +
       " gl_FragColor = vec4(col, 0.88); }"
   }, { attributes: ["position", "normal"],
-       uniforms: ["worldViewProjection", "world", "time", "sunDir", "sunCol", "deep", "skyCol", "cameraPosition"],
+       uniforms: ["worldViewProjection", "world", "time", "sunDir", "sunCol", "deep", "skyCol", "cameraPosition", "hazeCol", "hazeDensity"],
        needAlphaBlending: true });
   waterMat.backFaceCulling = false;
   ownWorldMat(waterMat);

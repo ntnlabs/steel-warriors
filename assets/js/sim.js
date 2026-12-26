@@ -156,6 +156,8 @@ function updateSky() {
     waterMat.setColor3("sunCol", P.sun.clone().scale(0.25 + dayF));
     waterMat.setColor3("deep", B.Color3.FromHexString(elev > 0.15 ? "#1d4e6e" : "#10283e"));
     waterMat.setColor3("skyCol", P.mid);
+    waterMat.setColor3("hazeCol", P.fog.toLinearSpace());
+    waterMat.setFloat("hazeDensity", scene.fogDensity);
   }
   var night = clamp(-elev + 0.35, 0, 1);
   if (!updateSky._t || performance.now() - updateSky._t > 450) {
