@@ -924,6 +924,8 @@ function enemyFire(e, dist) {
     var perp = along > 0 ? toP.subtract(dir.scale(along)).length() : 999;
     var blocked = segmentBuilding(from.x, from.z, G.px, G.pz)
       || (hit && hit.pickedMesh.name === "rock" && hit.distance < along); /* kameň kryje ako pred strelou */
+    var struck = hit && (hit.pickedMesh.metadata || {}).prop; /* sud alebo debna v dráhe lúča */
+    if (struck && hit.distance < along) blocked = true;
     var tree = hit && hit.distance < along && (hit.pickedMesh.metadata || {}).destRef;
     if (tree && tree.type === "tree") { blocked = true; damageObject(tree, enemyWeaponDmg(e, wp, WEAPONS.laser.dmg), end, true); }
     var pHit = (dist < 45 ? 0.55 : dist < 100 ? 0.42 : dist < 180 ? 0.34 : dist < 260 ? 0.27 : 0.22) + (e.ai ? e.ai.pHitAdd : 0)
@@ -949,8 +951,9 @@ function enemyFire(e, dist) {
       impact.y = clamp(impact.y, pgy + 0.35, topY);
       damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4),
         e.x, e.z, "laser", wp.level || 0, impact, e, false, mh && mh.meta);
-      end = impact;
+      end = impact; struck = null;
     } else if (end) sndNearImpact(end, "laser");
+    if (struck) propDamage(struck, enemyWeaponDmg(e, wp, WEAPONS.laser.dmg), dir, hit.pickedPoint, e);
     spawnTracer(from, end, ensureTracerMats().laserEnemy, 0.045, 0.15);
   } else {
     enemyBurst(e, wp, from, dir,
@@ -1003,7 +1006,12 @@ function updateFallenFight(e, dt) {
       sndWeapon("laser", from, wp.level || 0);
       var blocked = segmentBuilding(from.x, from.z, tx, tz);
       var end = new B.Vector3(tx, ty, tz);
-      if (!blocked && ty < playerBodyPoint(7.7, 0).y && Math.hypot(tx - G.px, tz - G.pz) < 3.2)
+      var hitF = !blocked && pickShootable(from, dir, B.Vector3.Distance(from, end));
+      var struckF = hitF && (hitF.pickedMesh.metadata || {}).prop;
+      if (struckF) {
+        end = hitF.pickedPoint;
+        propDamage(struckF, enemyWeaponDmg(e, wp, WEAPONS.laser.dmg), dir, end, e);
+      } else if (!blocked && ty < playerBodyPoint(7.7, 0).y && Math.hypot(tx - G.px, tz - G.pz) < 3.2)
       {
         var mhF = mechHit(playerRef, from, dir, dist + 12);
         if (mhF) end = mhF.point;

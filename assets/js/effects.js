@@ -85,7 +85,7 @@ function updateEffects(dt) {
     if (now >= pendingBooms[b].at) {
       var next = pendingBooms.splice(b, 1)[0];
       if (next.run) next.run();
-      else if (props.indexOf(next.prop) >= 0) explode(next.prop);
+      else if (props.indexOf(next.prop) >= 0) explode(next.prop, next.by);
     }
   }
   for (var wb = pendingWeaponBooms.length - 1; wb >= 0; wb--) {
@@ -445,7 +445,8 @@ var BOOMS = {
   barrelBoom: { size: 1, r: 13, dmg: 42, push: 11, snd: 20 },
   barrelMega: { size: 2.5, r: 30, dmg: 150, push: 27, snd: 115, house: 210 }
 };
-function explode(prop) {
+/* by = nepriateľ, ktorý sud odpálil: body, straty aj domy idú na neho */
+function explode(prop, by) {
   var pos = prop.mesh.getAbsolutePosition().clone(), how = BOOMS[prop.kind], big = how.size;
   /* ohnivá guľa + tlaková vlna + dymový stĺp */
   var fbMat = new B.StandardMaterial("fireballMat", scene);
@@ -498,10 +499,10 @@ function explode(prop) {
   sndExplosion(pos, how.snd);
   var distPlayer = Math.hypot(G ? G.px - pos.x : 999, G ? G.pz - pos.z : 999);
   shake = Math.min(big > 1 ? 0.9 : 0.5, shake + Math.max(0.06, 0.42 * big - distPlayer * 0.012));
-  if (how.house) megaBlast(pos, how);
+  if (how.house) megaBlast(pos, how, by);
   function hurt(d) { return how.dmg * (1 - d / how.r) + 4; }
   if (distPlayer < how.r && G && !G.over)
-    damagePlayer(hurt(distPlayer), pos.x, pos.z, "explosion", 0);
+    damagePlayer(hurt(distPlayer), pos.x, pos.z, "explosion", 0, null, by);
   /* polovičná sila oproti pôvodnej verzii + deštrukcia okolia */
   props.slice().forEach(function (p) {
     if (p === prop) return;
@@ -514,7 +515,7 @@ function explode(prop) {
     var fall = 1 - dist / how.push;
     if (BOOMS[p.kind] && !p.doomed) {
       p.doomed = true;
-      pendingBooms.push({ prop: p, at: performance.now() + 130 + dist * 45 });
+      pendingBooms.push({ prop: p, by: by, at: performance.now() + 130 + dist * 45 });
       return;
     }
     var dmg = (5.5 * fall + 0.6) * big;
@@ -534,17 +535,18 @@ function explode(prop) {
   if (G) G.enemies.slice().forEach(function (e) {
     var d = Math.hypot(e.x - pos.x, e.z - pos.z);
     if (d < how.r) damageEnemy(e, hurt(d),
-      new B.Vector3(e.x, terrainH(e.x, e.z) + 3.4, e.z), "torso", null);
+      new B.Vector3(e.x, terrainH(e.x, e.z) + 3.4, e.z), "torso", null, null,
+      by && { x: pos.x, z: pos.z, enemy: by, boom: true });
   });
   if (G) (G.convoy || []).forEach(function (v) {
     var d = Math.hypot(v.x - pos.x, v.z - pos.z);
-    if (d < how.r && !v.dead) damageConvoy(v, hurt(d), false, pos);
+    if (d < how.r && !v.dead) damageConvoy(v, hurt(d), false, pos, by);
   });
   removeProp(prop);
 }
 /* Žltý sud: vlna od neho postupne (90 m/s) zvalí domy a stromy, po zemi
    sa valí prach a nad miestom ostane stáť dymový hríb. */
-function megaBlast(pos, how) {
+function megaBlast(pos, how, by) {
   var now = performance.now();
   function later(dist, run) { pendingBooms.push({ run: run, at: now + 60 + dist * 11 }); }
   addCrater(pos.x, pos.z, 6);
@@ -552,11 +554,11 @@ function megaBlast(pos, how) {
     if (d.dead) return;
     var dx = d.x - pos.x, dz = d.z - pos.z, dist = Math.hypot(dx, dz);
     if (d.type === "tree") {
-      if (dist < how.r * 0.85) later(dist, function () { ramTree(d, dx, dz, true); });
+      if (dist < how.r * 0.85) later(dist, function () { ramTree(d, dx, dz, !by); });
       return;
     }
     dist = Math.max(0, dist - Math.min(d.w, d.d) / 2); /* k stene, nie k stredu */
-    if (dist < how.r) later(dist, function () { damageObject(d, how.house * (1 - dist / how.r)); });
+    if (dist < how.r) later(dist, function () { damageObject(d, how.house * (1 - dist / how.r), null, !!by, by); });
   });
   for (var a = 0; a < 14; a++) {
     var s = Math.sin(a * 0.449), c = Math.cos(a * 0.449), q = 9 + (a % 2) * 7;

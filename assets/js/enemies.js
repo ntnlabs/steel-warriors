@@ -151,7 +151,7 @@ function spawnEnemy(x, z, alerted, opts) {
       if (e.parts) e.parts[side] = Math.max(0, e.parts[side] - cook / 150);
       e.hp -= cook;
       if (e.parts && e.parts[side] <= 0) cookOffEnemySide(e, side);
-      if (e.hp <= 0 && !e.dead) damageEnemy(e, .01, pos, "torso", null);
+      if (e.hp <= 0 && !e.dead) damageEnemy(e, .01, pos, "torso", null, null, e.hurtBy);
     } };
   refs.root.getChildMeshes().forEach(function (mesh) {
     var bb = mesh.getBoundingInfo().boundingBox;

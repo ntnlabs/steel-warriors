@@ -243,10 +243,11 @@ function cookOffPlayerSide(side) {
   G.partDead[side] = true;
   cookOffPartWeapons(playerRef, partOfSide(side), aimDirVec());
 }
-function propDamage(prop, dmg, dir, point) {
+/* by = nepriateľ, ktorý vec trafil; bez neho hráč */
+function propDamage(prop, dmg, dir, point, by) {
   if (!prop || props.indexOf(prop) < 0) return;
   lastHit = prop;
-  if (BOOMS[prop.kind]) { explode(prop); return; }
+  if (BOOMS[prop.kind]) { explode(prop, by); return; }
   prop.hp -= dmg / 7;
   if (prop.kind === "barrel") dentProp(prop, dir);
   if (prop.agg) prop.agg.body.applyImpulse(dir.scale(750), point);
@@ -471,7 +472,7 @@ function collectProjNear(p, reach) {
     if (dx * dx + dz * dz > r * r) return;
     if (tree) projNear.trees.push(d); else projNear.building = true;
   });
-  if (!p.fromEnemy) props.forEach(function (pr) {
+  props.forEach(function (pr) {
     var pos = pr.mesh.getAbsolutePosition();
     var dx = pos.x - x, dz = pos.z - z, r = reach + 1.1;
     if (dx * dx + dz * dz <= r * r) projNear.props.push(pr);
@@ -573,11 +574,6 @@ function projectileHit(p) {
             damageEnemy(e, p.dmg * .7,
               new B.Vector3(e.x, terrainH(e.x, e.z) + 3.4, e.z), "torso", wKey);
         });
-        props.slice().forEach(function (pr) {
-          var prp = pr.mesh.getAbsolutePosition();
-          if (Math.hypot(prp.x - pp.x, prp.z - pp.z) < 4.5)
-            propDamage(pr, p.dmg * .7, new B.Vector3(prp.x - pp.x, 0, prp.z - pp.z).normalize(), pp);
-        });
         (G.convoy || []).forEach(function (v) {
           if (!v.dead && Math.hypot(v.x - pp.x, v.z - pp.z) < 5)
             damageConvoy(v, p.dmg * .7, true, pp);
@@ -585,6 +581,11 @@ function projectileHit(p) {
       } else if (Math.hypot(G.px - pp.x, G.pz - pp.z) < 5) {
         damagePlayer(p.dmg * .7, pp.x, pp.z, wKey, p.level || 0, pp.clone(), p.attacker, true);
       }
+      props.slice().forEach(function (pr) {
+        var prp = pr.mesh.getAbsolutePosition();
+        if (Math.hypot(prp.x - pp.x, prp.z - pp.z) < 4.5)
+          propDamage(pr, p.dmg * .7, new B.Vector3(prp.x - pp.x, 0, prp.z - pp.z).normalize(), pp, p.attacker);
+      });
     } else explodeFx(pp.x, ph + .4, pp.z, .3, false);
   }
   if (!hit && !p.fromEnemy) {
@@ -636,19 +637,20 @@ function projectileHit(p) {
         hit = true;
       }
     }
-    if (!hit && pArmed) {
-      for (var qi = 0; qi < projNear.props.length; qi++) {
-        var pr2 = projNear.props[qi], prp2 = pr2.mesh.getAbsolutePosition();
-        if (Math.hypot(prp2.x - pp.x, prp2.z - pp.z) < 1.1 &&
-            Math.abs(prp2.y - pp.y) < 1.3) {
-          propDamage(pr2, p.dmg, p.vel.clone().normalize(), pp);
-          explodeFx(pp.x, pp.y, pp.z, .45, false);
-          hit = true; break;
-        }
+  }
+  /* sudy, debny aj stromy zastavia strely oboch strán */
+  if (!hit && pArmed) {
+    for (var qi = 0; qi < projNear.props.length; qi++) {
+      var pr2 = projNear.props[qi], prp2 = pr2.mesh.getAbsolutePosition();
+      if (Math.hypot(prp2.x - pp.x, prp2.z - pp.z) < 1.1 &&
+          Math.abs(prp2.y - pp.y) < 1.3) {
+        propDamage(pr2, p.dmg, p.vel.clone().normalize(), pp, p.attacker);
+        if (p.fromEnemy) sndNearImpact(pp, wKey);
+        explodeFx(pp.x, pp.y, pp.z, .45, false);
+        hit = true; break;
       }
     }
   }
-  /* stromy zastavia strely oboch strán */
   for (var di = 0; di < projNear.trees.length && !hit; di++) {
     var d2 = projNear.trees[di];
     if (!d2.dead && Math.hypot(d2.x - pp.x, d2.z - pp.z) < d2.radius && pp.y < terrainH(d2.x, d2.z) + d2.top) {
@@ -851,10 +853,12 @@ function hurtEnemyLamp(e, lamp, amount, point, scored) {
 function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
   if (!e || e.dead || !G || G.over || G.pilotStatsFinalized) return;
   /* ramFrom = {sky} pri blesku: strelca niet, nikto sa nepoplaší a nie sú
-     zaň body. ramFrom = {x, z, enemy} pri náraze iného AI mecha: chrbát aj
+     zaň body. ramFrom = {x, z, enemy} pri náraze iného AI mecha alebo pri
+     sude, ktorý odpálil (vtedy aj boom, zásah nie je tvoj): chrbát aj
      hlásenie spojencom sa počítajú od neho, nie od hráča, a zabitie
      nárazom cudzieho mecha hráčovi nedá body ani opravu */
   var bySky = !!(ramFrom && ramFrom.sky);
+  e.hurtBy = ramFrom; /* dodatočný výbuch jeho zbraní ide na toho istého */
   if (bySky) { /* zhora nie je zásah do chrbta */
     ramFrom.x = e.x + Math.sin(e.heading + (e.torsoAng || 0)); ramFrom.z = e.z + Math.cos(e.heading + (e.torsoAng || 0));
   }
@@ -882,7 +886,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
     pilotStatsOf(e.pilot.name).dmgTaken += takenCapped;
   }
   e.hp -= fin; e.flashT = .3;
-  if (!bySky) showHitmarker(zn.zone === "head" ? "head" : rear ? "rear" : null);
+  if (!bySky && !(ramFrom && ramFrom.boom)) showHitmarker(zn.zone === "head" ? "head" : rear ? "rear" : null);
   if (point) {
     sndEnemyImpact(point, weaponKey, zn.zone, rear, fin,
       hitSideOf(e, point, zn.zone === "legs" ? e.heading : torsoYaw0));
