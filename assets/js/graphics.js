@@ -577,17 +577,16 @@ function tileNoise(N, from, to, fall) {
   cloudDome.isPickable = false; cloudDome.alphaIndex = 2; /* po hviezdach a mesiaci, pred ostatnými priehľadnými */
   cloudDome.setEnabled(false);
 })();
-function resetClouds() { /* nová misia: oblačnosť podľa počasia, iný kus oblohy */
-  var r = hazeNow().clouds;
-  clouds.cover = r[0] + Math.random() * (r[1] - r[0]);
+function resetClouds() { /* nová misia: iný kus oblohy */
   clouds.x = Math.random(); clouds.z = Math.random();
-  cloudDome.setEnabled(clouds.cover > 0);
 }
 function moveClouds(dt) {
   clouds.x += dt * 0.0011; clouds.z += dt * 0.0004;
   cloudMat.setVector2("wind", new B.Vector2(clouds.x, clouds.z));
 }
 function lightClouds(lit, shade, sky, lightDir) {
+  clouds.cover = hazeNow().cover;
+  cloudDome.setEnabled(clouds.cover > 0);
   cloudMat.setFloat("cover", clouds.cover);
   cloudMat.setColor3("lit", lit); cloudMat.setColor3("shade", shade);
   cloudMat.setColor3("sky", sky); cloudMat.setVector3("lightDir", lightDir);
@@ -650,12 +649,13 @@ var rainFall = new B.Vector3(0, 0, 0), rainShift = new B.Vector3(0, 0, 0);
   rainMesh.alwaysSelectAsActiveMesh = true; rainMesh.alphaIndex = 1e6;
   rainMesh.setEnabled(false);
 })();
-function resetRain() { /* nová misia: sila podľa počasia, náhodný vietor */
-  var rain = hazeNow().rain || 0, wind = Math.random() * 6.28, blow = 1 + 6 * rain * rain;
+var rainWind = 0;
+function thickenRain() { /* počet, rýchlosť a sklon kvapiek podľa sily dažďa */
+  var rain = hazeNow().rain, blow = 1 + 6 * rain * rain;
   rainMesh.setEnabled(rain > 0);
   if (!rain) return;
   rainMesh.subMeshes[0].indexCount = Math.round(RAIN_MAX * rain * (IS_MOBILE ? 0.4 : 1)) * 6;
-  rainFall.set(Math.sin(wind) * blow, -(13 + 9 * rain), Math.cos(wind) * blow);
+  rainFall.set(Math.sin(rainWind) * blow, -(13 + 9 * rain), Math.cos(rainWind) * blow);
   rainMat.setVector3("fall", rainFall);
 }
 function moveRain(dt) {

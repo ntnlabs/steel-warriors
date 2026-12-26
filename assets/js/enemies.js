@@ -122,7 +122,7 @@ function spawnEnemy(x, z, alerted, opts) {
   e.pilotMul = e.pilotMatch ? 1.1 : 1;
   e.strat = PILOT_STRATS[e.pilot.strat];
   e.speed *= e.strat.speedMul * e.pilotMul;
-  e.sensor *= e.pilotMul * weatherMul(def, "sensor"); /* hmla a dážď skracujú senzor aj im */
+  e.sensor *= e.pilotMul; /* počasie pridáva enemySensor() */
   e.lights = enemyLightsWant(e); /* hliadka v noci svieti od spawnu, záloha potme */
   if (e.pilotMatch) { e.hp *= 1.1; e.maxHp *= 1.1; }
   e.statRec = registerPilotDeployment(e, def, opts); /* životné štatistiky: účasť od spawnu */

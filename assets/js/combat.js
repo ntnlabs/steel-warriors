@@ -833,11 +833,11 @@ function lampHitResolve(refs, point, lampIdx, dmg, fin, side, torsoZone, rear) {
   }
   return null;
 }
-function hurtEnemyLamp(e, lamp, amount, point) {
+function hurtEnemyLamp(e, lamp, amount, point, scored) {
   if (!lamp || !lamp.alive || amount <= 0) return;
   lamp.hp -= amount;
   if (lamp.hp <= 0 && breakLamp(e.refs, lamp, point)) {
-    addScore(10);
+    if (scored) addScore(10);
     /* hláška len v noci — cez deň aj za súmraku lampa zhasne
        potichu (iskry a nakrivo visiacu lampu vidno aj tak) */
     if (lampNight()) {
@@ -850,12 +850,17 @@ function hurtEnemyLamp(e, lamp, amount, point) {
 }
 function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
   if (!e || e.dead || !G || G.over || G.pilotStatsFinalized) return;
-  /* ramFrom = {x, z, enemy} pri náraze iného AI mecha: chrbát aj
+  /* ramFrom = {sky} pri blesku: strelca niet, nikto sa nepoplaší a nie sú
+     zaň body. ramFrom = {x, z, enemy} pri náraze iného AI mecha: chrbát aj
      hlásenie spojencom sa počítajú od neho, nie od hráča, a zabitie
      nárazom cudzieho mecha hráčovi nedá body ani opravu */
+  var bySky = !!(ramFrom && ramFrom.sky);
+  if (bySky) { /* zhora nie je zásah do chrbta */
+    ramFrom.x = e.x + Math.sin(e.heading + (e.torsoAng || 0)); ramFrom.z = e.z + Math.cos(e.heading + (e.torsoAng || 0));
+  }
   var srcX = ramFrom ? ramFrom.x : G.px, srcZ = ramFrom ? ramFrom.z : G.pz;
-  enemyCombat(e, true); /* zásah prezradí strelca aj spoza senzora: obeť pozná polohu, odkiaľ paľba prišla */
-  G.enemies.forEach(function (o) {
+  if (!bySky) enemyCombat(e, true); /* zásah prezradí strelca aj spoza senzora: obeť pozná polohu, odkiaľ paľba prišla */
+  if (!bySky) G.enemies.forEach(function (o) {
     var allyD = Math.hypot(o.x - e.x, o.z - e.z);
     if (o !== e && !o.fallen && allyD < 260) {
       /* spojenci v dosahu rádia/počutia dostanú približnú polohu strelca
@@ -877,7 +882,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
     pilotStatsOf(e.pilot.name).dmgTaken += takenCapped;
   }
   e.hp -= fin; e.flashT = .3;
-  showHitmarker(zn.zone === "head" ? "head" : rear ? "rear" : null);
+  if (!bySky) showHitmarker(zn.zone === "head" ? "head" : rear ? "rear" : null);
   if (point) {
     sndEnemyImpact(point, weaponKey, zn.zone, rear, fin,
       hitSideOf(e, point, zn.zone === "legs" ? e.heading : torsoYaw0));
@@ -907,7 +912,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
     if (!e.fallen) {
       var lh = lampHitResolve(e.refs, point, meta ? meta.lampIndex : null, dmg, fin, side,
         zn.zone === "torso", rear);
-      if (lh) hurtEnemyLamp(e, lh.lamp, lh.amount, point);
+      if (lh) hurtEnemyLamp(e, lh.lamp, lh.amount, point, !bySky);
     }
     if (!e.torsoJam && !mount && isJointHit(e, point) && Math.random() < .28) {
       e.torsoJam = true;
@@ -961,7 +966,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
     /* body podľa triedy; zabitie z čupnutia +25 %, GOLIÁŠ navyše +300.
        Mech zničený nárazom iného AI mecha sa počíta do misie, ale
        body ani oprava zaň hráčovi nepatria */
-    var playerKill = !(ramFrom && ramFrom.enemy);
+    var playerKill = !(ramFrom && (ramFrom.enemy || bySky));
     var killPts = e.cls === "light" ? 100 : e.cls === "heavy" ? 240 : 160;
     if (G.crouchAmt > 0.5) killPts = Math.round(killPts * 1.25);
     if (e.boss) killPts += 300;

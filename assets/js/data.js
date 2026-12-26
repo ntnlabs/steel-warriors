@@ -141,7 +141,8 @@ function torsoLimit(){ return (G&&G.mech?G.mech.twist:80)*Math.PI/180; }
    pravidlá dohľadu ako aktívny. Počas štartu (G.power==="boot") je
    signatúra už späť, systémy (aj senzor) nabehnú až po dobehnutí bootT. */
 function playerSensor(){ return Math.round(((G&&G.mech&&G.mech.sensor)||176)*weatherMul(G&&G.mech,"sensor")); }
-/* POČASIE: každá misia si vyžrebuje jasno, bežný opar, hmlu alebo dážď.
+/* POČASIE: jasno, bežný opar, hmla alebo dážď; žrebuje sa na začiatku misie
+   a počas nej sa mení (weather.js).
    fog = násobok hustoty oparu, mist = o koľko je zatiahnutá obloha.
    Počasie platí pre všetkých rovnako: sensor skracuje senzory hráča aj
    nepriateľov, sight to, ako ďaleko ťa ich piloti vidia očami.
@@ -150,7 +151,7 @@ function playerSensor(){ return Math.round(((G&&G.mech&&G.mech.sensor)||176)*wea
    najviac zmeniť pohyb mecha, zvyšok sa šmýka (moveOnGround); cool =
    násobok chladenia. Mech s rainproof sa nešmýka a vidí ako za sucha.
    V testovacej verzii natvrdo: ?opar=0 jasno, 1 bežný, 2 hmla,
-   3 slabý dážď, 4 dážď, 5 lejak */
+   3 slabý dážď, 4 dážď, 5 lejak; ?opar=15 strieda bežný opar s lejakom */
 var HAZES=[
   {chance:0.25,fog:0.5,mist:0,clouds:[0.12,0.35],sensor:1,sight:1},
   {chance:0.43,fog:1,mist:0,clouds:[0.35,0.7],sensor:1,sight:1},
@@ -158,16 +159,22 @@ var HAZES=[
   {chance:0.06,fog:1.4,mist:0.5,clouds:[0.85,0.95],sensor:0.95,sight:0.85,label:"phase_rain1",rain:0.35,grip:7,cool:1.01},
   {chance:0.05,fog:1.9,mist:0.75,clouds:[1,1],sensor:0.88,sight:0.7,label:"phase_rain2",rain:0.65,grip:4.2,cool:1.02},
   {chance:0.04,fog:2.6,mist:0.95,clouds:[1,1],sensor:0.8,sight:0.55,label:"phase_rain3",rain:1,grip:2.8,cool:1.05}];
-function rollHaze(){
+function rollHaze(turn){ /* turn = koľké žrebovanie v misii */
   var fix=testParam("opar");
-  if(fix&&HAZES[+fix])return HAZES[+fix];
+  if(fix&&HAZES[+fix[turn%fix.length]])return HAZES[+fix[turn%fix.length]];
   var r=Math.random(), i=0;
   while(i<HAZES.length-1&&(r-=HAZES[i].chance)>=0)i++;
   return HAZES[i];
 }
-function hazeNow(){ return (G&&G.haze)||HAZES[1]; }
-/* vplyv počasia (sensor, sight) na konkrétneho mecha */
-function weatherMul(def,key){ var hz=hazeNow(); return hz.rain&&def&&def.rainproof?1:hz[key]; }
+function hazeNow(){ return G&&G.weather?G.weather.now:HAZES[1]; }
+/* vplyv počasia (sensor, sight, fog) na konkrétneho mecha */
+function weatherMul(def,key){
+  var w=G&&G.weather;
+  if(!w)return HAZES[1][key];
+  function one(st){ return st.rain&&def&&def.rainproof?1:st[key]; }
+  return one(w.from)+(one(w.to)-one(w.from))*w.k;
+}
+function enemySensor(e){ return e.sensor*weatherMul(e.def,"sensor"); }
 /* mokrý mech chladne rýchlejšie: voda 1,5×, dážď podľa sily */
 function wetCool(inWater){ return Math.max(inWater?1.5:1,hazeNow().cool||1); }
 function playerPassive(){ return Math.round(playerSensor()/2); }

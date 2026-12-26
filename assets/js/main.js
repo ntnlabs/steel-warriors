@@ -74,7 +74,8 @@ function frame() {
     updateProjectiles(dt);
     if (G.anims) G.anims = G.anims.filter(function (fn) { return fn(); });
     skyT -= dt;
-    if (skyT <= 0) { skyT = 0.25; updateSky(); }
+    moveWeather(dt);
+    if (moveStorm(dt) || skyT <= 0) { skyT = 0.25; updateSky(); }
     else if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
     updateSunFlare(dt);
     moveClouds(dt);

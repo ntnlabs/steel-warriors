@@ -114,7 +114,7 @@ function startGameInner() {
     lights: false, /* reflektory (L): pri štarte misie vždy zhasnuté, aj v noci */
     convoy: [], convoyAlive: 4, convoyProgress: 0, ambushTriggered: false, convoyBonus: false,
     time: mission.startHour!=null?mission.startHour:startHour, timeSpeed: 1, timePaused: false,
-    haze: rollHaze(), /* počasie misie: jasno / opar / hmla / dážď */
+    weather: startWeather(), /* jasno / opar / hmla / dážď, mení sa počas misie */
     kills: 0, bldDestroyed: 0, treesDestroyed: 0, wave: 0, spawned: 0,
     score: 0, committed: false, winBonus: 0, bossDown: false, /* body a profil pilota */
     cityTotal: 0, cityLost: 0, loseReason: null, toSpawn: 0,

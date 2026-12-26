@@ -123,7 +123,7 @@ function cityRoadTexture() {
 }
 /* Ulice sú kópia trojuholníkov terénu pod mestom: ležia presne na ňom
    a kráter ich preliači spolu so zemou (addCrater). */
-function buildRoads(wetness) {
+function buildRoads() {
   var city = MAP.city, x0 = city.x - city.cols * 12 - 3, z0 = city.z - city.rows * 12 - 3;
   var pw = city.cols * 24 + 6, pd = city.rows * 24 + 6;
   var pos = terrainMesh.getVerticesData(B.VertexBuffer.PositionKind), nor = terrainMesh.getVerticesData(B.VertexBuffer.NormalKind);
@@ -157,12 +157,21 @@ function buildRoads(wetness) {
   mat.detailMap.isEnabled = true; /* zrno zeme zdrsní aj asfalt */
   mat.detailMap.texture = ground.detailMap.texture;
   mat.detailMap.diffuseBlendLevel = 0.5; mat.detailMap.bumpLevel = 0.5;
-  mat.albedoColor = ground.albedoColor.clone();
-  mat.roughness = 0.92 - 0.55 * wetness; mat.metallic = 0;
+  mat.metallic = 0;
   mat.maxSimultaneousLights = MAX_SIM_LIGHTS;
   mat.zOffset = -1;
   roadMesh.material = mat; roadMesh.isPickable = false; roadMesh.parent = worldRoot;
   reg(roadMesh, false, true, false);
+}
+
+/* mokrá zem je tmavšia a leskne sa, asfalt viac než hlina */
+function soakGround() {
+  var wet = G.weather.wet;
+  [terrainMesh, roadMesh].forEach(function (m, road) {
+    if (!m) return;
+    m.material.roughness = road ? 0.92 - 0.55 * wet : 0.96 - 0.5 * wet;
+    m.material.albedoColor.set(1 - 0.4 * wet, 1 - 0.4 * wet, 1 - 0.4 * wet);
+  });
 }
 
 function buildWorld() {
@@ -222,16 +231,13 @@ function buildWorld() {
   terrainMat.detailMap.texture = ground.grain;
   terrainMat.detailMap.diffuseBlendLevel = 0.8; terrainMat.detailMap.bumpLevel = 0.8;
   ground.grain.uScale = MAP.w / 7.3; ground.grain.vScale = MAP.d / 7.3;
-  /* v daždi je zem tmavšia a leskne sa */
-  var wetness = hazeNow().rain ? 0.5 + 0.5 * hazeNow().rain : 0;
-  terrainMat.roughness = 0.96 - 0.5 * wetness; terrainMat.metallic = 0;
-  terrainMat.albedoColor = B.Color3.White().scale(1 - 0.4 * wetness);
+  terrainMat.metallic = 0;
   terrainMat.maxSimultaneousLights = MAX_SIM_LIGHTS;
   terrainMesh.material = terrainMat;
   terrainMesh.parent = worldRoot;
   reg(terrainMesh, false, true, true);
   roadMesh = null;
-  if (MAP.city) buildRoads(wetness);
+  if (MAP.city) buildRoads();
   /* fyzikálny terén v nízkom rozlíšení pre Havok props */
   if (physicsReady) {
     var physGround = B.MeshBuilder.CreateGround("physGround",
@@ -302,7 +308,6 @@ function buildWorld() {
   waterMat.backFaceCulling = false;
   ownWorldMat(waterMat);
   waterMat.setFloat("time", 0);
-  waterMat.setFloat("rain", hazeNow().rain || 0);
   waterMesh = B.MeshBuilder.CreateDisc("lake", { radius: 1, tessellation: 64 }, scene);
   waterMesh.scaling.set(MAP.lake.rx, MAP.lake.rz, 1);
   waterMesh.rotation.x = -Math.PI / 2;
@@ -325,7 +330,7 @@ function buildWorld() {
     hill.freezeWorldMatrix();
   }
   resetClouds();
-  resetRain();
+  rainWind = Math.random() * 6.28;
   var starMat = ownWorldMat(new B.StandardMaterial("starMat", scene));
   starMat.emissiveColor = new B.Color3(1, 1, 1);
   starMat.diffuseColor = new B.Color3(0, 0, 0);
@@ -851,7 +856,7 @@ function addCrater(x, z, r) {
   G.craters.push(c);
 }
 function spawnDust(x, y, z, bio, count, spread) {
-  if (hazeNow().rain && bio !== "snow") bio = "water"; /* mokrá zem nepráši, špliecha */
+  if (G.weather.wet > 0.3 && bio !== "snow") bio = "water"; /* mokrá zem nepráši, špliecha */
   var col = bio === "water" ? new B.Color4(0.75, 0.9, 0.95, 0.9)
     : bio === "snow" ? new B.Color4(0.92, 0.95, 0.98, 0.85)
     : bio === "sand" || bio === "dry" ? new B.Color4(0.85, 0.72, 0.48, 0.8)

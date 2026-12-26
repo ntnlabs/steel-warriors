@@ -45,7 +45,7 @@ function ensureBankKeys(bank) {
     armor: [0.25, 220, 14], armorHeavy: [0.4, 130, 9], clang: [0.5, 420, 7],
     crunch: [0.35, 0, 9], gear: [0.08, 500, 30], clunk: [0.2, 110, 14],
     creak: [0.9, 80, 3], creakShort: [0.4, 95, 6], slam: [1.2, 40, 3.5],
-    mechDown: [1.4, 50, 3],
+    mechDown: [1.4, 50, 3], thunder: [3, 40, 1.5],
     hitLaser: [0.5, 720, 8], hitAc: [0.55, 130, 9], hitMg: [0.3, 260, 14],
     hitPpc: [1.0, 70, 5], hitSrm: [0.85, 55, 5], hitLrm: [1.15, 45, 4],
     hitCockpit: [0.6, 640, 9], hitBack: [0.9, 62, 5], hitWeaponSide: [0.55, 300, 10],
@@ -551,6 +551,16 @@ function rExplosion() { /* sud: prasknutie, tlaková vlna, trosky, dunenie */
   saturate(b, 2.2);
   return finish(b, 0.97);
 }
+function rThunder() { /* blesk: suché prasknutie a dlhé kotúľajúce sa dunenie */
+  var b = mkArr(5.5, true);
+  addNoise(b, { dur: 0.09, type: "highpass", f0: 2600, gain: 1.2, attack: 0.0005, tau: 0.02 });
+  addNoise(b, { at: 0.03, dur: 0.5, f0: 5200, f1: 300, gain: 1.3, attack: 0.002, tau: 0.12, color: "pink" });
+  for (var i = 0, at = 0.12; i < 7; i++, at += dspRnd(0.3, 0.75))
+    addNoise(b, { at: at, dur: 2, f0: dspRnd(150, 420), f1: 45, gain: 1.2 * Math.pow(0.8, i) * dspRnd(0.7, 1.2),
+      attack: 0.05, tau: 0.5, color: "brown" });
+  saturate(b, 1.8);
+  return finish(b, 0.95);
+}
 function rArmor(heavy) { /* zásah do panciera: nízky kovový úder, nie zvonček */
   var b = mkArr(heavy ? 0.65 : 0.42);
   addNoise(b, { dur: 0.045, type: "bandpass", f0: dspRnd(1200, 1700), q: 0.9,
@@ -923,6 +933,7 @@ function renderBank() {
     function () { bank.idleLoop = renderLow(rIdleLoop); },
     function () { bank.ppc = [rPPC()]; },
     function () { bank.explosion = [rExplosion()]; },
+    function () { bank.thunder = [rThunder()]; },
     function () { bank.slam = [rSlam()]; },
     function () { bank.mechDown = [rMechDown()]; },
     function () { bank.srm = [rRocket(false)]; },
@@ -1687,6 +1698,13 @@ function noiseLayer(buf, type, freq, q, rate) {
   src.start();
   return { src: src, f: f, g: g };
 }
+/* hrom: čím ďalej blesk udrel, tým neskôr, tichšie a temnejšie */
+function sndThunder(pos) {
+  if (!audio()) return;
+  var sp = spatial(pos), far = clamp(sp.dist / 450, 0, 1);
+  playBuf(pick(SND.thunder), { gain: 1.1 - 0.75 * far, pan: sp.pan * 0.7, dark: 9000 - 7800 * Math.sqrt(far),
+    wet: 0.2 + 0.3 * far, rate: jit(0.12), at: sp.dist / 343 });
+}
 /* dážď: šum podľa sily, v kokpite tlmený; šmyk hráčovho mecha je počuť */
 var rainNodes = null;
 function updateRainSound() {
@@ -1707,7 +1725,7 @@ function updateRainSound() {
   rainNodes.fall.f.frequency.setTargetAtTime(inside ? 1500 : 6000, t, 0.1);
   rainNodes.drum.g.gain.setTargetAtTime((inside ? 0.16 : 0.07) * rain, t, 0.3);
   rainNodes.skid.g.gain.setTargetAtTime(
-    rain ? 0.3 * smooth01(((G.skid || 0) - 0.6) / 4) : 0, t, 0.08);
+    on ? 0.3 * smooth01(((G.skid || 0) - 0.6) / 4) : 0, t, 0.08);
 }
 var heatNodes = null;
 function smooth01(x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }

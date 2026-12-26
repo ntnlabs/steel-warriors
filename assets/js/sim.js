@@ -117,7 +117,8 @@ function skyPreset(h){
 function updateSky() {
   var h = G.time, sunA = ((h - 6) / 12) * Math.PI;
   var elev = Math.sin(sunA), P = skyPreset(h), dayF = clamp(elev, 0, 1);
-  var hz = hazeNow(), mist = hz.mist, wet = hz.rain || 0;
+  var hz = hazeNow(), mist = hz.mist, wet = hz.rain || 0, zap = storm.light;
+  function flashed(c, k) { return zap ? B.Color3.Lerp(c, new B.Color3(0.72, 0.8, 1), Math.min(1, zap) * k) : c; }
   P.sunI *= (1 - 0.4 * mist) * (1 - 0.5 * wet);
   var toSun = new B.Vector3(Math.cos(sunA) * 260, Math.max(elev * 240, 16), -120);
   /* Mesiac svieti tým istým svetlom ako slnko (aj s tieňmi), keď ho v noci
@@ -142,8 +143,9 @@ function updateSky() {
     fogCol = B.Color3.Lerp(fogCol, P.fog, mist * (0.06 + 0.24 * Math.max(dayF, moonI))).scale(1 - 0.3 * wet);
     top = B.Color3.Lerp(top, fogCol, mist * 0.85);
     mid = B.Color3.Lerp(mid, fogCol, mist * 0.95);
-    bot = fogCol;
+    bot = B.Color3.Lerp(bot, fogCol, clamp(mist * 2, 0, 1));
   }
+  fogCol = flashed(fogCol, 0.4); top = flashed(top, 0.6); mid = flashed(mid, 0.6); bot = flashed(bot, 0.4); /* blesk */
   if (skyMat) {
     skyMat.setColor3("top", top); skyMat.setColor3("mid", mid);
     skyMat.setColor3("bot", bot);
@@ -154,7 +156,7 @@ function updateSky() {
   if (sunFlare) {
     sunFlare.dir.copyFromFloats(Math.cos(sunA) * 0.82, elev, -0.42).normalize();
     sunFlare.tint.copyFrom(P.sun);
-    sunFlare.power = clamp(elev * 8, 0, 1) * (1 - mist) * (wet ? 0 : hz.fog < 1 ? 1 : 0.75)
+    sunFlare.power = clamp(elev * 8, 0, 1) * (1 - mist) * clamp(1 - wet * 4, 0, 1) * clamp(1.25 - 0.5 * hz.fog, 0, 1)
       * (1 - cloudAt(sunFlare.dir)); /* oblak pred slnkom odlesky zhasne */
   }
   if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
@@ -162,11 +164,14 @@ function updateSky() {
      vidno len v svetle mesiaca */
   var day = clamp(elev * 3 + 0.8, 0, 1), cloudLit = B.Color3.Lerp(P.sun, new B.Color3(1, 1, 1), 0.25 + 0.6 * dayF)
     .scale(0.95 * day).add(moonCol.scale(moonI * 0.16));
-  if (wet) cloudLit = B.Color3.Lerp(cloudLit.scale(0.55), fogCol, 0.3 + 0.5 * wet); /* dažďové mraky sú sivé */
+  if (wet) cloudLit = B.Color3.Lerp(cloudLit,
+    B.Color3.Lerp(cloudLit.scale(0.55), fogCol, 0.3 + 0.5 * wet), clamp(wet * 3, 0, 1)); /* dažďové mraky sú sivé */
+  cloudLit = flashed(cloudLit, 0.8);
   lightClouds(cloudLit, B.Color3.Lerp(mid, P.fog, 0.6).scale((0.35 + 0.35 * dayF) * (1 - 0.3 * wet)), mid,
     moonI > sunI ? toMoon : new B.Vector3(Math.cos(sunA) * 0.82, elev, -0.42).normalize());
   scene.fogColor.copyFrom(fogCol.toGammaSpace());
-  scene.fogDensity = (0.0018 - dayF * 0.0005) * (wet && G.mech.rainproof ? 1 : hz.fog); /* večer a v noci hustejší, ale mech na 450 m vidno (okrem hmly a dažďa) */
+  scene.fogDensity = (0.0018 - dayF * 0.0005) * weatherMul(G.mech, "fog"); /* večer a v noci hustejší, ale mech na 450 m vidno (okrem hmly a dažďa) */
+  thickenRain(); soakGround();
   lightRain(B.Color3.Lerp(fogCol, P.fog, 0.5).scale(1.5).add(moonCol.scale(moonI * 0.05)));
   scene.clearColor = new B.Color4(bot.r, bot.g, bot.b, 1);
   var byMoon = moonI > sunI, toLight = byMoon ? toMoon.scale(260) : toSun;
@@ -177,8 +182,8 @@ function updateSky() {
   sun.diffuse.copyFrom(byMoon ? moonCol : P.sun);
   sun.setEnabled(true);
   shadows.getShadowMap().refreshRate = elev > 0.02 || (byMoon && moonI > 0.1) ? 1 : 0;
-  hemi.intensity = 0.10 + P.hemi * 1.5 + moonI * 0.06;
-  hemi.diffuse.copyFrom(B.Color3.Lerp(P.mid, new B.Color3(1, 1, 1), 0.35));
+  hemi.intensity = 0.10 + P.hemi * 1.5 + moonI * 0.06 + zap * (1.6 - 0.9 * dayF);
+  hemi.diffuse.copyFrom(flashed(B.Color3.Lerp(P.mid, new B.Color3(1, 1, 1), 0.35), 0.8));
   hemi.groundColor = B.Color3.FromHexString(elev > 0.1 ? "#4a5a3a" : "#1c2430");
   fill.intensity = 0.04 + dayF * 0.89; /* kamerový fill v noci nesvieti */
   fill.diffuse.copyFrom(B.Color3.Lerp(P.fog, new B.Color3(1, 1, 1), 0.45));
@@ -195,6 +200,7 @@ function updateSky() {
     waterMat.setColor3("skyCol", mid);
     waterMat.setColor3("hazeCol", fogCol);
     waterMat.setFloat("hazeDensity", scene.fogDensity);
+    waterMat.setFloat("rain", wet);
   }
   var night = clamp(-elev + 0.35, 0, 1);
   if (!updateSky._t || performance.now() - updateSky._t > 450) {
@@ -209,7 +215,7 @@ function updateSky() {
   }
   document.getElementById("clockTxt").textContent = fmtHour(h);
   document.getElementById("phaseTxt").textContent =
-    phaseName(h) + (hz.label ? " · " + T[hz.label] : "") + (G.timePaused ? " · ⏸" : " · ×" + G.timeSpeed);
+    phaseName(h) + (weatherLabel() && " · " + weatherLabel()) + (G.timePaused ? " · ⏸" : " · ×" + G.timeSpeed);
 }
 
 /* ---------- animácia mecha (chôdza z laboratória) ---------- */
@@ -370,13 +376,13 @@ function emitterRates(ref, part, pct) {
 }
 
 /* ---------- hráč: pohyb, veža, teplo ---------- */
-/* ŠMYK V DAŽDI: spoločný pre hráča aj nepriateľov. Za sucha ide mech presne
+/* ŠMYK NA MOKREJ ZEMI: spoločný pre hráča aj nepriateľov. Za sucha ide mech presne
    tam, kam kráčajú nohy (vx, vz v m/s). Na mokrej zemi vie za sekundu zmeniť
    pohyb najviac o grip m/s: pri rozbehu nohy prešmykujú, v zákrute ho vynáša
    von a po zabrzdení sa ešte dokĺže. Pomalý krok drží, beh nie. */
 function moveOnGround(o, def, vx, vz, dt) {
-  var grip = def.rainproof ? 0 : hazeNow().grip;
-  if (!grip) { o.velX = vx; o.velZ = vz; o.skid = 0; return; }
+  var slip = def.rainproof ? 0 : G.weather.slip, grip = 1 / slip;
+  if (!slip) { o.velX = vx; o.velZ = vz; o.skid = 0; o.skidAt = G.elapsed; return; }
   if (!(G.elapsed - o.skidAt < 0.3)) o.velX = o.velZ = 0; /* prvý krok alebo po páde */
   o.skidAt = G.elapsed;
   var dx = vx - o.velX, dz = vz - o.velZ, d = Math.hypot(dx, dz);
@@ -808,7 +814,7 @@ function enemyPreferredRange(e) {
   var pref = (e.cls === "heavy" ? 175 : e.cls === "medium" ? 145 : 105)
     * (e.strat ? e.strat.prefMul : 1);
   /* bojová vzdialenosť nikdy za tracking radar (2x senzor) */
-  var trackCap = e.sensor * 2 - 12;
+  var trackCap = enemySensor(e) * 2 - 12;
   return clamp(Math.min(pref, Math.max(55, longest * 0.62)), 34, Math.max(60, trackCap));
 }
 function enemyFire(e, dist) {
@@ -1125,8 +1131,8 @@ function updateEnemies(dt) {
     /* dohľad sa počíta len tak ďaleko, ako ho stav potrebuje: hliadka
        senzor (+ reflektory), alert vizuálne potvrdenie, combat dosah
        zbraní. Kryt (budova/hrebeň) platí na každej vzdialenosti. */
-    var losRange = e.state === "combat" ? Math.max(300, e.sensor * 2 + 24)
-      : e.state === "alert" ? 360 : e.sensor * 1.45 + 40;
+    var losRange = e.state === "combat" ? Math.max(300, enemySensor(e) * 2 + 24)
+      : e.state === "alert" ? 360 : enemySensor(e) * 1.45 + 40;
     var los = dist < losRange && !segmentBuilding(e.x, e.z, G.px, G.pz)
       && !segmentTerrain(e.x, e.z, G.px, G.pz); /* hrebeň kryje ako budova */
     var dark = playerDark();
@@ -1148,13 +1154,13 @@ function updateEnemies(dt) {
        Vypnutého hráča v boji drží vizuálne (visualHold), takže
        power down pred hlavňami paľbu nezastaví; za krytom kontakt
        po loseT vyprší ako doteraz. */
-    var trackRange = trackRangeFor(e.sensor, sig);
+    var trackRange = trackRangeFor(enemySensor(e), sig);
     var tracked = los && !denseCover
       && ((!dark && dist <= trackRange) || visualHold(e, dist, los, denseCover));
     e.tracked = tracked;
     updateEnemyHeat(e, dt);
     var contact = dark ? dist < 30 * sig
-      : ((dist < e.sensor * sig && los) || dist < 60 * sig);
+      : ((dist < enemySensor(e) * sig && los) || dist < 60 * sig);
     if (!G.over && contact && (e.state !== "raid" || dist < 38)) enemyCombat(e);
     else if (!G.over && !dark && los && !denseCover && e.state !== "raid"
         && (e.state === "alert" || e.state === "patrol")) {
@@ -1172,12 +1178,12 @@ function updateEnemies(dt) {
       var facing = dist > 0.01
         ? (dx * Math.sin(torsoYawV) + dz * Math.cos(torsoYawV)) / dist : 1;
       var facingOk = e.state === "alert"
-        ? (facing > 0.2 || dist < e.sensor * 1.3 || recentShot)
+        ? (facing > 0.2 || dist < enemySensor(e) * 1.3 || recentShot)
         : (facing > 0.55 || (recentShot && facing > 0));
       if (dist < visualRange && facingOk) enemyCombat(e);
     }
     else if (!G.over && e.state !== "combat" && bootFlareMul() > 1.02
-        && e.flareSeen !== G.flareId && dist < e.sensor * bootFlareMul()) {
+        && e.flareSeen !== G.flareId && dist < enemySensor(e) * bootFlareMul()) {
       /* výboj štartu reaktora: vidno ho ďalej než bežnú signatúru,
          aj cez kryt — mech v okolí pôjde miesto preskúmať */
       e.flareSeen = G.flareId;

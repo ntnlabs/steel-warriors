@@ -41,6 +41,7 @@ assets/
   js/audio.js               zvuky: DSP recepty + priestorové prehrávanie
   js/effects.js             efekty, pád mecha, výbuchy, trosky
   js/world.js               stavba sveta podľa misie (terén, mesto, lesy)
+  js/weather.js             zmeny počasia počas misie, búrka a blesky
   js/hud.js                 HUD panely, paper-doll diagramy, hlášky
   js/input.js               klávesy, myš, dotyk, tlačidlá HUD
   js/game.js                štart a čistenie misie
@@ -89,7 +90,8 @@ stránky prestane hru ovplyvňovať. Kým je `true`, fungujú:
 
 - `?stary` — starý vzhľad na porovnanie
 - `?mesiac=14` — deň mesačného cyklu (0 nov, 7 prvá štvrť, 14 spln)
-- `?opar=2` — počasie (0 jasno, 1 bežný opar, 2 hmla, 3 slabý dážď, 4 dážď, 5 lejak)
+- `?opar=2` — počasie (0 jasno, 1 bežný opar, 2 hmla, 3 slabý dážď, 4 dážď, 5 lejak);
+  viac číslic ich strieda v rýchlom slede, napr. `?opar=15`
 
 ## Preklad
 
