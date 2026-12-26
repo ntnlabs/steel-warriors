@@ -7,7 +7,8 @@
    Pred dažďom sa najprv zatiahne, po daždi sa vyjasní až nakoniec.
    Zem mokne a schne pomalšie: kým sa leskne, tak sa aj šmýka.
    ============================================================ */
-var WEATHER_HOLD = [60, 180], WEATHER_SHIFT = [40, 70]; /* sekundy: výdrž a prechod */
+/* sekundy: výdrž (v testovacej verzii krátka, nech sa dá skúšať) a prechod */
+var WEATHER_HOLD = TEST_BUILD ? [60, 180] : [180, 420], WEATHER_SHIFT = [40, 70];
 var SOAK_TIME = 25, DRY_TIME = 75;                      /* za koľko zem premokne a uschne */
 var weatherTest = (testParam("opar") || "").length > 1; /* ?opar=15: striedať v poradí a rýchlo */
 
@@ -20,7 +21,7 @@ function weatherState(hz) {
 function soaked(rain) { return rain ? 0.5 + 0.5 * rain : 0; }
 function startWeather() {
   var st = weatherState(rollHaze(0));
-  storm.wait = between(STORM_WAIT); storm.light = 0; storm.bolts = [];
+  storm.charge = 0; storm.next = between(BOLT_SPREAD); storm.light = 0; storm.bolts = [];
   return { from: st, to: st, now: Object.assign({}, st), k: 0, t: 0, turn: 0,
     left: weatherTest ? 12 : between(WEATHER_HOLD), span: 0,
     wet: soaked(st.rain), slip: st.slip };
@@ -48,23 +49,26 @@ function moveWeather(dt) {
   w.wet = follow(w.wet, Math.min(1, w.now.rain * 4) * soaked(w.now.rain), 1);
   w.slip = follow(w.slip, w.now.slip, 0.36);
 }
-/* nápis pri hodinách: dážď podľa najbližšej sily, inak hmla */
-function weatherLabel() {
-  var now = hazeNow(), best = null;
-  if (now.rain < 0.12) return now.mist > 0.5 ? T.phase_fog : "";
-  HAZES.forEach(function (hz) {
-    if (hz.rain && (!best || Math.abs(hz.rain - now.rain) < Math.abs(best.rain - now.rain))) best = hz;
+/* ktorému dažďu z HAZES je práve padajúci silou najbližšie; null = neprší */
+function rainKind() {
+  var rain = hazeNow().rain || 0, best = null;
+  if (rain >= 0.12) HAZES.forEach(function (hz) {
+    if (hz.rain && (!best || Math.abs(hz.rain - rain) < Math.abs(best.rain - rain))) best = hz;
   });
-  return T[best.label];
+  return best;
+}
+function weatherLabel() { /* nápis pri hodinách */
+  var kind = rainKind();
+  return kind ? T[kind.label] : hazeNow().mist > 0.5 ? T.phase_fog : "";
 }
 
 /* ---------- BÚRKA ----------
-   V lejaku udrie každých pár sekúnd blesk do krajiny. Každý štvrtý si
-   vyberie mecha — ktoréhokoľvek na mape, hráč aj nepriatelia majú rovnakú
+   Blesky podľa sily dažďa (bolts v HAZES): v slabom žiadne, v lejaku
+   najčastejšie. Väčšina udrie do krajiny, každý štvrtý si vyberie mecha — ktoréhokoľvek na mape, hráč aj nepriatelia majú rovnakú
    šancu aj rovnaké poškodenie. Blesk nikoho nepošle po stope hráča a zaň
    nie sú body. Hrom príde podľa vzdialenosti. */
-var STORM_RAIN = 0.9, STORM_WAIT = [6, 18], BOLT_HITS_MECH = 0.25, BOLT_DMG = 45;
-var storm = { wait: 10, light: 0, bolts: [] };
+var BOLT_SPREAD = [0.5, 1.5], BOLT_HITS_MECH = 0.25, BOLT_DMG = 45;
+var storm = { charge: 0, next: 1, light: 0, bolts: [] }; /* pri charge = next udrie blesk */
 var boltMat = new B.StandardMaterial("boltMat", scene);
 boltMat.disableLighting = true; boltMat.backFaceCulling = false; boltMat.fogEnabled = false;
 boltMat.emissiveColor = new B.Color3(1.6, 1.8, 2.2);
@@ -159,8 +163,9 @@ function moveStorm(dt) {
     return false;
   });
   if (!storm.bolts.length) storm.light = 0;
-  if (hazeNow().rain >= STORM_RAIN && !G.over && (storm.wait -= dt) <= 0) {
-    storm.wait = between(STORM_WAIT);
+  var kind = rainKind();
+  if (kind && kind.bolts && !G.over && (storm.charge += dt / kind.bolts) >= storm.next) {
+    storm.charge = 0; storm.next = between(BOLT_SPREAD);
     if (Math.random() < BOLT_HITS_MECH) strikeMech(); else strikeGround();
   }
   return was > 0 || storm.light > 0;

@@ -86,7 +86,8 @@ v `assets/js/mech-models.js`. Pravidlá pre `.glb` (mená kĺbov, úchyt a
 
 Jediný vypínač je `TEST_BUILD` na začiatku `assets/js/data.js`. Pred vydaním
 sa prepne na `false`: tým sa zamknú mechy, ktoré si hráč musí získať, a adresa
-stránky prestane hru ovplyvňovať. Kým je `true`, fungujú:
+stránky prestane hru ovplyvňovať. Kým je `true`, počasie vydrží len 1 až 3
+minúty (v ostrej verzii 3 až 7) a fungujú:
 
 - `?stary` — starý vzhľad na porovnanie
 - `?mesiac=14` — deň mesačného cyklu (0 nov, 7 prvá štvrť, 14 spln)

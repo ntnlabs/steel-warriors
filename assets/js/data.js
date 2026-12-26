@@ -10,7 +10,8 @@
    ============================================================ */
 
 /* TESTOVACIA VERZIA: jediný vypínač všetkého, čo hráč nesmie dostať.
-   true  = všetky mechy odomknuté a platia parametre v adrese (testParam)
+   true  = všetky mechy odomknuté, platia parametre v adrese (testParam)
+           a počasie sa mení častejšie
    false = ostrá verzia: nič z toho neexistuje, adresa hru neovplyvní.
    Pred vydaním prepnúť na false. */
 var TEST_BUILD=true;
@@ -149,7 +150,8 @@ function playerSensor(){ return Math.round(((G&&G.mech&&G.mech.sensor)||176)*wea
    clouds = koľko oblohy zakryjú oblaky (od–do), label = nápis pri hodinách.
    Dážď má tri sily (rain 0..1): grip = o koľko m/s za sekundu vedia nohy
    najviac zmeniť pohyb mecha, zvyšok sa šmýka (moveOnGround); cool =
-   násobok chladenia. Mech s rainproof sa nešmýka a vidí ako za sucha.
+   násobok chladenia; bolts = blesk v priemere raz za toľko sekúnd.
+   Mech s rainproof sa nešmýka a vidí ako za sucha.
    V testovacej verzii natvrdo: ?opar=0 jasno, 1 bežný, 2 hmla,
    3 slabý dážď, 4 dážď, 5 lejak; ?opar=15 strieda bežný opar s lejakom */
 var HAZES=[
@@ -157,8 +159,8 @@ var HAZES=[
   {chance:0.43,fog:1,mist:0,clouds:[0.35,0.7],sensor:1,sight:1},
   {chance:0.17,fog:3,mist:1,clouds:[0,0],sensor:0.7,sight:0.5,label:"phase_fog"},
   {chance:0.06,fog:1.4,mist:0.5,clouds:[0.85,0.95],sensor:0.95,sight:0.85,label:"phase_rain1",rain:0.35,grip:7,cool:1.01},
-  {chance:0.05,fog:1.9,mist:0.75,clouds:[1,1],sensor:0.88,sight:0.7,label:"phase_rain2",rain:0.65,grip:4.2,cool:1.02},
-  {chance:0.04,fog:2.6,mist:0.95,clouds:[1,1],sensor:0.8,sight:0.55,label:"phase_rain3",rain:1,grip:2.8,cool:1.05}];
+  {chance:0.05,fog:1.9,mist:0.75,clouds:[1,1],sensor:0.88,sight:0.7,label:"phase_rain2",rain:0.65,grip:4.2,cool:1.02,bolts:60},
+  {chance:0.04,fog:2.6,mist:0.95,clouds:[1,1],sensor:0.8,sight:0.55,label:"phase_rain3",rain:1,grip:2.8,cool:1.05,bolts:20}];
 function rollHaze(turn){ /* turn = koľké žrebovanie v misii */
   var fix=testParam("opar");
   if(fix&&HAZES[+fix[turn%fix.length]])return HAZES[+fix[turn%fix.length]];
