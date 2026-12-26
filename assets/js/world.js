@@ -211,6 +211,8 @@ function buildWorld() {
       " vec3 viewDir = normalize(cameraPosition - vW);" +
       " float fres = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);" +
       " vec3 col = mix(deep, skyCol, 0.12 + 0.45 * fres);" +
+      /* disk jazera má normálu nadol — odlesk slnka a mesiaca ju potrebuje nahor */
+      " n = normalize(vec3(rip.x * 0.05, 1.0, rip.z * 0.05));" +
       " vec3 hv = normalize(normalize(sunDir) + viewDir);" +
       " col += sunCol * pow(max(dot(n, hv), 0.0), 110.0) * 1.15;" +
       " col += sunCol * pow(max(dot(n, hv), 0.0), 9.0) * 0.10;" +
@@ -284,8 +286,9 @@ function buildWorld() {
   starMat.emissiveColor = new B.Color3(1, 1, 1);
   starMat.diffuseColor = new B.Color3(0, 0, 0);
   starMat.alpha = 0; starMat.disableLighting = true;
+  starMat.fogEnabled = false; /* hviezdy a mesiac sú za oparom, inak by v ňom stmavli */
   starMesh = B.MeshBuilder.CreateSphere("star", { diameter: 1.7, segments: 6 }, scene);
-  starMesh.material = starMat; starMesh.isPickable = false; starMesh.parent = worldRoot;
+  starMesh.material = starMat; starMesh.isPickable = false; starMesh.parent = skyDome;
   for (i = 0; i < 420; i++) {
     var sa = Math.random() * Math.PI * 2, se = Math.random() * Math.PI * .46 + 0.06;
     var mtx = B.Matrix.Translation(Math.cos(sa) * Math.cos(se) * 720,
@@ -293,17 +296,41 @@ function buildWorld() {
     starMesh.thinInstanceAdd(mtx);
   }
   starMesh.thinInstanceRefreshBoundingInfo();
-  var moonMat = ownWorldMat(new B.StandardMaterial("moonMat", scene));
-  moonMat.emissiveColor = B.Color3.FromHexString("#dfe9ff");
-  moonMat.diffuseColor = new B.Color3(0, 0, 0);
-  moonMat.alpha = 0; moonMat.disableLighting = true; moonMat.backFaceCulling = false;
-  moonMesh = B.MeshBuilder.CreateDisc("moon", { radius: 26, tessellation: 28 }, scene);
-  moonMesh.material = moonMat; moonMesh.isPickable = false; moonMesh.parent = worldRoot;
+  buildMoon();
 
   buildVegetation();
   buildBuildings();
   spawnWorldProps();
   buildConvoyWorld();
+}
+
+/* MESIAC: každá misia dostane náhodný deň 30-dňového cyklu. Dni 13–16 sú
+   spln (4 z 30), okolo dňa 0 je nov. lag = o koľko mesiac zaostáva za
+   slnkom na oblohe: spln vychádza pri západe slnka, prvá štvrť vtedy už
+   stojí vysoko a okolo polnoci zapadne. light = podiel svetla splnu.
+   Deň sa dá určiť aj napevno: index.html?mesiac=14 */
+function buildMoon() {
+  var day = /[?&]mesiac=(\d+)/.exec(location.search);
+  day = day ? day[1] % 30 : Math.floor(Math.random() * 30);
+  var lag = (day + 0.5) / 30 * Math.PI * 2;
+  var edge = day >= 13 && day <= 16 ? -1 : Math.cos(lag); /* hranica tieňa: 1 nov, -1 spln */
+  var mat = new B.StandardMaterial("moonMat", scene);
+  mat.emissiveColor = B.Color3.FromHexString("#dfe9ff");
+  mat.diffuseColor = new B.Color3(0, 0, 0);
+  mat.disableLighting = true; mat.backFaceCulling = false; mat.fogEnabled = false;
+  /* osvetlená časť kotúča: od okraja (+x, k slnku ho natáča updateSky) po tieň */
+  var shape = new B.VertexData(), pos = [], idx = [], col = [], R = 26, N = 32;
+  for (var i = 0; i <= N; i++) {
+    var a = (i / N - 0.5) * Math.PI, x = Math.cos(a) * R, y = Math.sin(a) * R, v = i * 2;
+    pos.push(x, y, 0, x * edge, y, 0);
+    col.push(1.9, 1.9, 1.9, 1, 1.9, 1.9, 1.9, 1);
+    if (i) idx.push(v - 2, v - 1, v, v, v - 1, v + 1);
+  }
+  shape.positions = pos; shape.indices = idx; shape.colors = col;
+  moonMesh = new B.Mesh("moon", scene);
+  shape.applyToMesh(moonMesh);
+  moonMesh.material = mat; moonMesh.isPickable = false; moonMesh.parent = skyDome;
+  moonMesh.userData = { lag: lag, light: Math.pow((1 - edge) / 2, 1.5) };
 }
 
 function buildVegetation() {
@@ -915,6 +942,9 @@ function cleanupWorld() {
       m.dispose();
     });
   }
+  /* hviezdy a mesiac visia na oblohe, nie na worldRoot */
+  if (starMesh) starMesh.dispose(false, true);
+  if (moonMesh) moonMesh.dispose(false, true);
   waterMat = null;
   terrainMesh = null; waterMesh = null; cloudGroup = null;
   starMesh = null; moonMesh = null;

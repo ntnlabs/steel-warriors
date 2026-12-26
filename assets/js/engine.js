@@ -65,8 +65,10 @@ sun.specular = new B.Color3(1.0, 0.85, 0.65);
 sun.autoCalcShadowZBounds = true;
 var shadows = new B.ShadowGenerator(window.innerWidth < 900 ? 1024 : 1536, sun);
 try { sun.autoUpdateExtends = false; sun.orthoLeft = -95; sun.orthoRight = 95; sun.orthoTop = 95; sun.orthoBottom = -95; sun.shadowMinZ = 20; sun.shadowMaxZ = 520; } catch (e) {}
-shadows.useBlurExponentialShadowMap = true;
-shadows.blurKernel = 10;
+/* PCF: rozmazaný exponenciálny filter (ESM) tiene mechov na teréne úplne zmazal */
+shadows.usePercentageCloserFiltering = true;
+shadows.filteringQuality = window.innerWidth < 900 ? B.ShadowGenerator.QUALITY_LOW : B.ShadowGenerator.QUALITY_MEDIUM;
+shadows.bias = 0.0006; shadows.normalBias = 0.02;
 shadows.setDarkness(0.35);
 
 /* camera-side fill so the side facing the player (incl. the mech's front,

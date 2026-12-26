@@ -75,6 +75,7 @@ v `assets/js/mech-models.js`. Pravidlá pre `.glb` (mená kĺbov, úchyt a
 - Id mechov: `locust`, `jenner`, `wolverine`, `battlemaster`, `catapult`.
 - Id zbraní: `ac10`, `laser`, `srm`, `lrm`, `ppc`, `mg`.
 - Starý vzhľad na porovnanie: `http://localhost:8000/?stary`
+- Deň mesačného cyklu napevno (0 nov, 7 prvá štvrť, 14 spln): `http://localhost:8000/?mesiac=14`
 - Čo model nemá alebo sa nenačíta (chýba súbor, otvorenie cez file://),
   postaví hra po starom z kociek a beží ďalej.
 

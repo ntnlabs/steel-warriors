@@ -129,13 +129,29 @@ function updateSky() {
   scene.fogDensity = 0.0018 - dayF * 0.0005; /* večer a v noci hustejší, ale mech na 450 m vidno */
   scene.clearColor = new B.Color4(P.fog.r, P.fog.g, P.fog.b, 1);
   var toSun = new B.Vector3(Math.cos(sunA) * 260, Math.max(elev * 240, 16), -120);
-  sun.position.set(G.px + toSun.x, toSun.y + 40, G.pz + toSun.z);
-  sun.direction = toSun.scale(-1).normalize();
-  sun.intensity = 0.03 + P.sunI * 2.1; /* v noci takmer nič — tma je tma */
-  sun.diffuse.copyFrom(P.sun);
+  /* Mesiac svieti tým istým svetlom ako slnko (aj s tieňmi), keď ho v noci
+     prevýši. Pri nove alebo pod obzorom takmer nič — tma je tma. */
+  var toMoon = null, moonI = 0, sunI = 0.03 + P.sunI * 2.1, moonCol = new B.Color3(0.80, 0.87, 1);
+  if (moonMesh) {
+    var mA = sunA - moonMesh.userData.lag, dark = clamp(-elev * 2.5, 0, 1);
+    toMoon = new B.Vector3(Math.cos(mA) * 700, Math.sin(mA) * 520, 240).normalize();
+    moonI = 1.2 * moonMesh.userData.light * dark * clamp(toMoon.y * 6, 0, 1);
+    moonMesh.position.copyFrom(toMoon.scale(740));
+    moonMesh.material.alpha = dark;
+    moonMesh.setEnabled(dark > 0 && toMoon.y > -0.05);
+    var lit = new B.Vector3(Math.cos(sunA) * 260, elev * 240, -120);
+    lit = lit.subtract(toMoon.scale(B.Vector3.Dot(lit, toMoon))).normalize();
+    moonMesh.rotationQuaternion = B.Quaternion.RotationQuaternionFromAxis(
+      lit, B.Vector3.Cross(toMoon, lit), toMoon);
+  }
+  var byMoon = moonI > sunI, toLight = byMoon ? toMoon.scale(260) : toSun;
+  sun.position.set(G.px + toLight.x, Math.max(toLight.y, 16) + 40, G.pz + toLight.z);
+  sun.direction = toLight.scale(-1).normalize();
+  sun.intensity = Math.max(0.03, Math.abs(sunI - moonI)); /* pri striedaní plynule cez tmu */
+  sun.diffuse.copyFrom(byMoon ? moonCol : P.sun);
   sun.setEnabled(true);
-  shadows.getShadowMap().refreshRate = elev > 0.02 ? 1 : 0;
-  hemi.intensity = 0.10 + P.hemi * 1.5;
+  shadows.getShadowMap().refreshRate = elev > 0.02 || (byMoon && moonI > 0.1) ? 1 : 0;
+  hemi.intensity = 0.10 + P.hemi * 1.5 + moonI * 0.06;
   hemi.diffuse.copyFrom(B.Color3.Lerp(P.mid, new B.Color3(1, 1, 1), 0.35));
   hemi.groundColor = B.Color3.FromHexString(elev > 0.1 ? "#4a5a3a" : "#1c2430");
   fill.intensity = 0.04 + dayF * 0.89; /* kamerový fill v noci nesvieti */
@@ -144,16 +160,12 @@ function updateSky() {
   scene.ambientColor.set(0.03 + dayF * 0.41, 0.03 + dayF * 0.37, 0.035 + dayF * 0.325);
   if (renderPipe) renderPipe.imageProcessing.exposure = 0.8 + dayF * 0.24;
   if (starMesh) starMesh.material.alpha = clamp(-elev * 2.4 - 0.05, 0, 0.95);
-  if (moonMesh) {
-    moonMesh.position.set(camera.position.x - Math.cos(sunA) * 700,
-      Math.max(-elev * 520, 40), camera.position.z + 240);
-    moonMesh.lookAt(camera.position);
-    moonMesh.material.alpha = clamp(-elev * 2.5, 0, 0.92);
-  }
   if (cloudGroup) cloudGroup.userData.mat.alpha = 0.06 + dayF * 0.16;
   if (waterMat) {
-    waterMat.setVector3("sunDir", toSun.clone().normalize());
-    waterMat.setColor3("sunCol", P.sun.clone().scale(0.25 + dayF));
+    waterMat.setVector3("sunDir", toLight.clone().normalize());
+    /* odlesk zhasne, keď je slnko pod obzorom, a s mesiacom zase nabehne */
+    waterMat.setColor3("sunCol", byMoon ? moonCol.scale(sun.intensity)
+      : P.sun.clone().scale((0.25 + dayF) * clamp(1 + elev * 12, 0, 1)));
     waterMat.setColor3("deep", B.Color3.FromHexString(elev > 0.15 ? "#1d4e6e" : "#10283e"));
     waterMat.setColor3("skyCol", P.mid);
     waterMat.setColor3("hazeCol", P.fog.toLinearSpace());
