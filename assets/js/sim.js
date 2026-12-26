@@ -117,17 +117,8 @@ function skyPreset(h){
 function updateSky() {
   var h = G.time, sunA = ((h - 6) / 12) * Math.PI;
   var elev = Math.sin(sunA), P = skyPreset(h), dayF = clamp(elev, 0, 1);
-  if (skyMat) {
-    skyMat.setColor3("top", P.top); skyMat.setColor3("mid", P.mid);
-    skyMat.setColor3("bot", P.fog);
-    skyMat.setColor3("sunCol", P.sun.clone().scale(0.06 + dayF * 1.14));
-    skyMat.setVector3("sunDir",
-      new B.Vector3(Math.cos(sunA) * 0.82, Math.max(elev, -0.25), -0.42).normalize());
-  }
-  if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
-  scene.fogColor.copyFrom(P.fog);
-  scene.fogDensity = 0.0018 - dayF * 0.0005; /* večer a v noci hustejší, ale mech na 450 m vidno */
-  scene.clearColor = new B.Color4(P.fog.r, P.fog.g, P.fog.b, 1);
+  var hz = hazeNow(), mist = hz.mist;
+  P.sunI *= 1 - 0.4 * mist;
   var toSun = new B.Vector3(Math.cos(sunA) * 260, Math.max(elev * 240, 16), -120);
   /* Mesiac svieti tým istým svetlom ako slnko (aj s tieňmi), keď ho v noci
      prevýši. Pri nove alebo pod obzorom takmer nič — tma je tma. */
@@ -135,15 +126,40 @@ function updateSky() {
   if (moonMesh) {
     var mA = sunA - moonMesh.userData.lag, dark = clamp(-elev * 2.5, 0, 1);
     toMoon = new B.Vector3(Math.cos(mA) * 700, Math.sin(mA) * 520, 240).normalize();
-    moonI = 1.2 * moonMesh.userData.light * dark * clamp(toMoon.y * 6, 0, 1);
+    moonI = (1.2 - 0.6 * mist) * moonMesh.userData.light * dark * clamp(toMoon.y * 6, 0, 1);
     moonMesh.position.copyFrom(toMoon.scale(740));
-    moonMesh.material.alpha = dark;
+    moonMesh.material.alpha = dark * (1 - 0.6 * mist);
     moonMesh.setEnabled(dark > 0 && toMoon.y > -0.05);
     var lit = new B.Vector3(Math.cos(sunA) * 260, elev * 240, -120);
     lit = lit.subtract(toMoon.scale(B.Vector3.Dot(lit, toMoon))).normalize();
     moonMesh.rotationQuaternion = B.Quaternion.RotationQuaternionFromAxis(
       lit, B.Vector3.Cross(toMoon, lit), toMoon);
   }
+  /* v hmle sa obloha zatiahne do farby oparu na krajine, v noci ju presvetlí
+     mesiac; inak je opar tmavší ako obloha a horizont vystupuje */
+  var fogCol = P.fog.toLinearSpace(), top = P.top, mid = P.mid, bot = P.fog;
+  if (mist) {
+    fogCol = B.Color3.Lerp(fogCol, P.fog, 0.06 + 0.24 * Math.max(dayF, moonI));
+    top = B.Color3.Lerp(top, fogCol, mist * 0.85);
+    mid = B.Color3.Lerp(mid, fogCol, mist * 0.95);
+    bot = fogCol;
+  }
+  if (skyMat) {
+    skyMat.setColor3("top", top); skyMat.setColor3("mid", mid);
+    skyMat.setColor3("bot", bot);
+    skyMat.setColor3("sunCol", P.sun.clone().scale((0.06 + dayF * 1.14) * (1 - 0.7 * mist)));
+    skyMat.setVector3("sunDir",
+      new B.Vector3(Math.cos(sunA) * 0.82, Math.max(elev, -0.25), -0.42).normalize());
+  }
+  if (sunFlare) {
+    sunFlare.dir.copyFromFloats(Math.cos(sunA) * 0.82, elev, -0.42).normalize();
+    sunFlare.tint.copyFrom(P.sun);
+    sunFlare.power = clamp(elev * 8, 0, 1) * (1 - mist) * (hz.fog < 1 ? 1 : 0.75);
+  }
+  if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
+  scene.fogColor.copyFrom(fogCol.toGammaSpace());
+  scene.fogDensity = (0.0018 - dayF * 0.0005) * hz.fog; /* večer a v noci hustejší, ale mech na 450 m vidno (okrem hmly) */
+  scene.clearColor = new B.Color4(bot.r, bot.g, bot.b, 1);
   var byMoon = moonI > sunI, toLight = byMoon ? toMoon.scale(260) : toSun;
   sun.position.set(G.px + toLight.x, Math.max(toLight.y, 16) + 40, G.pz + toLight.z);
   sun.direction = toLight.scale(-1).normalize();
@@ -159,16 +175,16 @@ function updateSky() {
   try { scene.environmentIntensity = 0.06 + dayF * 1.34; } catch (e) {}
   scene.ambientColor.set(0.03 + dayF * 0.41, 0.03 + dayF * 0.37, 0.035 + dayF * 0.325);
   if (renderPipe) renderPipe.imageProcessing.exposure = 0.8 + dayF * 0.24;
-  if (starMesh) starMesh.material.alpha = clamp(-elev * 2.4 - 0.05, 0, 0.95);
-  if (cloudGroup) cloudGroup.userData.mat.alpha = 0.06 + dayF * 0.16;
+  if (starMesh) starMesh.material.alpha = clamp(-elev * 2.4 - 0.05, 0, 0.95) * (1 - mist);
+  if (cloudGroup) cloudGroup.userData.mat.alpha = (0.06 + dayF * 0.16) * (1 - mist);
   if (waterMat) {
     waterMat.setVector3("sunDir", toLight.clone().normalize());
     /* odlesk zhasne, keď je slnko pod obzorom, a s mesiacom zase nabehne */
     waterMat.setColor3("sunCol", byMoon ? moonCol.scale(sun.intensity)
       : P.sun.clone().scale((0.25 + dayF) * clamp(1 + elev * 12, 0, 1)));
     waterMat.setColor3("deep", B.Color3.FromHexString(elev > 0.15 ? "#1d4e6e" : "#10283e"));
-    waterMat.setColor3("skyCol", P.mid);
-    waterMat.setColor3("hazeCol", P.fog.toLinearSpace());
+    waterMat.setColor3("skyCol", mid);
+    waterMat.setColor3("hazeCol", fogCol);
     waterMat.setFloat("hazeDensity", scene.fogDensity);
   }
   var night = clamp(-elev + 0.35, 0, 1);
@@ -183,7 +199,7 @@ function updateSky() {
   }
   document.getElementById("clockTxt").textContent = fmtHour(h);
   document.getElementById("phaseTxt").textContent =
-    phaseName(h) + (G.timePaused ? " · ⏸" : " · ×" + G.timeSpeed);
+    phaseName(h) + (mist ? " · " + T.phase_fog : "") + (G.timePaused ? " · ⏸" : " · ×" + G.timeSpeed);
 }
 
 /* ---------- animácia mecha (chôdza z laboratória) ---------- */
@@ -1114,7 +1130,7 @@ function updateEnemies(dt) {
         : (nightFactor() > 0.55 ? 85 : 165);
       if (playerLightsOn() && nightFactor() > 0.3) visualRange = Math.max(visualRange, 300);
       if (recentShot) visualRange = Math.max(visualRange, e.state === "alert" ? 335 : 300);
-      visualRange *= 1 - 0.25 * (G.crouchAmt || 0);
+      visualRange *= (1 - 0.25 * (G.crouchAmt || 0)) * hazeNow().sight;
       var torsoYawV = e.heading + (e.torsoAng || 0);
       var facing = dist > 0.01
         ? (dx * Math.sin(torsoYawV) + dz * Math.cos(torsoYawV)) / dist : 1;

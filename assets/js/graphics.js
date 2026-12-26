@@ -508,6 +508,83 @@ var skyDome = null;
   dome.isPickable = false; skyDome = dome; dome.fogEnabled = false;
 })();
 
+/* ---------- odlesky v objektíve pri pohľade do slnka (lens flare) ----------
+   Či slnko vidno, zisťuje grafická karta (occlusion query na malej kocke
+   v smere slnka), takže ho zakryje kopec, strom, mech aj rám kokpitu.
+   Silu (sunFlare.power) a smer (sunFlare.dir) nastavuje updateSky. */
+var sunFlare = null, sunProbe = null;
+(function lensFlare() {
+  var mat = new B.StandardMaterial("sunProbe", scene);
+  mat.disableLighting = true; mat.disableColorWrite = true; mat.disableDepthWrite = true;
+  mat.alpha = 0.99; mat.fogEnabled = false; /* až po nepriehľadných telesách */
+  sunProbe = B.MeshBuilder.CreateBox("sunProbe", { size: 14 }, scene);
+  sunProbe.material = mat; sunProbe.isPickable = false; sunProbe.setEnabled(false);
+  sunProbe.occlusionType = B.AbstractMesh.OCCLUSION_TYPE_OPTIMISTIC;
+
+  function tex(name, draw) {
+    var dt = new B.DynamicTexture(name, 256, scene, true), c = dt.getContext();
+    c.fillStyle = "#000"; c.fillRect(0, 0, 256, 256);
+    c.globalCompositeOperation = "lighter";
+    draw(c); dt.update();
+    return dt;
+  }
+  function radial(c, stops) {
+    var g = c.createRadialGradient(128, 128, 0, 128, 128, 127);
+    stops.forEach(function (s) { g.addColorStop(s[0], "rgba(255,255,255," + s[1] + ")"); });
+    return g;
+  }
+  var glow = tex("flareGlow", function (c) {
+    c.fillStyle = radial(c, [[0, 0.9], [0.08, 0.42], [0.3, 0.12], [1, 0]]);
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = radial(c, [[0, 0.5], [0.4, 0.12], [1, 0]]);
+    for (var i = 0; i < 3; i++) { /* šesť lúčov clony */
+      var a = i / 3 * Math.PI + 0.26, x = Math.cos(a), y = Math.sin(a);
+      c.beginPath();
+      c.moveTo(128 + x * 127, 128 + y * 127); c.lineTo(128 - y * 3, 128 + x * 3);
+      c.lineTo(128 - x * 127, 128 - y * 127); c.lineTo(128 + y * 3, 128 - x * 3);
+      c.fill();
+    }
+  });
+  var ghost = tex("flareGhost", function (c) { /* šesťhran clony, jasnejší k okraju */
+    c.beginPath();
+    for (var i = 0; i < 6; i++) c.lineTo(128 + Math.cos(i / 6 * 6.2832 + 0.26) * 118, 128 + Math.sin(i / 6 * 6.2832 + 0.26) * 118);
+    c.closePath();
+    c.fillStyle = radial(c, [[0, 0.25], [0.7, 0.4], [1, 0.75]]); c.fill();
+  });
+
+  sunFlare = new B.LensFlareSystem("sunFlare", { position: new B.Vector3(0, 0, 0) }, scene);
+  sunFlare.meshesSelectionPredicate = function () { return false; }; /* zákryt rieši sunProbe */
+  sunFlare.borderLimit = 90; sunFlare.isEnabled = false;
+  sunFlare.power = 0; sunFlare.seen = 0; sunFlare.dir = new B.Vector3(0, 1, 0);
+  sunFlare.tint = new B.Color3(1, 1, 1);
+  /* poloha: 1 = slnko, 0 = stred obrazu, -1 = oproti slnku */
+  [[0.95, 1, glow, 1, 0.94, 0.82, 0.55], [0.05, 0.58, ghost, 0.5, 0.9, 1, 0.28],
+   [0.09, 0.34, ghost, 1, 0.75, 0.4, 0.20], [0.035, 0.12, ghost, 0.6, 1, 0.7, 0.34],
+   [0.15, -0.3, ghost, 0.55, 0.7, 1, 0.15], [0.06, -0.55, ghost, 1, 0.6, 0.35, 0.26],
+   [0.26, -0.95, ghost, 0.7, 0.85, 1, 0.09]].forEach(function (f) {
+    var fl = B.LensFlare.AddFlare(f[0], f[1], new B.Color3(0, 0, 0), "", sunFlare);
+    fl.texture = f[2]; fl.base = new B.Color3(f[3], f[4], f[5]).scale(f[6]);
+  });
+})();
+function updateSunFlare(dt) {
+  var on = sunFlare.power > 0.01;
+  sunProbe.setEnabled(on);
+  if (on) {
+    /* presne na slnko namaľované na kupole; tá je vo výške 0, kamera nie */
+    sunProbe.position.copyFrom(sunFlare.dir).scaleInPlace(850).addInPlace(skyDome.position)
+      .subtractInPlace(camera.position).normalize().scaleInPlace(1400).addInPlace(camera.position);
+    sunFlare.getEmitter().position.copyFrom(sunProbe.position);
+    sunProbe.computeWorldMatrix(true);
+  }
+  if (!on || !camera.isInFrustum(sunProbe)) sunFlare.seen = 0;
+  else sunFlare.seen = clamp(sunFlare.seen + (sunProbe.isOccluded ? -dt : dt) * 8, 0, 1);
+  var level = sunFlare.power * sunFlare.seen;
+  sunFlare.isEnabled = level > 0.01;
+  sunFlare.lensFlares.forEach(function (f) {
+    f.base.multiplyToRef(sunFlare.tint, f.color); f.color.scaleInPlace(level);
+  });
+}
+
 /* ---------- ground ---------- */
 function groundTexture() {
   var dt = new B.DynamicTexture("groundTex", { width: 1024, height: 1024 }, scene, true);

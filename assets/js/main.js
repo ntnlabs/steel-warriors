@@ -59,6 +59,7 @@ function frame() {
     skyT -= dt;
     if (skyT <= 0) { skyT = 0.25; updateSky(); }
     else if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
+    updateSunFlare(dt);
     if (cloudGroup) cloudGroup.getChildren().forEach(function (cl) {
       cl.position.x += cl.userData.v * dt;
       var cloudSpan = Math.max(MAP.w, MAP.d) / 2 + 180;

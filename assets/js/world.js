@@ -948,4 +948,5 @@ function cleanupWorld() {
   waterMat = null;
   terrainMesh = null; waterMesh = null; cloudGroup = null;
   starMesh = null; moonMesh = null;
+  sunFlare.power = 0; updateSunFlare(0); /* v hangári slnko nesvieti */
 }

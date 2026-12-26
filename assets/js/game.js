@@ -114,6 +114,7 @@ function startGameInner() {
     lights: false, /* reflektory (L): pri štarte misie vždy zhasnuté, aj v noci */
     convoy: [], convoyAlive: 4, convoyProgress: 0, ambushTriggered: false, convoyBonus: false,
     time: mission.startHour!=null?mission.startHour:startHour, timeSpeed: 1, timePaused: false,
+    haze: rollHaze(), /* počasie misie: jasno / opar / hmla */
     kills: 0, bldDestroyed: 0, treesDestroyed: 0, wave: 0, spawned: 0,
     score: 0, committed: false, winBonus: 0, bossDown: false, /* body a profil pilota */
     cityTotal: 0, cityLost: 0, loseReason: null, toSpawn: 0,
@@ -225,7 +226,7 @@ function startGameInner() {
   buildArmorHUD(); buildWeapHUD(); updateObjective(); updateTorsoDial(true);
   syncPowerBtn(); syncCrouchBtn(); syncSndBtn(); syncLightsBtn();
   var mmCap=document.querySelector("#minimapWrap .cap");
-  if(mmCap)mmCap.textContent=T.input_senzor+(mechDef.sensor||176)+" m";
+  if(mmCap)mmCap.textContent=T.input_senzor+playerSensor()+" m";
   rocketLock.target = null; rocketLock.t = 0; rocketLock.locked = false;
   showMsg(mission.name, ""); /* cieľ je v paneli hore vľavo, netreba ho písať dvakrát */
   audio();

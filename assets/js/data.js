@@ -127,7 +127,24 @@ function torsoLimit(){ return (G&&G.mech?G.mech.twist:80)*Math.PI/180; }
    (LOCUST 100 · JENNER 94 · WOLVERINE 88 · BATTLEMASTER 78 m), rovnaké
    pravidlá dohľadu ako aktívny. Počas štartu (G.power==="boot") je
    signatúra už späť, systémy (aj senzor) nabehnú až po dobehnutí bootT. */
-function playerSensor(){ return (G&&G.mech&&G.mech.sensor)||176; }
+function playerSensor(){ return Math.round(((G&&G.mech&&G.mech.sensor)||176)*hazeNow().sensor); }
+/* POČASIE: každá misia si vyžrebuje jasno, bežný opar alebo hustú hmlu.
+   fog = násobok hustoty oparu, mist = o koľko je zatiahnutá obloha.
+   Hmla platí pre všetkých rovnako: sensor skracuje senzory hráča aj
+   nepriateľov, sight to, ako ďaleko ťa ich piloti vidia očami.
+   Natvrdo na skúšanie: index.html?opar=0 jasno, 1 bežný, 2 hmla */
+var HAZES=[
+  {chance:0.3,fog:0.5,mist:0,sensor:1,sight:1},
+  {chance:0.5,fog:1,mist:0,sensor:1,sight:1},
+  {chance:0.2,fog:3,mist:1,sensor:0.7,sight:0.5}];
+function rollHaze(){
+  var fix=/[?&]opar=([0-2])/.exec(location.search);
+  if(fix)return HAZES[+fix[1]];
+  var r=Math.random(), i=0;
+  while(i<HAZES.length-1&&(r-=HAZES[i].chance)>=0)i++;
+  return HAZES[i];
+}
+function hazeNow(){ return (G&&G.haze)||HAZES[1]; }
 function playerPassive(){ return Math.round(playerSensor()/2); }
 function playerSensorRange(){ return G&&G.power==="off"?playerPassive():playerSensor(); }
 function playerDark(){ return !!G&&G.power==="off"; }
@@ -261,7 +278,7 @@ function trackRangeFor(sensor,sig){ return sensor*2*Math.min(1,sig); }
 function visualHold(e,dist,los,denseCover){
   if(!e||e.state!=="combat"||!los||denseCover)return false;
   var r=nightFactor()>0.55?(enemyLightsOn(e)?210:140):285;
-  return dist<=r;
+  return dist<=r*hazeNow().sight;
 }
 function sensorContact(e){
   if(!G||G.power==="boot"||!e||e.dead)return false;

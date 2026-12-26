@@ -76,6 +76,7 @@ v `assets/js/mech-models.js`. Pravidlá pre `.glb` (mená kĺbov, úchyt a
 - Id zbraní: `ac10`, `laser`, `srm`, `lrm`, `ppc`, `mg`.
 - Starý vzhľad na porovnanie: `http://localhost:8000/?stary`
 - Deň mesačného cyklu napevno (0 nov, 7 prvá štvrť, 14 spln): `http://localhost:8000/?mesiac=14`
+- Počasie napevno (0 jasno, 1 bežný opar, 2 hmla): `http://localhost:8000/?opar=2`
 - Čo model nemá alebo sa nenačíta (chýba súbor, otvorenie cez file://),
   postaví hra po starom z kociek a beží ďalej.
 
