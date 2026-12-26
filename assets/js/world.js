@@ -575,6 +575,7 @@ function buildVegetation() {
   for (var rk = 0; rk < Math.min(85, areaK * 0.24); rk++) {
     var rx = (Math.random() * 2 - 1) * (MAP.w / 2 - 16), rz = (Math.random() * 2 - 1) * (MAP.d / 2 - 16), rh = terrainH(rx, rz);
     if (rh < 1 || inCity(rx, rz, 2) || routeDist(rx, rz) < 8) continue;
+    if (rockModelsReady) { pickRock(rx, rz); continue; }
     var rext = addRock(rx, rz, .7 + Math.random() * 1.9, 0);
     G.rocks.push({ x: rx, z: rz, r: (rext.x + rext.z) / 2 * 0.85 });
   }
@@ -588,6 +589,7 @@ function buildVegetation() {
     if ((MAP.farms || []).some(function (f) { return Math.hypot(px - f[0], pz - f[1]) < 22; })) continue;
     if (G.destructibles.some(function (d) { return Math.hypot(px - d.x, pz - d.z) < 8; })) continue; /* stromy */
     piles--;
+    if (rockModelsReady) { placeRock(PILES[piles % 2], px, pz, 1); continue; }
     addRock(px, pz, 2.7, 0.4);
     var ringN = 6 + Math.floor(Math.random() * 3), pa = Math.random() * 6;
     for (var ri = 0; ri < ringN; ri++) {
@@ -669,12 +671,18 @@ function buildBuildings() {
         awnMats[Math.floor(Math.random() * 3)], .35), false);
     }
     function streetLamp() {
+      if (propModelsReady) {
+        var lx = w / 2 + 1.1, lz = d / 2 + 1.1, c = Math.cos(grp.rotation.y), s = Math.sin(grp.rotation.y);
+        var post = node(grp, "lampPost", lx, terrainH(x + lx * c + lz * s, z - lx * s + lz * c) - grp.position.y, lz);
+        hangProp("lamp", post, "", { destRef: entry });
+        part(post, false);
+        return;
+      }
       part(cyl(null, "lampPole", 3.4, 0.12, 0.16, w / 2 + 1.1, 1.7, d / 2 + 1.1, MAT.dark, 0, 0, 0, 8), false);
       var lamp = B.MeshBuilder.CreateSphere("lampHead", { diameter: .34, segments: 10 }, scene);
       lamp.position.set(w / 2 + 1.1, 3.45, d / 2 + 1.1);
       lamp.material = MAT.lampAmber;
       part(lamp, false);
-      entry.lamp = lamp;
     }
   }
   if (MAP.city) {
@@ -700,23 +708,25 @@ function spawnWorldProps() {
     var m = B.MeshBuilder.CreateBox("crate", { width: 1.25, height: 1.25, depth: 1.25 }, scene);
     m.position.set(x, terrainH(x, z) + 0.625 + (yOff || 0), z);
     m.material = crateMat; m.parent = worldRoot;
-    return addProp(m, "crate", T.world_debna, 55, B.PhysicsShapeType.BOX, 3);
+    return dressProp(addProp(m, "crate", T.world_debna, 55, B.PhysicsShapeType.BOX, 3));
   }
   function barrel(x, z, boom, yOff) {
     var m = B.MeshBuilder.CreateCylinder("barrel", { height: 1.5, diameter: 0.95, tessellation: 18 }, scene);
     m.position.set(x, terrainH(x, z) + 0.75 + (yOff || 0), z);
     m.material = boom ? MAT.barrelRed : MAT.barrelBlue; m.parent = worldRoot;
-    var band = B.MeshBuilder.CreateCylinder("band", { height: 0.14, diameter: 0.99, tessellation: 18 }, scene);
-    band.position.y = 0.35; band.material = MAT.dark; band.parent = m; band.isPickable = false;
-    return addProp(m, boom ? "barrelBoom" : "barrel", boom ? T.world_sud_vybusny : T.world_sud,
-      40, B.PhysicsShapeType.CYLINDER, 1);
+    if (!propModelsReady) {
+      var band = B.MeshBuilder.CreateCylinder("band", { height: 0.14, diameter: 0.99, tessellation: 18 }, scene);
+      band.position.y = 0.35; band.material = MAT.dark; band.parent = m; band.isPickable = false;
+    }
+    return dressProp(addProp(m, boom ? "barrelBoom" : "barrel", boom ? T.world_sud_vybusny : T.world_sud,
+      40, B.PhysicsShapeType.CYLINDER, 1), boom ? "#b03222" : "#3d6590");
   }
   function block(x, z, yOff, alongX) {
     var m = B.MeshBuilder.CreateBox("block",
       { width: alongX ? 3.4 : 1.1, height: 0.95, depth: alongX ? 1.1 : 3.4 }, scene);
     m.position.set(x, terrainH(x, z) + 0.475 + (yOff || 0), z);
     m.material = Math.random() < .5 ? MAT.block : MAT.blockB; m.parent = worldRoot;
-    return addProp(m, "block", T.world_blok, 260, B.PhysicsShapeType.BOX, 6);
+    return dressProp(addProp(m, "block", T.world_blok, 260, B.PhysicsShapeType.BOX, 6), "", alongX ? 0 : Math.PI / 2);
   }
   /* zásobovacie body podľa mapy: štart, ulice mesta, breh jazera, farmy */
   var sf = { x: Math.sin(MAP.heading), z: Math.cos(MAP.heading) };
@@ -1080,6 +1090,7 @@ function collapseBuilding(d) {
     else if (pt.name === "cornice") { t.y = ruinH + 0.04; t.x = pt.x - 0.35; t.rz = -0.11; }
     else if (pt.name === "roofAC" || pt.name === "roofTank") { t.y = ruinH + 0.78; t.rz = 0.55; t.rx = 0.3; }
     else if (pt.name === "antenna" || pt.name === "antennaBar") { t.y = ruinH + 0.55; t.rz = 1.38; }
+    else if (pt.name === "lampPost") { t.y += 0.12; t.rz = -1.5; killLamp(pt.m); } /* od domu */
     else if (pt.name === "lampPole") { t.y = 0.45; t.rz = 1.45; }
     else if (pt.name === "lampHead") { t.y = 0.35; t.x = pt.x + 2.6; }
     else if (pt.name === "door") { t.y = 0.28; t.z = pt.z + 0.9; t.rx = -1.35; }

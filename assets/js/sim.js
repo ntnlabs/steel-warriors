@@ -209,7 +209,7 @@ function updateSky() {
       if (d.type === "building" && !d.dead && d.bodyMat)
         d.bodyMat.emissiveColor = new B.Color3(0.85, 0.62, 0.3).scale(0.05 + night * 0.5);
     });
-    lightWindows(night);
+    lightWindows(night); lightLamps(night);
     MAT.lampAmber.emissiveColor = B.Color3.FromHexString("#ffb340")
       .scale(0.35 + night * 2.2);
   }

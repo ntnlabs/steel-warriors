@@ -439,42 +439,57 @@ function buildConvoyWorld() {
       mesh.receiveShadows = true;
       return mesh;
     }
-    part(box(null, "truckChassis", 3.2, 0.7, 7.6, 0, 1.0, 0, MAT.dark), true);
-    part(box(null, "truckCab", 3.0, 1.75, 2.1, 0, 2.05, 2.65,
-      worldMat("truckCab" + vi, function (n) { return pbr(n, cargoCols[vi], 0.55, 0.35); })), true);
-    part(box(null, "truckGlass", 2.7, 0.75, 0.12, 0, 2.45, 3.72, MECH.glass), false);
-    part(box(null, "truckCargo", 3.35, 2.65, 4.7, 0, 2.5, -1.25,
-      worldMat("truckCargo" + vi, function (n) { return pbr(n, cargoCols[(vi + 1) % 4], 0.8, 0.1); })), true);
-    part(box(null, "truckStripe", 3.4, 0.28, 4.75, 0, 3.55, -1.25, MAT.lampAmber), false);
-    [-1, 1].forEach(function (side) {
-      [2.55, -2.55].forEach(function (wz) {
-        var wheel = B.MeshBuilder.CreateCylinder("truckWheel",
-          { height: 0.5, diameter: 1.24, tessellation: 14 }, scene);
-        wheel.position.set(side * 1.55, 0.62, wz);
-        wheel.rotation.z = Math.PI / 2;
-        wheel.material = MAT.rubber;
-        part(wheel, false);
-      });
-      var lamp = B.MeshBuilder.CreateSphere("truckLamp", { diameter: 0.34, segments: 8 }, scene);
-      lamp.position.set(side * 1.15, 1.55, 3.78);
-      lamp.material = lampGlowMat;
-      lamp.isPickable = false; lamp.parent = grp;
-      lamp.metadata = { shootable: false, beam: true };
-      var beam = beamCone(grp, 46, 0.3, 9.5, side * 1.15, 0.35, 4.4, beamMat);
-      beam.rotation.x += 0.04;
-      v.beams.push(beam, lamp);
-      var tail = B.MeshBuilder.CreateBox("truckTail",
-        { width: 0.4, height: 0.22, depth: 0.1 }, scene);
-      tail.position.set(side * 1.25, 1.35, -3.85);
-      tail.material = MAT.lampRed; tail.isPickable = false; tail.parent = grp;
-      tail.metadata = { shootable: false, beam: true };
-      v.beams.push(tail);
-    });
+    if (propModelsReady) modelTruck(); else blockTruck();
     var rp0 = routePointAt(v.s);
     v.x = rp0.x; v.z = rp0.z; v.yaw = rp0.yaw;
     grp.position.set(v.x, terrainH(v.x, v.z), v.z);
     grp.rotation.y = v.yaw;
     G.convoy.push(v);
+    function modelTruck() {
+      v.body = node(grp, "truck", 0, 0, 0);
+      hangProp("truck", v.body, cargoCols[vi], { convoyRef: v }).forEach(function (m) { shadows.addShadowCaster(m); });
+      [-1, 1].forEach(function (side) {
+        /* kužeľ vychádza zo svetlometu a mieri mierne k ceste */
+        var beam = beamCone(grp, 46, 0.3, 9.5, side * 1.13, 0.98, 3.75, beamMat);
+        beam.rotation.x += 0.04;
+        var tail = box(grp, "truckTail", 0.36, 0.14, 0.03, side * 1.18, 1.27, -3.8, MAT.lampRed);
+        tail.isPickable = false; tail.metadata = { shootable: false, beam: true };
+        v.beams.push(beam, tail);
+      });
+    }
+    function blockTruck() {
+      part(box(null, "truckChassis", 3.2, 0.7, 7.6, 0, 1.0, 0, MAT.dark), true);
+      part(box(null, "truckCab", 3.0, 1.75, 2.1, 0, 2.05, 2.65,
+        worldMat("truckCab" + vi, function (n) { return pbr(n, cargoCols[vi], 0.55, 0.35); })), true);
+      part(box(null, "truckGlass", 2.7, 0.75, 0.12, 0, 2.45, 3.72, MECH.glass), false);
+      part(box(null, "truckCargo", 3.35, 2.65, 4.7, 0, 2.5, -1.25,
+        worldMat("truckCargo" + vi, function (n) { return pbr(n, cargoCols[(vi + 1) % 4], 0.8, 0.1); })), true);
+      part(box(null, "truckStripe", 3.4, 0.28, 4.75, 0, 3.55, -1.25, MAT.lampAmber), false);
+      [-1, 1].forEach(function (side) {
+        [2.55, -2.55].forEach(function (wz) {
+          var wheel = B.MeshBuilder.CreateCylinder("truckWheel",
+            { height: 0.5, diameter: 1.24, tessellation: 14 }, scene);
+          wheel.position.set(side * 1.55, 0.62, wz);
+          wheel.rotation.z = Math.PI / 2;
+          wheel.material = MAT.rubber;
+          part(wheel, false);
+        });
+        var lamp = B.MeshBuilder.CreateSphere("truckLamp", { diameter: 0.34, segments: 8 }, scene);
+        lamp.position.set(side * 1.15, 1.55, 3.78);
+        lamp.material = lampGlowMat;
+        lamp.isPickable = false; lamp.parent = grp;
+        lamp.metadata = { shootable: false, beam: true };
+        var beam = beamCone(grp, 46, 0.3, 9.5, side * 1.15, 0.35, 4.4, beamMat);
+        beam.rotation.x += 0.04;
+        v.beams.push(beam, lamp);
+        var tail = B.MeshBuilder.CreateBox("truckTail",
+          { width: 0.4, height: 0.22, depth: 0.1 }, scene);
+        tail.position.set(side * 1.25, 1.35, -3.85);
+        tail.material = MAT.lampRed; tail.isPickable = false; tail.parent = grp;
+        tail.metadata = { shootable: false, beam: true };
+        v.beams.push(tail);
+      });
+    }
   }
 }
 function damageConvoy(v, dmg, byPlayer, point, attacker) {
@@ -495,7 +510,10 @@ function damageConvoy(v, dmg, byPlayer, point, attacker) {
   if (v.hp <= 0) {
     v.dead = true; G.convoyAlive--;
     explodeFx(v.x, terrainH(v.x, v.z) + 2, v.z, 1.7, true, 38);
-    v.mesh.rotation.z = 0.16;
+    if (v.body) { /* na mieste auta ostane vyhorený vrak */
+      v.body.dispose(); v.body = null;
+      hangProp("wreck", v.mesh, "", { convoyRef: v }).forEach(function (m) { shadows.addShadowCaster(m); });
+    } else v.mesh.rotation.z = 0.16;
     v.beams.forEach(function (b) { b.setEnabled(false); });
     if (byPlayer) {
       addScore(-150);

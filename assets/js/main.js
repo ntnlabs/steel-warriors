@@ -119,8 +119,8 @@ camera.setTarget(new B.Vector3(0, 4, -110));
 renderHangar();
 (function initPhysics() {
   var btn = document.getElementById("launchBtn");
-  /* štart čaká aj na modely mechov, stromov a domov, ale najviac 20 s — potom sa hrá so starými */
-  var models = Promise.race([Promise.all([loadModels(), loadTreeModels(), loadBuildingModels()]),
+  /* štart čaká aj na modely mechov, stromov, domov a drobností, ale najviac 20 s — potom sa hrá so starými */
+  var models = Promise.race([Promise.all([loadModels(), loadTreeModels(), loadBuildingModels(), loadPropModels()]),
     new Promise(function (done) { setTimeout(done, 20000); })]);
   function ready(ok) {
     physicsReady = ok;

@@ -38,7 +38,7 @@ function treeShape(key, vd, mat) {
   m.treeData = vd;
   return m;
 }
-/* Rozoberie načítaný súbor (stromy aj domy): take(sieť, tvar, materiál).
+/* Rozoberie načítaný súbor (stromy, domy aj drobnosti): take(sieť, tvar, materiál).
    Materiál rovnakého mena sa vezme raz do mats, zvyšok súboru sa uvoľní. */
 function takeModel(container, mats, take) {
   container.addAllToScene();
@@ -167,7 +167,7 @@ function treeBrokenPart(name, cut) {
   }
   return treeShapes[key].createInstance(what);
 }
-/* Tieň vrhajú len stromy a domy v dosahu tieňovej mapy okolo hráča. */
+/* Tieň vrhajú len stromy, domy a skaly v dosahu tieňovej mapy okolo hráča. */
 var treeShadowAt = null;
 function castTree(d, on) {
   d.casts = on;
@@ -176,10 +176,10 @@ function castTree(d, on) {
   });
 }
 function updateTreeShadows() {
-  if (!treeModelsReady && !buildingModelsReady) return;
+  if (!treeModelsReady && !buildingModelsReady && !rockModelsReady) return;
   if (treeShadowAt && Math.hypot(G.px - treeShadowAt[0], G.pz - treeShadowAt[1]) < 12) return;
   treeShadowAt = [G.px, G.pz];
-  G.destructibles.forEach(function (d) {
+  G.destructibles.concat(G.rocks).forEach(function (d) {
     if (!d.model) return;
     var near = Math.hypot(d.x - G.px, d.z - G.pz) < 115;
     if (near !== !!d.casts) castTree(d, near);

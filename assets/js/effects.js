@@ -116,19 +116,21 @@ function fractureProp(prop, dir, power) {
   var pos = prop.mesh.getAbsolutePosition().clone();
   var bb = prop.mesh.getBoundingInfo().boundingBox;
   var size = bb.maximumWorld.subtract(bb.minimumWorld);
-  var chunks = prop.kind === "crate" ? 6 : 5;
-  var mat = prop.mesh.material;
+  var planks = propModelsReady && prop.kind === "crate"; /* debna sa rozletí na dosky */
+  var chunks = planks ? 10 : prop.kind === "crate" ? 6 : 5;
   for (var i = 0; i < chunks; i++) {
     var cw = Math.max(0.22, size.x * (0.3 + Math.random() * 0.35));
     var ch = Math.max(0.16, size.y * (0.25 + Math.random() * 0.4));
     var cd = Math.max(0.22, size.z * (0.3 + Math.random() * 0.35));
-    var chunk = B.MeshBuilder.CreateBox("chunk", { width: cw, height: ch, depth: cd }, scene);
+    if (planks) { cw = 0.6 + Math.random() * 0.6; ch = 0.07; cd = 0.15 + Math.random() * 0.1; }
+    var chunk = propModelsReady ? propChunk(prop.kind, cw, ch, cd)
+      : B.MeshBuilder.CreateBox("chunk", { width: cw, height: ch, depth: cd }, scene);
     chunk.position.set(
       pos.x + (Math.random() - 0.5) * size.x * 0.6,
       pos.y + (Math.random() - 0.5) * size.y * 0.6,
       pos.z + (Math.random() - 0.5) * size.z * 0.6);
     chunk.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-    chunk.material = mat;
+    if (!propModelsReady) chunk.material = prop.mesh.material;
     reg(chunk, true, true, false);
     var vel = new B.Vector3(
       dir.x * power * (0.5 + Math.random() * 0.7) + (Math.random() - 0.5) * 2.4,
