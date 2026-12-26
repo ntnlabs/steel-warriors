@@ -809,21 +809,88 @@ function damageObject(d, dmg, point, byEnemy, attacker) {
     updateObjective(); checkWin();
   }
 }
-function fallTree(d, dir) {
-  var grp = d.mesh, t0 = performance.now();
-  if (dir == null) dir = Math.random() * Math.PI * 2;
-  G.anims.push(function () {
-    var k = (performance.now() - t0) / 700;
-    if (k >= 1) {
-      grp.dispose(false, false); /* materiály stromov sú zdieľané */
-      var stump = cyl(worldRoot, "stump", .7, .6, .76, d.x, terrainH(d.x, d.z) + .2, d.z,
-        MAT.trunk, 0, 0, 0, 9);
-      stump.isPickable = false;
-      return false;
+/* PÄŤ PODÔB ZVALENÉHO STROMU, nech na zemi neležia všetky rovnako.
+   stump = výška pňa, roots = vyvrátený aj s koreňmi, split = o koľko od
+   kmeňa odletí odlomená koruna, flat = na koľko sa rozmliaždi do výšky,
+   lift = ako vysoko leží päta kmeňa. Rozmery sa násobia veľkosťou stromu. */
+var TREE_FALLS = [
+  { stump: 0.6, lift: 0.5 },
+  { roots: true, lift: 0.5 },
+  { stump: 1.4, lift: 1.4, snap: true }, /* zlomený vo výške, opretý o pahýľ */
+  { stump: 0.5, lift: 0.45, split: 0.9 },
+  { stump: 0.35, lift: 0.3, flat: 0.45 }
+];
+/* peň s trieskami alebo koreňový bal; jeden mesh na strom */
+function treeStump(d, how, bark) {
+  var s = d.mesh.scaling.y, bits = [], i, a, r;
+  function bit(h, top, bottom, x, y, z, rx, rz, tess) {
+    bits.push(cyl(null, "stump", h, top, bottom, x, y, z, how.roots ? MAT.hill : bark, rx, 0, rz, tess));
+  }
+  if (how.roots) {
+    bit(0.4, 2.0, 1.5, 0, 0.05, 0, 0, 0, 7);
+    for (i = 0; i < 6; i++) {
+      a = i + Math.random(); r = 0.9 + Math.random() * 0.4;
+      bit(r, 0.04, 0.24, Math.sin(a) * 0.95, -0.12, Math.cos(a) * 0.95,
+        Math.cos(a) * 1.9, -Math.sin(a) * 1.9, 5);
     }
-    grp.rotation.x = Math.sin(dir) * k * k * 1.5;
-    grp.rotation.z = Math.cos(dir) * k * k * 1.5;
-    return true;
+  } else {
+    bit(how.stump + 0.4, 0.7, 0.84, 0, how.stump / 2 - 0.2, 0, 0, 0, 9);
+    for (i = 0; i < 4; i++) {
+      a = i * 1.6 + Math.random(); r = 0.3 + Math.random() * 0.5;
+      bit(r, 0.02, 0.22, Math.sin(a) * 0.2, how.stump + r / 2 - 0.05, Math.cos(a) * 0.2,
+        Math.cos(a) * 0.2, -Math.sin(a) * 0.2, 5);
+    }
+  }
+  var m = B.Mesh.MergeMeshes(bits, true);
+  m.name = "stump"; m.isPickable = false; m.receiveShadows = true;
+  m.metadata = { shootable: false };
+  m.scaling.setAll(s);
+  shadows.addShadowCaster(m);
+  return m;
+}
+/* Strom padne v smere (fx, fz), inak náhodne, a ostane ležať podľa svahu.
+   Ležiaci už strelám ani mechom neprekáža. */
+function fallTree(d, fx, fz) {
+  var dir = fx == null ? Math.random() * Math.PI * 2 : Math.atan2(fx, fz) + (Math.random() - 0.5) * 0.3;
+  fx = Math.sin(dir); fz = Math.cos(dir);
+  /* nikdy nie dvakrát po sebe tá istá podoba */
+  G.treeFall = ((G.treeFall || 0) + 1 + Math.floor(Math.random() * 4)) % TREE_FALLS.length;
+  var how = TREE_FALLS[G.treeFall], grp = d.mesh, s = grp.scaling.y, t0 = performance.now();
+  var kids = grp.getChildren(null, true), trunk = kids[0];
+  if (how.split && trunk.name === "cactusTrunk") how = TREE_FALLS[0]; /* kaktus korunu nemá */
+  var L = (how.snap ? 4.6 : 6) * s, h0 = terrainH(d.x, d.z), rise = Math.max(
+    terrainH(d.x + fx * L, d.z + fz * L) - h0, 2 * (terrainH(d.x + fx * L / 2, d.z + fz * L / 2) - h0));
+  /* koruna drží kmeň trochu nad zemou; zlomený vo výške vrcholom klesá */
+  var lying = Math.PI / 2 - Math.atan2(rise, L)
+    + (how.snap ? Math.asin(how.lift * s / L) - 0.05 : how.flat ? 0 : -0.1);
+  /* pád = otáčanie päty kmeňa: os z mieri v smere pádu, na nej sa aj mliaždi */
+  var foot = node(worldRoot, "fallen", d.x, h0, d.z);
+  foot.rotation.y = dir;
+  grp.parent = foot; grp.position.set(0, 0, 0); grp.rotation.y -= dir;
+  var len = 2 * trunk.position.y, crown = null;
+  var stump = treeStump(d, how, trunk.material);
+  if (how.roots) stump.parent = foot;
+  else { stump.parent = worldRoot; stump.position.set(d.x, h0, d.z); }
+  if (how.snap) { /* spodok kmeňa ostal stáť */
+    kids.forEach(function (m) { m.position.y -= how.lift; });
+    trunk.scaling.y = (len - how.lift) / len; trunk.position.y = (len - how.lift) / 2;
+  } else if (how.split) {
+    crown = node(grp, "crown", 0, len, 0);
+    kids.slice(1).forEach(function (m) { m.parent = crown; m.position.y -= len; });
+  }
+  G.anims.push(function () {
+    var k = Math.min(1, (performance.now() - t0) / 700), e = k * k;
+    foot.rotation.x = e * lying;
+    foot.scaling.z = 1 - e * (1 - (how.flat || 1));
+    foot.position.y = h0 + (how.snap ? 1 : k) * how.lift * s;
+    if (crown) { crown.position.y = len + e * how.split; crown.rotation.set(0.3 * e, 0, 0.4 * e); }
+    if (k < 1) return true;
+    foot.computeWorldMatrix(true);
+    foot.getChildMeshes().concat(stump).forEach(function (m) {
+      m.isPickable = m.metadata.shootable = false;
+      m.freezeWorldMatrix();
+    });
+    return false;
   });
 }
 /* Mech je silnejší ako strom: keď doň kráčajúci mech (hráč aj nepriateľ,
@@ -834,11 +901,7 @@ function ramTree(d, fx, fz, byPlayer) {
   d.dead = true;
   G.treesDestroyed++;
   if (byPlayer && G && !G.over) addScore(5); /* strom prevalený nepriateľom body nedáva */
-  /* pád v smere jazdy (fx, fz); fallTree otáča okolo x/z, takže smer
-     pádu je (-cos dir, sin dir) a náhodné natočenie stromu ho ešte
-     pootočí o grp.rotation.y — oboje kompenzujeme */
-  var yaw = (d.mesh && d.mesh.rotation.y) || 0;
-  fallTree(d, Math.atan2(fz, -fx) - yaw);
+  fallTree(d, fx, fz);
   burst(new B.Vector3(d.x, terrainH(d.x, d.z) + 3.4, d.z), 22,
     new B.Color4(0.45, 0.62, 0.3, 0.9), new B.Color4(0.55, 0.42, 0.26, 0.9),
     4.5, 0.55, 0.9, -6);

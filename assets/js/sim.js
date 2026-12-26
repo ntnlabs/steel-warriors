@@ -495,8 +495,7 @@ function updatePlayer(dt) {
     * loadoutSpeedMul(G.loadout, mechDef,
         G.loadout.map(function (w, i) { return G.wInt[i] > 0; })); /* náklad -10/+30 % */
   if (inWater) targetSpeed *= waterSpeedMul(G.px, G.pz, mechDef.scale);
-  G.ruinMul = ruinSpeedMul(G.px, G.pz);
-  targetSpeed *= G.ruinMul;
+  targetSpeed *= ruinSpeedMul(G.px, G.pz);
   if (fwd) targetSpeed *= slopeSpeedMul(G.px, G.pz,
     Math.sin(G.heading) * Math.sign(fwd), Math.cos(G.heading) * Math.sign(fwd));
   G.speed += (targetSpeed - G.speed) * Math.min(1, dt * 2.2);
@@ -1596,8 +1595,6 @@ function updateHUD(dt, inWater) {
   var bio = biomeAt(G.px, G.pz, groundH);
   document.getElementById("speedo").innerHTML =
     Math.round(groundPace(G) * 3.6) + " <small>km/h" +
-    (inWater ? T.sim_voda + Math.round((1 - waterSpeedMul(G.px, G.pz, G.mech.scale)) * 100) + " %" : "") +
-    (G.ruinMul < 1 ? T.sim_sutiny + Math.round((1 - G.ruinMul) * 100) + " %" : "") +
     (G.crouchAmt > 0.5 ? " · ⬇" : "") + "</small>";
   var heatPct = clamp(G.heat, 0, 100);
   var heatCol = G.overheated || heatPct >= 90 ? "#ff5347" : heatPct >= 80 ? "#ff7a1a"
