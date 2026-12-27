@@ -69,7 +69,7 @@ assets/
                             bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.png
   models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.png
   models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.png
-  vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód)
+  vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód s vlastnými licenciami)
   img/                      obrázky
 ```
 
@@ -138,4 +138,13 @@ a mená.
 
 ## Licencia
 
-CC BY-SA 4.0 — pozri súbor `LICENSE`.
+CC BY-SA 4.0 — pozri súbor `LICENSE`. Neplatí pre cudzí kód
+v `assets/vendor/`, ten má vlastné licencie:
+
+| Súbor | Verzia | Licencia |
+|---|---|---|
+| `babylon.js` (upravený: `LoadScript` nespúšťa stiahnutý kód) | 9.39.0 | Apache 2.0 — `babylonjs-LICENSE.md`, `babylonjs-NOTICE.md` |
+| `babylon.glTF2FileLoader.js` | 9.39.0 | Apache 2.0 — to isté |
+| `HavokPhysics_umd.js`, `HavokPhysics.wasm` | 1.3.12 až 1.3.13 (totožné súbory) | MIT — `havok-LICENSE.md` |
+
+Pri výmene verzie vymeň aj licenčné súbory.
