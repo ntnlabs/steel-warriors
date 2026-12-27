@@ -45,7 +45,7 @@ function loadPropModels() {
       propMats["SL signal"].albedoColor = B.Color3.FromHexString("#0c2014"); /* svieti len emisiou, farbu dáva bonus.js */
       propModelsReady = true;
     }),
-    group("cars/", Object.keys(CARS), carMats, function () {
+    group("cars/", Object.keys(CARS).filter(function (n) { return !/^dxb/.test(n); }), carMats, function () {
       carMats["SL lamp"].emissiveTexture = carMats["SL lamp"].albedoTexture; /* vpredu biele, vzadu červené */
       carModelsReady = true;
     })]);

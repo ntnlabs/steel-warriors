@@ -769,12 +769,13 @@ function groundTexture() {
 }
 function hash(x,z){ var v=Math.sin(x*127.1+z*311.7)*43758.5453; return v-Math.floor(v); }
 function terrainH(x,z){
-  var m=MAP;
+  var m=MAP, deck=G&&G.decks?deckH(x,z):-99;
+  if(deck>-90)return deck;                              // plošina, rampa, most (decks.js)
   var h=4.4+Math.sin(x*.021)*Math.cos(z*.017)*4.6+Math.sin(x*.055+z*.03)*1.7
     +Math.sin(x*.013-z*.019)*2.0+hash(Math.floor(x/14),Math.floor(z/14))*0.6;
   if(h<0.3)h=0.3+(h-0.3)*0.22;                          // mäkké dno údolí
   var beyond=Math.max(Math.abs(x)-(m.w/2-90),Math.abs(z)-(m.d/2-90));
-  if(beyond>0)h+=beyond*.34;                             // hory na okraji mapy
+  if(beyond>0)h+=beyond*.34*(m.lake&&m.lake.river?clamp((Math.abs(z-m.lake.z)-m.lake.rz-6)/45,0,1):1); // hory na okraji mapy, rieka medzi nimi vyteká
   (m.ridges||[]).forEach(function(r){                    // horské hrebene
     var rd=segDist(x,z,r.x1,r.z1,r.x2,r.z2);
     if(rd<r.w)h+=r.h*Math.pow(1-rd/r.w,1.5);
@@ -795,11 +796,13 @@ function terrainH(x,z){
       ddz=Math.max(Math.abs(z-m.desert.z)-m.desert.hd,0),
       dd=Math.min(1,Math.max(0,1-Math.hypot(ddx,ddz)/55));
     h=h*(1-dd*.62)+1.1*(dd*.62); }                       // púšť
-  if(m.lake){ var q=lakeQ(x,z);
+  if(m.lake&&!m.lake.river){ var q=lakeQ(x,z);
     if(q<1.04)h-=(1.04-q)*9.0+1.6; }                     // jazero (elipsa), hlboké aj v kopcoch
   if(m.city){ var dCity=Math.max(Math.abs(x-m.city.x)-cityHalf(m),Math.abs(z-m.city.z)-cityHalf(m,true));
     if(dCity<20){ var t=Math.min(1,Math.max(0,(20-dCity)/20));
-      h=h*(1-t)+(h*.08+1.35*.92)*t; } }                  // rovina mesta
+      h=h*(1-t)+(m.city.flat!=null?m.city.flat:h*.08+1.35*.92)*t; } } // rovina mesta
+  if(m.lake&&m.lake.river){ var bank=Math.min(1,(m.lake.rz+1.5-Math.abs(z-m.lake.z))/3.5);
+    if(bank>0)h=h*(1-bank)-2.2*bank; }                   // koryto rieky medzi nábrežiami
   return h;
 }
 /* Hladina jazera a brodenie: dno jazera je asi 6 m pod hladinou, takže
@@ -844,8 +847,7 @@ function wreckSpeedMul(x, z) {
 /* Svah spomaľuje do kopca a pomáha z kopca — symetricky pre hráča
    aj nepriateľov. grade = stúpanie v smere pohybu (1 = 45°). */
 function slopeSpeedMul(x,z,dirX,dirZ){
-  var ahead=terrainH(x+dirX*4.5,z+dirZ*4.5), behind=terrainH(x-dirX*4.5,z-dirZ*4.5);
-  var grade=(ahead-behind)/9;
+  var grade=groundRise(x,z,dirX,dirZ,4.5)/9;
   if(grade>0)return clamp(1-grade*0.55,0.45,1);
   return clamp(1-grade*0.18,1,1.12);
 }
@@ -900,13 +902,15 @@ function collideBuildings(x,z,rad){
   return [x,z];
 }
 /* Všetko, cez čo mech neprejde: kamene vytlačia do strany, takže sa po
-   nich pri chôdzi zošmykne; budovy majú posledné slovo. */
-function collideSolids(x,z,rad){
+   nich pri chôdzi zošmykne; budovy majú posledné slovo. (ox, oz) =
+   odkiaľ mech vykročil, kvôli hranám plošín. */
+function collideSolids(x,z,rad,ox,oz){
   G.rocks.forEach(function(r){
     var dx=x-r.x, dz=z-r.z, rr=r.r+rad, dd=Math.hypot(dx,dz);
     if(dd>0.01&&dd<rr){ x=r.x+dx/dd*rr; z=r.z+dz/dd*rr; }
   });
-  return collideBuildings(x,z,rad);
+  var free=collideBuildings(x,z,rad);
+  return G.decks&&ox!=null?keepLevel(ox,oz,free[0],free[1],rad):free;
 }
 function pointInBuilding(x,y,z,pad){
   var d=buildingBlock(x,z,pad||0); if(!d)return null;

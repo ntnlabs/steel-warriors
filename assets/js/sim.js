@@ -183,6 +183,7 @@ function updateSky() {
   sun.setEnabled(true);
   shadows.getShadowMap().refreshRate = elev > 0.02 || (byMoon && moonI > 0.1) ? 1 : 0;
   hemi.intensity = 0.10 + P.hemi * 1.5 + moonI * 0.06 + zap * (1.6 - 0.9 * dayF);
+  if (MAP.plan) hemi.intensity += 0.5 * clamp(-elev * 3, 0, 1); /* svetlá veľkomesta */
   hemi.diffuse.copyFrom(flashed(B.Color3.Lerp(P.mid, new B.Color3(1, 1, 1), 0.35), 0.8));
   hemi.groundColor = B.Color3.FromHexString(elev > 0.1 ? "#4a5a3a" : "#1c2430");
   fill.intensity = 0.04 + dayF * 0.89; /* kamerový fill v noci nesvieti */
@@ -210,6 +211,7 @@ function updateSky() {
         d.bodyMat.emissiveColor = new B.Color3(0.85, 0.62, 0.3).scale(0.05 + night * 0.5);
     });
     lightWindows(night); lightLamps(night);
+    lightDubai(night, G.special && G.mission.id === "dubai" && G.special.phase > 0);
     MAT.lampAmber.emissiveColor = B.Color3.FromHexString("#ffb340")
       .scale(0.35 + night * 2.2);
   }
@@ -509,10 +511,10 @@ function updatePlayer(dt) {
   G.speed += (targetSpeed - G.speed) * Math.min(1, dt * 2.2);
   var fx = Math.sin(G.heading), fz = Math.cos(G.heading);
   moveOnGround(G, mechDef, fx * G.speed, fz * G.speed, dt);
-  var nx = clamp(G.px + G.velX * dt, -MAP.w / 2 + 14, MAP.w / 2 - 14);
+  var ox = G.px, oz = G.pz, nx = clamp(G.px + G.velX * dt, -MAP.w / 2 + 14, MAP.w / 2 - 14);
   var nz = clamp(G.pz + G.velZ * dt, -MAP.d / 2 + 14, MAP.d / 2 - 14);
   if (terrainH(nx, nz) - groundH < 3.2) { G.px = nx; G.pz = nz; }
-  var pc = collideSolids(G.px, G.pz, 1.9 * mechDef.scale), pace = groundPace(G);
+  var pc = collideSolids(G.px, G.pz, 1.9 * mechDef.scale, ox, oz), pace = groundPace(G);
   stopSkidAt(G, pc[0] - G.px, pc[1] - G.pz);
   G.px = pc[0]; G.pz = pc[1];
   G.destructibles.forEach(function (d) {
@@ -618,8 +620,7 @@ function updatePlayer(dt) {
   mechRoot.position.set(G.px, mechBaseY(G.px, G.pz, mechDef.scale), G.pz);
   mechRoot.rotation.y = G.heading;
   mechRoot.rotation.x = -Math.atan(clamp(
-    (terrainH(G.px + Math.sin(G.heading) * 4, G.pz + Math.cos(G.heading) * 4)
-     - terrainH(G.px - Math.sin(G.heading) * 4, G.pz - Math.cos(G.heading) * 4)) / 8,
+    groundRise(G.px, G.pz, Math.sin(G.heading), Math.cos(G.heading), 4) / 8,
     -0.8, 0.8)) * 0.5; /* naklonenie do svahu */
   G.recoil = Math.max(0, (G.recoil || 0) - dt * 0.22);
   /* vypnutý/štartujúci mech: trup aj ruky zvesené, hlava sklonená */
@@ -1223,7 +1224,7 @@ function updateEnemies(dt) {
       * slopeSpeedMul(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading))
       * loadoutSpeedMul(e.weapons.map(function (w) { return w.key; }), e.def,
           e.weapons.map(function (w) { return w.int > 0; })); /* náklad -10/+30 % symetricky */
-    var mv = 0, strafe = 0, headTarget = e.heading, torsoTarget;
+    var mv = 0, strafe = 0, headTarget = e.heading, torsoTarget, aim, around = false;
     e.strafeT -= dt;
     if (e.strafeT <= 0) {
       e.strafeT = (2 + Math.random() * 3)
@@ -1233,7 +1234,7 @@ function updateEnemies(dt) {
     if (e.state === "combat") {
       var tx = tracked ? G.px : e.knownX, tz = tracked ? G.pz : e.knownZ;
       var td = Math.hypot(tx - e.x, tz - e.z);
-      headTarget = tracked ? Math.atan2(tx - e.x, tz - e.z) : enemyHeadTo(e, tx, tz);
+      aim = headTarget = tracked ? Math.atan2(tx - e.x, tz - e.z) : enemyHeadTo(e, tx, tz);
       if (tracked) {
         /* drží si bojovú vzdialenosť podľa triedy/výzbroje a strafuje —
            z 200 m strieľa a približuje sa len po svoj preferred range,
@@ -1244,6 +1245,11 @@ function updateEnemies(dt) {
           mv = -e.speed * (e.pilot && e.pilot.strat === "kiter" ? 0.8 : 0.45) * slowMul;
         strafe = (dist > pref ? 1.7 : 3.2) * slowMul * e.strafeDir
           * (e.strat ? e.strat.strafeMul : 1);
+        if (G.decks && mv > 0) { /* vidí ho cez rieku či ponad plošinu: nohy obchádzajú, veža mieri */
+          headTarget = enemyHeadTo(e, tx, tz);
+          around = e.way && e.way[0] !== tx;
+          if (around) strafe = 0;
+        }
         /* NÁRAZ: RAM-MASTER (BARAN, KLADIVO) občas vyrazí rovno do
            teba — a mech bez funkčných zbraní nemá čo iné. Charge
            je rýchlejší než chôdza, ale riadi ho otáčanie nôh, takže
@@ -1267,7 +1273,7 @@ function updateEnemies(dt) {
         }
       } else if (td > 14) mv = e.speed * slowMul; /* za krytom: na poslednú známu polohu */
       torsoTarget = e.torsoJam ? e.torsoJamAng
-        : clamp(((headTarget - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
+        : clamp(((aim - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
             -e.twist, e.twist);
     } else if (e.state === "alert") {
       var ad = Math.hypot(e.knownX - e.x, e.knownZ - e.z);
@@ -1339,6 +1345,7 @@ function updateEnemies(dt) {
       torsoTarget = e.torsoJam ? e.torsoJamAng
         : Math.sin(G.elapsed * 0.35 + e.phase) * 0.75 * e.twist;
     }
+    if (e.perch) { mv = strafe = e.chargeT = 0; headTarget = perchTurn(e, dt); }
     if (e.torsoJam && e.state === "combat") headTarget -= e.torsoJamAng;
     if (e.detourT > 0) { /* obchádzka: najprv od prekážky, potom popri nej */
       e.detourT -= dt;
@@ -1353,17 +1360,22 @@ function updateEnemies(dt) {
       * (e.pilotMul || 1);
     var dHead = clamp(dh, -turnRate * dt, turnRate * dt);
     e.heading += dHead;
+    if (G.decks && (!tracked || around) && Math.abs(dh) > 0.7) mv *= 0.25; /* v úzkych uliciach sa najprv otočí */
     var efx = Math.sin(e.heading), efz = Math.cos(e.heading);
     var erx = Math.cos(e.heading), erz = -Math.sin(e.heading);
     moveOnGround(e, e.def, efx * mv + erx * strafe, efz * mv + erz * strafe, dt);
+    var ox = e.x, oz = e.z;
     e.x = clamp(e.x + e.velX * dt, -MAP.w / 2 + 16, MAP.w / 2 - 16);
     e.z = clamp(e.z + e.velZ * dt, -MAP.d / 2 + 16, MAP.d / 2 - 16);
-    var pc = collideSolids(e.x, e.z, 1.7 * bigMechMul(e.esc));
+    var pc = collideSolids(e.x, e.z, 1.7 * bigMechMul(e.esc), ox, oz);
     /* zaprel sa (kapsa medzi kameňmi, stena domu)? Nakráčal 5 m a skoro
        sa nepohol: skúsi to bokom, nabudúce z druhej strany a väčším
        oblúkom. Po snímkach sa to merať nedá, v kapse sa mech chveje. */
     e.tryD = (e.tryD || 0) + Math.hypot(efx * mv + erx * strafe, efz * mv + erz * strafe) * dt;
-    if (pc[0] !== e.x || pc[1] !== e.z) e.tryHit = true;
+    if (pc[0] !== e.x || pc[1] !== e.z) {
+      if (!tracked || !G.decks || !deckEdges(e.x, e.z, 1.7 * bigMechMul(e.esc))) e.tryHit = true;
+      else if (!(e.edgeT > G.elapsed)) { e.edgeT = G.elapsed + 1.5; e.strafeDir *= -1; } /* zábradlie mosta: úkrok na druhú stranu */
+    }
     if (e.tryD > 5 || e.detourT > 2) {
       if (e.tryD > 5 && e.tryHit && Math.hypot(pc[0] - e.tryX, pc[1] - e.tryZ) < 1.5) {
         e.detourN = G.elapsed - (e.detourAt || -99) < 20 ? Math.min(4, e.detourN + 1) : 0;
@@ -1405,8 +1417,7 @@ function updateEnemies(dt) {
     e.refs.pivot.position.set(e.x, gy, e.z);
     e.refs.root.rotation.y = e.heading;
     e.refs.root.rotation.x = -Math.atan(clamp(
-      (terrainH(e.x + Math.sin(e.heading) * 4, e.z + Math.cos(e.heading) * 4)
-       - terrainH(e.x - Math.sin(e.heading) * 4, e.z - Math.cos(e.heading) * 4)) / 8,
+      groundRise(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading), 4) / 8,
       -0.8, 0.8)) * 0.5; /* naklonenie do svahu */
     e.ref.x = e.x; e.ref.z = e.z; e.ref.heading = e.heading; e.ref.baseY = gy;
     animateMech(e.refs, e.walk + e.phase, gaitSpeed, e.legWear, e.torsoAng, 0,

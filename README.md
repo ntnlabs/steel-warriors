@@ -38,6 +38,7 @@ assets/
   js/building-models.js     hotové 3D modely domov, zrúcanín a sutín (glTF)
   js/prop-models.js         hotové 3D modely skál, debien, sudov, blokov, lámp, nákladiaka a áut (glTF)
   js/cars.js                zaparkované autá: kde stoja a kedy z nich je placka
+  js/decks.js               plošiny, rampy a mosty: výšky, hrany a cesta nepriateľov po nich
   js/graphics.js            grafika: materiály, procedurálne textúry, stavba mechov
   js/player-view.js         hráčov mech, kamery, interiér kokpitu, reflektory
   js/audio.js               zvuky: DSP recepty + priestorové prehrávanie
@@ -53,6 +54,7 @@ assets/
   js/centipede.js           misia CENTIPEDE: mechy v bočných uliciach a chôdza ulicami
   js/minefield.js           misia MÍNOVÉ POLE: rozloženie sudov a cesta, ktorou sa vždy dá prejsť
   js/flags.js               misia CAPTURE THE FLAG: vlajky a čo pri nich robia nepriatelia
+  js/dubai.js               misia DUBAJ: plán mesta, modely, strážne veže, krádež jadra
   js/combat.js              paľba, projektily, poškodenie, náraz, špeciály
   js/sim.js                 simulácia: pohyb, AI, kamery, aktualizácia HUD
   js/main.js                hlavná slučka, inicializácia, minimapa
@@ -66,6 +68,7 @@ assets/
   models/props/             debna, sud a jeho úlomky (shards), blok, lampa, nákladiak (truck + wreck v jednom súbore),
                             bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.png
   models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.png
+  models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.png
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód)
   img/                      obrázky
 ```

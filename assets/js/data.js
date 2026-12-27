@@ -465,6 +465,10 @@ var MAPS={
    flags:[[-200,-20],[195,20],[-10,235]],
    forests:[[-200,-20,95],[195,20,95],[-10,235,95],[0,-60,120],[-95,120,100],[115,140,100],[-120,-190,105],[130,-170,105]],
    farms:[],forest:20,treeCap:4000,treeCapMobile:900,deep:true},
+ /* rieka tečie naprieč celou mapou, mesto stojí podľa plánu v dubai.js; flat = rovná zem, plošiny na ňu nadväzujú */
+ dubai:{name:T.data_dubaj_mapa,w:330,d:500,start:[0,-228],heading:0,plan:DUBAI_PLAN,
+   lake:{x:0,z:0,rx:165,rz:30,river:true},city:{x:0,z:0,cols:10,rows:17,narrow:true,flat:1.3},peak:null,
+   desert:{x:0,z:0,hw:165,hd:250},hot:true,snowLine:99,rockLine:17,ridges:[],forests:[],farms:[],trees:22,bonuses:2},
  free:{name:T.data_velke_udolie,w:1080,d:1080,start:[0,-450],heading:0,
    lake:{x:-323,z:-300,rx:147,rz:123},city:{x:293,z:293,cols:4,rows:4},
    peak:{x:-360,z:360,r:165,h:34},desert:{x:360,z:-360,hw:210,hd:210},ridges:[],
@@ -483,6 +487,7 @@ function inCity(x,z,pad){
 }
 function lakeQ(x,z){
   if(!MAP.lake)return 99;
+  if(MAP.lake.river)return Math.abs(z-MAP.lake.z)/MAP.lake.rz; /* rieka naprieč celou mapou */
   var dx=(x-MAP.lake.x)/MAP.lake.rx,dz=(z-MAP.lake.z)/MAP.lake.rz;
   return Math.hypot(dx,dz);
 }
@@ -512,6 +517,7 @@ var MISSIONS=[
  {id:"centipede",name:T.data_centipede,icon:"⇈",enemies:12,desc:T.data_centipede_popis,obj:function(g){return T.data_koniec_mesta+Math.max(0,Math.round(cityEnd()-g.pz))+" m · "+T.data_mechy+g.kills+" / "+g.mission.enemies}},
  {id:"minefield",name:T.data_minove_pole,icon:"✹",enemies:0,desc:T.data_minove_pole_popis,obj:function(g){return T.data_koniec_mesta+Math.max(0,Math.round(cityEnd()-g.pz))+" m"}},
  {id:"flags",name:T.data_flags,icon:"⚐",enemies:9,desc:T.data_flags_popis,obj:function(g){return flagsText()+" · "+T.data_mechy+g.kills}},
+ {id:"dubai",name:T.data_dubaj,icon:"◭",enemies:7,startHour:22,desc:T.data_dubaj_popis,obj:function(g){var sp=g.special||{};return (sp.phase?T.data_dubaj_spat:T.data_dubaj_jadro)+Math.round(Math.hypot((sp.phase?sp.homeX:sp.x||0)-g.px,(sp.phase?sp.homeZ:sp.z||0)-g.pz))+" m"}},
  {id:"blackbox",name:T.data_cierna_skrinka,icon:"✦",enemies:5,special:true,startHour:22.5,desc:T.data_specialna_misia_v_lesoch_na_severovychode_lezi_vrak,obj:function(g){var sp=g.special||{};var tx=sp.phase?sp.homeX:sp.x,tz=sp.phase?sp.homeZ:sp.z;var d=Math.round(Math.hypot((tx||0)-g.px,(tz||0)-g.pz));return sp.phase>=2?T.data_skrinka_doma:sp.phase?T.data_navrat_so_skrinkou+d+" m":T.data_cierna_skrinka_2+d+" m"}},
  {id:"carnage",name:T.data_carnage,icon:"☠",enemies:12,special:true,startHour:22.5,desc:T.data_specialna_misia_uzky_koridor_a_ty_presne_v_strede_na,obj:function(g){return T.data_locusty+g.kills+" / 12"}},
  {id:"duel",name:T.data_duel_1_1,icon:"⚔",enemies:1,duel:true,desc:T.data_jeden_proti_jednemu_vyber_si_mapu_protivnikoveho_mec,obj:function(g){return T.data_duel_1_1_2+(g.duelName||T.data_protivnik)+" · "+(g.duelDiffName||"")+(g.kills?T.data_dole:"")}},

@@ -176,11 +176,15 @@ function buildRoads() {
     [[0, city.x, hx], [2, city.z, hz]].forEach(function (s) {
       poly = cutPoly(cutPoly(poly, s[0], 1, s[1] - s[2]), s[0], -1, s[1] + s[2]);
     });
-    patch.lay(poly, function (p) { return [(p[0] - x0) / 24, (p[2] - z0) / 24]; });
+    (MAP.lake && MAP.lake.river ? [-1, 1].map(function (side) { /* ulice končia na nábreží */
+      return cutPoly(poly, 2, side, MAP.lake.z + side * (MAP.lake.rz + 1.4));
+    }) : [poly]).forEach(function (part) {
+      patch.lay(part, function (p) { return [(p[0] - x0) / 24, (p[2] - z0) / 24]; });
+    });
   });
   roadMesh = patch.mesh("cityRoads");
-  roadMesh.material = worldMat("roadMat", function (n) {
-    var mat = groundPatchMat(n, cityRoadTexture());
+  roadMesh.material = worldMat(MAP.plan ? "dubaiRoad" : "roadMat", function (n) {
+    var mat = groundPatchMat(n, MAP.plan ? dubaiRoadTexture() : cityRoadTexture());
     mat.transparencyMode = B.PBRMaterial.PBRMATERIAL_ALPHATEST;
     mat.zOffset = -1;
     return mat;
@@ -287,6 +291,7 @@ function buildWorld() {
   B.VertexData.ComputeNormals(pos, terrainMesh.getIndices(), normals);
   terrainMesh.updateVerticesData(B.VertexBuffer.PositionKind, pos);
   terrainMesh.updateVerticesData(B.VertexBuffer.NormalKind, normals);
+  if (MAP.plan) openRiver(pos);
   terrainMesh.setVerticesData(B.VertexBuffer.ColorKind, colors);
   terrainMesh.useVertexColors = true;
   var terrainMat = new B.PBRMaterial("terrainMat", scene);
@@ -324,10 +329,13 @@ function buildWorld() {
         { mass: 0, friction: 1.0, restitution: 0 }, scene));
     } catch (e) { /* props bez terénu spadnú na rovinu — lepšie než pád hry */ }
   }
+  if (MAP.plan) buildDecks();
 
   /* jazero: shader voda z laboratória, elipsa podľa mapy */
   waterMesh = null;
   if (MAP.lake) {
+  var river = MAP.lake.river;
+  if (!river) {
   var wet = B.MeshBuilder.CreateDisc("lakeWet", { radius: 1, tessellation: 56 }, scene);
   wet.scaling.set(MAP.lake.rx * 1.07, MAP.lake.rz * 1.07, 1);
   wet.rotation.x = -Math.PI / 2; wet.position.set(MAP.lake.x, 0.68, MAP.lake.z);
@@ -336,6 +344,7 @@ function buildWorld() {
   wetMat.maxSimultaneousLights = MAX_SIM_LIGHTS;
   wet.material = wetMat; wet.isPickable = false; wet.parent = worldRoot;
   reg(wet, false, true, false);
+  }
   waterMat = new B.ShaderMaterial("waterMat", scene, {
     vertexSource: "precision highp float; attribute vec3 position; attribute vec3 normal;" +
       "uniform mat4 worldViewProjection; uniform mat4 world; varying vec3 vW; varying vec3 vN;" +
@@ -344,7 +353,7 @@ function buildWorld() {
       " gl_Position = worldViewProjection * vec4(position,1.0); }",
     fragmentSource: "precision highp float; varying vec3 vW; varying vec3 vN;" +
       "uniform float time; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 deep; uniform vec3 skyCol; uniform vec3 cameraPosition;" +
-      "uniform vec3 hazeCol; uniform float hazeDensity; uniform float rain;" +
+      "uniform vec3 hazeCol; uniform float hazeDensity; uniform float rain; uniform float alpha;" +
       /* kruhy po kvapkách: v každom štvorci siete sa rozbieha jeden, zakaždým inde */
       "float drops(vec2 g){ vec2 c = floor(g); float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);" +
       " float age = time * 1.3 + h, t = fract(age), r = fract(h * 57.3 + floor(age) * 0.618);" +
@@ -369,15 +378,17 @@ function buildWorld() {
       /* opar rovnako, ako ho PBR materiály rátajú na teréne okolo */
       " float h = distance(cameraPosition, vW) * hazeDensity;" +
       " col = mix(hazeCol, col, pow(exp(-h * h), 2.2));" +
-      " gl_FragColor = vec4(col, 0.88); }"
+      " gl_FragColor = vec4(col, alpha); }"
   }, { attributes: ["position", "normal"],
-       uniforms: ["worldViewProjection", "world", "time", "sunDir", "sunCol", "deep", "skyCol", "cameraPosition", "hazeCol", "hazeDensity", "rain"],
+       uniforms: ["worldViewProjection", "world", "time", "sunDir", "sunCol", "deep", "skyCol", "cameraPosition", "hazeCol", "hazeDensity", "rain", "alpha"],
        needAlphaBlending: true });
   waterMat.backFaceCulling = false;
   ownWorldMat(waterMat);
   waterMat.setFloat("time", 0);
-  waterMesh = B.MeshBuilder.CreateDisc("lake", { radius: 1, tessellation: 64 }, scene);
-  waterMesh.scaling.set(MAP.lake.rx, MAP.lake.rz, 1);
+  waterMat.setFloat("alpha", MAP.plan ? 0.62 : 0.88);
+  waterMesh = river ? B.MeshBuilder.CreatePlane("lake", { size: 2 }, scene)
+    : B.MeshBuilder.CreateDisc("lake", { radius: 1, tessellation: 64 }, scene);
+  waterMesh.scaling.set(river ? MAP.w / 2 + 260 : MAP.lake.rx, MAP.lake.rz + (river ? 0.6 : 0), 1);
   waterMesh.rotation.x = -Math.PI / 2;
   waterMesh.position.set(MAP.lake.x, WATER_Y, MAP.lake.z);
   waterMesh.material = waterMat;
@@ -387,7 +398,7 @@ function buildWorld() {
 
   /* vzdialené hory + oblaky + hviezdy + mesiac */
   var hillMat = worldMat("hillMat", function (n) { return pbr(n, "#71806e", 1, 0); });
-  for (i = 0; i < 14; i++) {
+  for (i = MAP.plan ? 14 : 0; i < 14; i++) { /* za Dubajom sú mrakodrapy */
     var a = i / 14 * Math.PI * 2 + Math.sin(i * 7.3) * 0.14, r = Math.max(MAP.w, MAP.d) / 2 + 150 + (i % 4) * 42;
     var hill = B.MeshBuilder.CreateCylinder("hill" + i, {
       height: 44 + (i % 5) * 15, diameterTop: 14 + (i % 3) * 22,
@@ -489,7 +500,7 @@ function buildVegetation() {
      kaktusy; v suchej stepi rastú listnáče a suché kríky. */
   var areaK = MAP.w * MAP.d / 1000;
   var treeCap = IS_MOBILE ? (MAP.treeCapMobile || 330) : (MAP.treeCap || 480);
-  var count = Math.round(TREE_FILL * Math.max(170, Math.min(treeCap,
+  var count = MAP.trees != null ? MAP.trees : Math.round(TREE_FILL * Math.max(170, Math.min(treeCap,
     areaK * (MAP.forest || 1.6) * (IS_MOBILE ? 0.72 : 1))));
   var spots = [];
   function treeFits(x, z) {
@@ -534,6 +545,7 @@ function buildVegetation() {
       plant((Math.random() * 2 - 1) * (MAP.w / 2 - 18), (Math.random() * 2 - 1) * (MAP.d / 2 - 18),
         MAP.deep ? 6 + Math.floor(Math.random() * 20) : Math.random() < 0.5 ? 1 : 2 + Math.floor(Math.random() * 6), MAP.deep ? 2 : 1);
   }
+  if (MAP.plan) spots = spots.concat(dubaiPalms());
   spots.forEach(function (spot) {
     var x = spot.x, z = spot.z, h = terrainH(x, z);
     var b = biomeAt(x, z, h);
@@ -643,7 +655,8 @@ function buildVegetation() {
      menší než obrys, lebo kameň je hranatý a pri zemi užší */
   for (var rk = 0; rk < Math.min(85, areaK * 0.24); rk++) {
     var rx = (Math.random() * 2 - 1) * (MAP.w / 2 - 16), rz = (Math.random() * 2 - 1) * (MAP.d / 2 - 16), rh = terrainH(rx, rz);
-    if (rh < 1 || inCity(rx, rz, 2) || routeDist(rx, rz) < 8 || nearFlag(rx, rz, FLAG_R + 2)) continue;
+    if (rh < 1 || inCity(rx, rz, 2) || routeDist(rx, rz) < 8 || nearFlag(rx, rz, FLAG_R + 2)
+      || (MAP.plan && Math.hypot(rx - MAP.start[0], rz - MAP.start[1]) < 14)) continue;
     if (rockModelsReady) { pickRock(rx, rz); continue; }
     var rext = addRock(rx, rz, .7 + Math.random() * 1.9, 0);
     G.rocks.push({ x: rx, z: rz, r: (rext.x + rext.z) / 2 * 0.85 });
@@ -713,8 +726,9 @@ function buildBuildings() {
       return mesh;
     }
     if (model) raiseHouse(entry); else blockHouse();
-    if (Math.random() < .45) streetLamp();
+    if (!MAP.plan && Math.random() < .45) streetLamp();
     G.destructibles.push(entry);
+    return entry;
     function blockHouse() {
       /* dom má vlastný klon fasády: v noci svieti a po kolapse očernie sám */
       var bodyMat = ownWorldMat(cloneMatShared(facades[Math.floor(Math.random() * facades.length)], "facadeC"));
@@ -755,7 +769,8 @@ function buildBuildings() {
       part(lamp, false);
     }
   }
-  if (MAP.city) {
+  if (MAP.plan) buildDubai(building);
+  else if (MAP.city) {
     var skip = G.mission.id === "minefield" ? 0 : G.mission.id === "protect" ? .06 : .14, hall = convoyHall(), size;
     for (var bx = 0; bx < MAP.city.cols; bx++) for (var bz = 0; bz < MAP.city.rows; bz++) {
       if (hall && hall.col === bx && hall.row === bz) {
@@ -830,7 +845,7 @@ function spawnWorldProps() {
     block(MAP.city.x + 12, MAP.city.z, .95, false);
     crate(MAP.city.x + 12, MAP.city.z, 1.9);
   }
-  if (MAP.lake) {
+  if (MAP.lake && !MAP.lake.river) {
     var la = Math.atan2(-MAP.lake.x, -MAP.lake.z); /* breh smerom k stredu mapy */
     var lx = MAP.lake.x + Math.sin(la) * MAP.lake.rx * 1.16;
     var lz = MAP.lake.z + Math.cos(la) * MAP.lake.rz * 1.16;
@@ -853,6 +868,7 @@ function spawnWorldProps() {
       if (Math.random() < 0.35) continue;
       var x = c.x + side * (12 + 24 * Math.floor(Math.random() * c.cols / 2)) + (Math.random() - 0.5) * 6;
       var z = c.z + (row - c.rows / 2) * 24 + (Math.random() < 0.5 ? 3.3 : -3.3), pick = Math.random();
+      if (!dryStreet(x, z)) continue;
       if (pick < 0.22) barrel(x, z, "mega");
       else if (pick < 0.55) { barrel(x, z, true); barrel(x + 1.1, z + 0.4, true); barrel(x - 1.2, z + 0.2, false); }
       else if (pick < 0.8) { crate(x, z); crate(x + 1.4, z + 0.2); crate(x + 0.6, z + 0.1, 1.25); }
@@ -949,7 +965,7 @@ function makeGroundDisc(x, z, r, mat, depress) {
   return mesh;
 }
 function addCrater(x, z, r) {
-  if (!G) return;
+  if (!G || (G.decks && G.deckNear[deckKey(x, z)] && deckEdges(x, z, r) + onDeck(x, z))) return; /* do plošiny jamu nespraví */
   if (G.craters.length > 60) { var old = G.craters.shift(); disposeEffectMesh(old); }
   /* deformácia terénu (a ulíc na ňom) v okolí krátera */
   [terrainMesh, roadMesh, routeMesh].forEach(function (mesh) {
@@ -1025,7 +1041,7 @@ function damageObject(d, dmg, point, byEnemy, attacker) {
       G.bldDestroyed++;
       explodeFx(d.x, terrainH(d.x, d.z) + 3, d.z,
         Math.min(2.9, 1.7 + buildingBoomSize(d) / 55), true, buildingBoomSize(d));
-      collapseBuilding(d);
+      (d.type === "guard" ? fellGuard : collapseBuilding)(d);
       if (d.city && G.mission.id === "protect") {
         G.cityLost++;
         var standing = G.cityTotal - G.cityLost;
@@ -1041,7 +1057,7 @@ function damageObject(d, dmg, point, byEnemy, attacker) {
         /* budova je civilný cieľ: −50 bodov. Výnimky: BOJ O NOVÚ BAŇU,
            kde je demolícia rozkaz, a FREE ROAM bez rozkazov — tam +50.
            Budovu zničenú nepriateľom hráč neplatí. */
-        if (G.mission.id === "city" || G.mission.id === "free") addScore(50);
+        if (G.mission.id === "city" || G.mission.id === "free" || d.type === "guard") addScore(50);
         else {
           addScore(-50);
           showMsg(T.world_civilna_budova, "−50");
@@ -1183,6 +1199,7 @@ function blastTrees(at, dmg, byPlayer) {
   });
 }
 function collapseBuilding(d) {
+  if (d.mirror) d.mirror.dispose();
   if (d.bodyMat) {
     d.bodyMat.albedoColor = new B.Color3(0.32, 0.3, 0.28);
     d.bodyMat.emissiveColor = new B.Color3(0, 0, 0);

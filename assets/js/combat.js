@@ -569,7 +569,8 @@ function projectileHit(p) {
     hit = true;
     if (p.fromEnemy) sndNearImpact(pp, wKey);
     if (pArmed) {
-      explodeFx(pp.x, ph + .4, pp.z, p.kind === "missile" ? .8 : .6, false);
+      var low = ph - pp.y > 1.5 && onDeck(pp.x, pp.z); /* do boku plošiny, nie na jej vrch */
+      explodeFx(pp.x, low ? pp.y : ph + .4, pp.z, p.kind === "missile" ? .8 : .6, false);
       addCrater(pp.x, pp.z, p.kind === "missile" ? 2.4 : 1.6);
       if (!p.fromEnemy) {
         G.destructibles.forEach(function (d) {
@@ -578,7 +579,7 @@ function projectileHit(p) {
             damageObject(d, p.dmg * .7, pp);
         });
         G.enemies.slice().forEach(function (e) {
-          if (Math.hypot(e.x - pp.x, e.z - pp.z) < 4.5)
+          if (Math.hypot(e.x - pp.x, e.z - pp.z) < 4.5 && !(low && terrainH(e.x, e.z) - pp.y > 4))
             damageEnemy(e, p.dmg * .7,
               new B.Vector3(e.x, terrainH(e.x, e.z) + 3.4, e.z), "torso", wKey);
         });
@@ -586,7 +587,7 @@ function projectileHit(p) {
           if (!v.dead && Math.hypot(v.x - pp.x, v.z - pp.z) < 5)
             damageConvoy(v, p.dmg * .7, true, pp);
         });
-      } else if (Math.hypot(G.px - pp.x, G.pz - pp.z) < 5) {
+      } else if (Math.hypot(G.px - pp.x, G.pz - pp.z) < 5 && !(low && terrainH(G.px, G.pz) - pp.y > 4)) {
         damagePlayer(p.dmg * .7, pp.x, pp.z, wKey, p.level || 0, pp.clone(), p.attacker, true);
       }
       props.slice().forEach(function (pr) {
@@ -1280,6 +1281,7 @@ function updateMechCollisions(dt) {
   bodies.forEach(function (b) {
     var o = b.obj;
     if (o._bid == null) o._bid = b.player ? 0 : ++ramBidSeq;
+    b.ox = b.x; b.oz = b.z;
     /* odhodenie z predchádzajúceho nárazu doznieva trením */
     if (o._kvx || o._kvz) {
       b.x += o._kvx * dt; b.z += o._kvz * dt;
@@ -1301,7 +1303,7 @@ function updateMechCollisions(dt) {
       var a = bodies[i], b = bodies[j];
       var dx = b.x - a.x, dz = b.z - a.z;
       var dist = Math.hypot(dx, dz), minD = a.r + b.r;
-      if (dist >= minD) continue;
+      if (dist >= minD || (G.decks && Math.abs(terrainH(a.x, a.z) - terrainH(b.x, b.z)) > 3)) continue; /* jeden na plošine, druhý pod ňou */
       var nx = dist > 0.01 ? dx / dist : 1, nz = dist > 0.01 ? dz / dist : 0;
       var overlap = minD - dist;
       /* rozdelenie podľa hmotnosti; padnutý mech sa nehýbe */
@@ -1360,7 +1362,7 @@ function updateMechCollisions(dt) {
   bodies.forEach(function (b) {
     b.x = clamp(b.x, -MAP.w / 2 + 14, MAP.w / 2 - 14);
     b.z = clamp(b.z, -MAP.d / 2 + 14, MAP.d / 2 - 14);
-    var pc = collideSolids(b.x, b.z, b.player ? 1.9 * b.scale : 1.7 * bigMechMul(b.scale));
+    var pc = collideSolids(b.x, b.z, b.player ? 1.9 * b.scale : 1.7 * bigMechMul(b.scale), b.ox, b.oz);
     b.x = pc[0]; b.z = pc[1];
     if (b.player) {
       G.px = b.x; G.pz = b.z;
@@ -1407,6 +1409,7 @@ function updateSpecial(dt) {
   if (G.mission.id === "centipede") { updateCentipede(); return; }
   if (G.mission.id === "minefield") { updateMinefield(); return; }
   if (sp.flags) { updateFlags(dt); return; }
+  if (G.mission.id === "dubai") { updateDubai(dt); return; }
   var tx = sp.phase ? sp.homeX : sp.x, tz = sp.phase ? sp.homeZ : sp.z;
   if (Math.hypot(tx - G.px, tz - G.pz) > 28) return;
   if (sp.phase === 0) {
@@ -1434,7 +1437,7 @@ function updateSpecial(dt) {
 }
 function checkWin() {
   var m = G.mission;
-  if (m.id === "free" || m.id === "centipede" || m.id === "flags" || G.over) return; /* nestačí všetko zničiť */
+  if (m.id === "free" || m.id === "centipede" || m.id === "flags" || m.id === "dubai" || G.over) return; /* nestačí všetko zničiť */
   if (m.id === "minefield") {
     if (G.bldDestroyed) { G.loseReason = "house"; gameOver(false); }
     return;

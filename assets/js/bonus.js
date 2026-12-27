@@ -57,7 +57,7 @@ function placeBonuses() {
     var x = s[0] + Math.sin(a) * r, z = s[1] + Math.cos(a) * r, h = terrainH(x, z);
     if (city && city.narrow && !inCity(x, z, -10)) continue;
     if (Math.abs(x) > MAP.w / 2 - 30 || Math.abs(z) > MAP.d / 2 - 30 || h < 1.1 || h > 20) continue;
-    if (lakeQ(x, z) < 1.1 || routeDist(x, z) < 12 || buildingBlock(x, z, 3)) continue;
+    if (!dryStreet(x, z) || routeDist(x, z) < 12 || buildingBlock(x, z, 3)) continue;
     if (Math.hypot(x - MAP.start[0], z - MAP.start[1]) < 90) continue;
     if (G.bonuses.some(function (b) { return Math.hypot(b.x - x, b.z - z) < 110; })) continue;
     if (G.rocks.some(function (k) { return Math.hypot(k.x - x, k.z - z) < k.r + 5; })) continue;

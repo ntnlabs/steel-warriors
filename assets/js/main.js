@@ -121,7 +121,7 @@ renderHangar();
 (function initPhysics() {
   var btn = document.getElementById("launchBtn");
   /* štart čaká aj na modely mechov, stromov, domov a drobností, ale najviac 20 s — potom sa hrá so starými */
-  var models = Promise.race([Promise.all([loadModels(), loadTreeModels(), loadBuildingModels(), loadPropModels()]),
+  var models = Promise.race([Promise.all([loadModels(), loadTreeModels(), loadBuildingModels(), loadPropModels(), loadDubaiModels()]),
     new Promise(function (done) { setTimeout(done, 20000); })]);
   function ready(ok) {
     physicsReady = ok;
@@ -153,7 +153,7 @@ function drawMinimap(){
   (MAP.forests||[]).forEach(function(f){
     c.fillStyle="rgba(46,94,44,.55)"; c.beginPath();
     c.ellipse(X(f[0]),Z(f[1]),f[2]*sc,f[2]*sc,0,0,7); c.fill(); });
-  if(MAP.lake){ c.fillStyle="rgba(47,116,171,.88)"; c.beginPath();
+  if(MAP.lake&&!MAP.lake.river){ c.fillStyle="rgba(47,116,171,.88)"; c.beginPath();
     c.ellipse(X(MAP.lake.x),Z(MAP.lake.z),MAP.lake.rx*sc,MAP.lake.rz*sc,0,0,7); c.fill();
     c.strokeStyle="rgba(232,221,176,.5)"; c.lineWidth=1; c.stroke(); }
   (MAP.ridges||[]).forEach(function(r){
@@ -172,6 +172,14 @@ function drawMinimap(){
   if(MAP.city){ var half=cityHalf(), halfZ=cityHalf(MAP,true);
     c.fillStyle="rgba(76,81,87,.85)";
     c.fillRect(X(MAP.city.x-half),Z(MAP.city.z+halfZ),half*2*sc,halfZ*2*sc); }
+  if(MAP.plan){ /* rieka cez mesto, plošiny a most, strážne veže */
+    c.fillStyle="#2a5f8c"; c.fillRect(X(-MAP.w/2),Z(MAP.lake.z+MAP.lake.rz),MAP.w*sc,MAP.lake.rz*2*sc);
+    c.fillStyle="#a9bcc8";
+    DUBAI_PLATFORMS.forEach(function(p){ c.fillRect(X(p[0]-12),Z(p[1]+12),24*sc,24*sc); });
+    DUBAI_RAMPS.concat(DUBAI_BRIDGES).forEach(function(p){ var len=p.length<3?12:6; c.fillRect(X(p[0]-6),Z(p[1]+len),12*sc,len*2*sc); });
+    c.fillStyle="#ff5347";
+    G.guards.forEach(function(d){ if(!d.dead)c.fillRect(X(d.x)-2,Z(d.z)-2,4,4); });
+  }
   c.strokeStyle="rgba(255,255,255,.2)"; c.lineWidth=1;
   c.strokeRect(ox+1,oy+1,MAP.w*sc-2,MAP.d*sc-2);
   c.fillStyle="#ffe9a0";
