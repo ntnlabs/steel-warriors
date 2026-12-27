@@ -66,6 +66,7 @@ function frame() {
     tryFire(dt);
     updateEnemies(dt);
     updateMechCollisions(dt); /* pevné telá mechov + nárazové poškodenie */
+    kickKegs();
     if (typeof updateConvoy === "function") updateConvoy(dt);
     updateSpecial(dt);
     updateBonuses();

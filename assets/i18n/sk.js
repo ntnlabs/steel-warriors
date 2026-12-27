@@ -238,7 +238,7 @@ window.SL_TEXTS = {
     data_huste_lesy_pri_velkom_jazere_zacinas_vypnuty_a_cupia: "Husté lesy pri veľkom jazere. Začínaš vypnutý a čupiaci — pasívny radar, žiadna signatúra. Hliadky prejdú okolo, kým sa neprezradíš. Ale pozor: štart reaktora je výboj, ktorý okolité mechy zachytia na dvojnásobný dosah senzora a pôjdu za ním. Znič 4 mechy.",
     data_je_na: " je na ",
     data_minove_pole: "MÍNOVÉ POLE",
-    data_minove_pole_popis: "Sídlisko, 11 blokov z juhu na sever, v troch úsekoch plné sudov. Stačí o sud zavadiť a vybuchne aj s tými okolo. Prejdi na druhý koniec mesta. Za poškodené domy strácaš body, a keď jediný dom spadne, misia končí. Nepriatelia tu nie sú, nemajú odvahu.",
+    data_minove_pole_popis: "Sídlisko, 11 blokov z juhu na sever, v troch úsekoch plné sudov. Prejdi na druhý koniec mesta. Za poškodené domy strácaš body, a keď jediný dom spadne, misia končí. Nepriatelia tu nie sú, nemajú odvahu.",
     data_neznamy_mech: "NEZNÁMY",
     data_len_rakety: ": tam idú len rakety (LRM, SRM)",
     data_nejde_na: " nejde na ",

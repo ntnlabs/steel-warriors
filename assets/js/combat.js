@@ -870,7 +870,10 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
     ramFrom.x = e.x + Math.sin(e.heading + (e.torsoAng || 0)); ramFrom.z = e.z + Math.cos(e.heading + (e.torsoAng || 0));
   }
   var srcX = ramFrom ? ramFrom.x : G.px, srcZ = ramFrom ? ramFrom.z : G.pz;
-  if (!bySky) enemyCombat(e, true); /* zásah prezradí strelca aj spoza senzora: obeť pozná polohu, odkiaľ paľba prišla */
+  /* zásah prezradí strelca aj spoza senzora: obeť pozná polohu, odkiaľ paľba
+     prišla. Hliadka, ktorá zakopla o sud, tým hráča nenašla. */
+  var tripped = ramFrom && ramFrom.boom && ramFrom.enemy && ramFrom.enemy.state !== "combat";
+  if (!bySky && !tripped) enemyCombat(e, true);
   if (!bySky) G.enemies.forEach(function (o) {
     var allyD = Math.hypot(o.x - e.x, o.z - e.z);
     if (o !== e && !o.fallen && allyD < 260) {
@@ -1267,6 +1270,28 @@ function applyRamDamage(victim, attacker, dmg, point) {
       victim.e.chargeT = 0; /* náraz charge spotreboval */
     }
   }
+}
+/* Kto o výbušný sud zavadí, ten ho odpáli: ty aj nepriateľ rovnako. */
+function kegReach(scale) { return 1.4 * scale + 0.5; } /* noha + polomer suda */
+function kickKegs() {
+  if (!G || G.over) return;
+  var kegs = props.filter(function (p) { return BOOMS[p.kind]; });
+  if (!kegs.length) return;
+  function step(x, z, scale, by) {
+    kegs.forEach(function (p) { /* predošlý výbuch ho už mohol odstrániť */
+      if (props.indexOf(p) < 0) return;
+      var at = p.mesh.position;
+      if (Math.hypot(at.x - x, at.z - z) < kegReach(scale)) explode(p, by);
+    });
+  }
+  step(G.px, G.pz, G.mech.scale, null);
+  G.enemies.slice().forEach(function (e) { if (!e.dead) step(e.x, e.z, e.esc, e); });
+}
+/* tam, kde sa objaví nepriateľ, sud nestojí, inak by si hneď vybuchol pod nohami */
+function clearKegs(x, z, scale) {
+  props.slice().forEach(function (p) {
+    if (BOOMS[p.kind] && Math.hypot(p.mesh.position.x - x, p.mesh.position.z - z) < kegReach(scale) + 1.5) removeProp(p);
+  });
 }
 var ramBidSeq = 0;
 function updateMechCollisions(dt) {

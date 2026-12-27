@@ -56,6 +56,7 @@ function spawnEnemy(x, z, alerted, opts) {
   def.mounts.forEach(function (m, i) {
     if (load.keys[i]) loadMap[m.id] = load.keys[i];
   });
+  clearKegs(x, z, esc);
   BUILD_LITE = true;
   var refs = buildMech(def, loadMap, true);
   BUILD_LITE = false;

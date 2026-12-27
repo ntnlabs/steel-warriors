@@ -3,26 +3,17 @@
    Misia MÍNOVÉ POLE: prejsť mestom, ktorého ulice sú plné sudov.
    Klasický skript (globálny rozsah), poradie načítania určuje index.html.
 
-   Len v tejto misii sud vybuchne, keď oň mech zavadí, a aj červený
-   ničí domy. Poškodený dom stojí body, zrútený dom je koniec misie.
+   Len v tejto misii ničí domy aj červený sud. Poškodený dom stojí body, zrútený dom je koniec misie.
    Zamínované sú rady blokov MAP.mined, medzi nimi je voľno.
    ============================================================ */
 "use strict";
-var MINE_TOUCH = 0.5;   /* polomer suda pri zavadení */
 var MINE_HOUSE = 28;    /* červený sud ubere domu pri stene, na dosah výbuchu nič (dom má 130) */
 var MINE_SPARE = 0.4;   /* rezerva po oboch stranách zaručenej cesty */
 
 function spawnMinefield() { cityGoal(); }
 function updateMinefield() {
-  mineTouch(G.px, G.pz, G.mech.scale);
   waveFlag(G.special.flag);
   if (!G.over && G.pz > cityEnd()) gameOver(true);
-}
-function mineTouch(x, z, scale) {
-  var r = 1.4 * scale + MINE_TOUCH;
-  props.slice().forEach(function (p) {
-    if (BOOMS[p.kind] && props.indexOf(p) >= 0 && Math.hypot(p.mesh.position.x - x, p.mesh.position.z - z) < r) explode(p);
-  });
 }
 
 /* ---------- kladenie sudov ---------- */
@@ -75,7 +66,7 @@ function layMines(barrel) {
 function clearMinePath(mines) {
   var c = MAP.city, big = 0, hx = c.cols * 12 + 3, z0 = c.z - c.rows * 12 - 3;
   MECHS.forEach(function (m) { big = Math.max(big, m.scale); });
-  var reach = 1.4 * big + MINE_TOUCH + MINE_SPARE, w = Math.round(hx * 2) + 1, h = c.rows * 24 + 7;
+  var reach = kegReach(big) + MINE_SPARE, w = Math.round(hx * 2) + 1, h = c.rows * 24 + 7;
   var hits = new Uint8Array(w * h), cost = new Int32Array(w * h).fill(1e9), from = new Int32Array(w * h).fill(-1);
   function at(i) { return [c.x - hx + i % w, z0 + Math.floor(i / w)]; }
   mines.forEach(function (m) {
