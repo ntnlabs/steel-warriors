@@ -209,9 +209,43 @@ function modelPartMat(p, mats, base) {
   if (!mats[key]) { base[key] = m; mats[key] = cloneMatShared(m, m.name); }
   return mats[key];
 }
+/* OBRYS: nesvietiace diely jedného kĺbu v jednom kuse. Do obrazu nejde
+   (layerMask 0), hádže za ne tieň a zakrýva žiaru (culling.js), kde na
+   farbe nezáleží. Namiesto šiestich kreslení je tak jedno. */
+function outlineOf(parts) {
+  if (parts.outline !== undefined) return parts.outline;
+  var dull = parts.filter(function (p) {
+    var m = p.mesh.material, e = m.emissiveColor;
+    return !MODEL_FLAT[p.num] && !m.emissiveTexture && !(e && e.r + e.g + e.b > 0) && p.num !== "07" && p.num !== "12" && p.num !== "W8";
+  });
+  if (dull.length < 2) return parts.outline = null;
+  var vd = new B.VertexData();
+  vd.positions = []; vd.normals = []; vd.indices = [];
+  dull.forEach(function (p) {
+    var from = vd.positions.length / 3;
+    p.dull = true;
+    [["positions", "position"], ["normals", "normal"]].forEach(function (k) {
+      var src = p.mesh.getVerticesData(k[1]);
+      for (var i = 0; i < src.length; i++) vd[k[0]].push(src[i]);
+    });
+    p.mesh.getIndices().forEach(function (i) { vd.indices.push(from + i); });
+  });
+  var out = new B.Mesh("outline", scene);
+  vd.applyToMesh(out);
+  out.material = dull[0].mesh.material; /* kvôli strane trojuholníkov */
+  out.layerMask = 0; out.isPickable = false; out.setEnabled(false);
+  return parts.outline = out;
+}
 /* Zavesí kópie dielov na uzol mecha. Volá sa s nastaveným BUILD_CTX,
    vráti zavesené kópie. */
 function hangModelParts(parts, parent, mats, base) {
+  var whole = outlineOf(parts);
+  if (whole) {
+    whole = whole.clone("outline", parent, true);
+    whole.metadata = null; whole.isOutline = true;
+    whole.setEnabled(true);
+    reg(whole, true, false, false);
+  }
   return parts.map(function (p) {
     var flat = !!MODEL_FLAT[p.num];
     var m = p.mesh.clone(p.mesh.name, parent, true);
@@ -219,7 +253,8 @@ function hangModelParts(parts, parent, mats, base) {
     m.material = modelPartMat(p, mats, base);
     m.setEnabled(true);
     m.isPickable = !flat;
-    reg(m, !flat, true, false);
+    m.outlined = !!p.dull;
+    reg(m, !flat && !p.dull, true, false);
     return m;
   });
 }

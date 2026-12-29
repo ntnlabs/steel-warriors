@@ -152,7 +152,13 @@ function mouseFireUp(e){
   if(e.button===0)G.firing=false;
   if(e.button===2)G.firing2=false;
 }
-addEventListener("pointermove",function(e){ if(e.pointerType==="touch")return; sawPointerMouse=true; mouseAim(e); });
+/* Kým je jedno tlačidlo dole, prehliadač ďalšie neohlási cez pointerdown a
+   pointerup, ale ako pohyb s číslom tlačidla (inak má -1). Bez toho by pri
+   držanom ľavom pravé nestrieľalo. */
+var BUTTON_BIT=[1,4,2];
+addEventListener("pointermove",function(e){ if(e.pointerType==="touch")return; sawPointerMouse=true;
+  if(e.button>=0){ if(e.buttons&BUTTON_BIT[e.button])mouseFireDown(e); else mouseFireUp(e); }
+  mouseAim(e); });
 addEventListener("pointerdown",function(e){ if(e.pointerType==="touch")return; sawPointerMouse=true; mouseFireDown(e); });
 addEventListener("pointerup",function(e){ if(e.pointerType==="touch")return; mouseFireUp(e); });
 addEventListener("pointercancel",function(){ if(G){G.firing=false;G.firing2=false;} zoomSrc.wheel=false; resetMouseLast(); });
@@ -422,7 +428,7 @@ function bindFireHold(id,prop){
   function off(){ if(G)G[prop]=false; el.classList.remove("held"); }
   el.addEventListener("touchend",off); el.addEventListener("touchcancel",off);
   el.addEventListener("mousedown",function(){ if(G)G[prop]=true; el.classList.add("held"); });
-  addEventListener("mouseup",off);
+  addEventListener("mouseup",function(){ if(el.classList.contains("held"))off(); }) /* nie pri pustení myši nad hrou, tam pravé drží ďalej */;
 }
 bindFireHold("fire2Btn","firing2");
 bindFireHold("alphaBtn","alphaFire");
