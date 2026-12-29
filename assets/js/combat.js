@@ -349,8 +349,8 @@ function fireWeapon(idx) {
   var ownPan = slotSide(idx) === "ra" ? 0.3 : -0.3;
   if (key === "laser") {
     sndWeapon("laser", null, G.upg[idx], { pan: ownPan });
-    var hit = pickShootable(from, dir, range);
-    var end = hit ? hit.pickedPoint : from.add(dir.scale(range));
+    var beam = fireBeam(from, dir, range), hit = beam.hit;
+    dmg *= beam.power;
     if (hit) {
       var meta = hit.pickedMesh.metadata || {};
       if (meta.enemyRef) damageEnemy(meta.enemyRef, dmg, hit.pickedPoint, null, "laser", meta);
@@ -359,7 +359,7 @@ function fireWeapon(idx) {
       else if (meta.prop) propDamage(meta.prop, dmg, dir, hit.pickedPoint);
       else explodeFx(hit.pickedPoint.x, hit.pickedPoint.y, hit.pickedPoint.z, .5, false);
     }
-    spawnTracer(from, end, ensureTracerMats().laser, 0.05, 0.15);
+    drawBeam(beam, ensureTracerMats().laser, 0.05);
     burst(from, 8, new B.Color4(1, 0.3, 0.18, 1), new B.Color4(1, 0.45, 0.12, 1), 3, 0.5, 0.16, 0);
   } else if (key === "ppc") { sndWeapon("ppc", null, G.upg[idx], { pan: ownPan }); spawnProjectile("ppc", from, dir, dmg, false, G.upg[idx]); }
   else if (key === "ac10") { sndWeapon("ac10", null, G.upg[idx], { pan: ownPan }); spawnProjectile("ac", from, dir, dmg, false, G.upg[idx]); }
@@ -457,6 +457,7 @@ function spawnProjectile(kind, from, dir, dmg, fromEnemy, level, attacker, reach
   var minR = def.minRange || 0;
   projectiles.push({ mesh: grp, vel: dir.scale(def.speed * Math.sqrt(reach)), dmg: dmg, dmg0: dmg,
     fromEnemy: fromEnemy, kind: kind, range: def.range * reach,
+    speed0: def.speed * Math.sqrt(reach), wet: kind !== "ppc" && underWater(from),
     grav: def.arc ? GRAV : 0, t: 0, trailT: 0, minRange: minR, traveled: 0,
     armed: minR <= 0, ox: from.x, oz: from.z, level: level || 0,
     attacker: attacker || null }); /* kto strieľal — pre životné štatistiky pilota */
@@ -491,7 +492,7 @@ function updateProjectiles(dt) {
     var p = projectiles[pi];
     p.t += dt;
     p.trailT -= dt;
-    if (p.trailT <= 0 && (p.kind === "missile" || p.kind === "srm" || p.kind === "ppc")) {
+    if (p.trailT <= 0 && !p.wet && (p.kind === "missile" || p.kind === "srm" || p.kind === "ppc")) {
       p.trailT = p.kind === "ppc" ? .05 : .07;
       var isPpc = p.kind === "ppc";
       burst(p.mesh.position.clone(), isPpc ? 3 : 4,
@@ -499,15 +500,18 @@ function updateProjectiles(dt) {
         new B.Color4(0.5, 0.47, 0.43, 0.4), 0.55, isPpc ? 0.7 : 0.6,
         isPpc ? 0.3 : 0.7, 0.7, isPpc ? undefined : "standard");
     }
+    var swims = p.wet && isRocketKey(p.kind === "missile" ? "lrm" : p.kind), grav = swims ? 0 : p.grav;
+    var spent = swims && swimRocket(p, dt);
     /* stred kroku: oblúk je rovnaký pri každom FPS */
-    p.vel.y -= p.grav * dt / 2;
+    p.vel.y -= grav * dt / 2;
     var speed = p.vel.length(), frameLen = speed * dt;
     if (speed > 0.01) p.mesh.lookAt(p.mesh.position.add(p.vel));
     collectProjNear(p, frameLen);
     var steps = Math.max(1, Math.ceil(frameLen / PROJ_STEP));
-    var move = p.vel.scale(dt / steps), hit = false;
+    var hit = spent;
     for (var si = 0; si < steps && !hit; si++) {
-      p.mesh.position.addInPlace(move);
+      p.mesh.position.addInPlace(p.vel.scale(dt / steps)); /* voda ju brzdí aj uprostred snímku */
+      if (deepRiver() && shotInWater(p, frameLen / steps)) { hit = true; break; }
       if (p.minRange) {
         p.traveled += frameLen / steps;
         if (!p.armed && p.traveled >= p.minRange) p.armed = true;
@@ -515,12 +519,12 @@ function updateProjectiles(dt) {
       hit = onMap(p.mesh.position.x, p.mesh.position.z) ? projectileHit(p)
         : p.mesh.position.y < 0; /* zapadla za okrajové hory */
     }
-    p.vel.y -= p.grav * dt / 2;
+    p.vel.y -= grav * dt / 2;
     var pp = p.mesh.position, power = rangePower(p, Math.hypot(pp.x - p.ox, pp.z - p.oz));
     p.dmg = p.dmg0 * power;
     if (p.kind === "ppc") p.mesh.scaling.setAll(power);
     if (hit && p.armed && (p.kind === "missile" || p.kind === "srm")) blastTrees(pp, p.dmg, !p.fromEnemy);
-    if (hit || !power || Math.hypot(pp.x - G.px, pp.z - G.pz) > camera.maxZ) {
+    if (hit || !power || Math.hypot(pp.x - G.px, pp.z - G.pz) > VIEW_FAR) {
       p.mesh.dispose(false, false); /* materiály projektilov sú zdieľané z cache */
       projectiles.splice(pi, 1);
     }

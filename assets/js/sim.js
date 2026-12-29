@@ -215,6 +215,7 @@ function updateSky() {
     MAT.lampAmber.emissiveColor = B.Color3.FromHexString("#ffb340")
       .scale(0.35 + night * 2.2);
   }
+  if (deep.on) soakSky();
   document.getElementById("clockTxt").textContent = fmtHour(h);
   document.getElementById("phaseTxt").textContent =
     phaseName(h) + (G.timePaused ? " · ⏸" : " · ×" + G.timeSpeed);
@@ -373,6 +374,7 @@ function emitterRates(ref, part, pct) {
   var slot = ensureEmitters(ref, part);
   if (!slot) return;
   var dmg = clamp(1 - pct, 0, 1);
+  if (ref.sunk) pct = 1; /* pod vodou nehorí, len bublá (deep.js) */
   if (slot.smoke) slot.smoke.emitRate = pct < 0.62 ? (0.62 - pct) * 90 : 0;
   if (slot.fire) slot.fire.emitRate = pct < 0.34 ? (0.34 - pct) * 160 : 0;
 }
@@ -398,8 +400,8 @@ function stopSkidAt(o, px, pz) {
   var p = Math.hypot(px, pz), into = p ? (o.velX * px + o.velZ * pz) / p : 0;
   if (o.skid && into < 0) { o.velX -= into * px / p; o.velZ -= into * pz / p; }
 }
-function skidSpray(o, x, y, z, dt) {
-  if (o.skid > 1 && Math.random() < dt * 9) spawnDust(x, y, z, "water", 2, 0.8);
+function skidSpray(o, x, z, dt) {
+  if (o.skid > 1 && Math.random() < dt * 9) spawnDust(x, splashY(o, x, z), z, o.sunk ? "silt" : "water", 2, 0.8);
 }
 function updatePlayer(dt) {
   var k = G.keys, mechDef = G.mech;
@@ -532,7 +534,7 @@ function updatePlayer(dt) {
   if (pace > 0.5) stompCars(G.px, G.pz, 1.4 * mechDef.scale);
   groundH = terrainH(G.px, G.pz);
   inWater = isWater(G.px, G.pz); G.inWater = inWater;
-  skidSpray(G, G.px, inWater ? WATER_Y : groundH, G.pz, dt);
+  skidSpray(G, G.px, G.pz, dt);
 
   /* chôdza + presľapovanie pri točení na mieste (A/D, joystick, WW):
      nohy sa hýbu a kroky znejú aj bez jazdy dopredu */
@@ -543,9 +545,8 @@ function updatePlayer(dt) {
   if (footfall(playerRefs) && gaitSpeed > 1.2) {
     var runAmt = clamp((Math.abs(G.speed) / Math.max(1, mechDef.speed * 0.25) - 1) / 0.5, 0, 1);
     sndStep(Math.min(1, Math.abs(gaitSpeed) / 8), inWater, runAmt);
-    var bio = biomeAt(G.px, G.pz, groundH);
-    spawnDust(G.px, inWater ? WATER_Y : groundH, G.pz, inWater ? "water" : bio, 3, 1.2);
-    if (inWater && waterMesh) {
+    spawnDust(G.px, splashY(G, G.px, G.pz), G.pz, splashKind(G, G.px, G.pz), 3, 1.2);
+    if (inWater && waterMesh && !G.sunk) {
       var ripple = B.MeshBuilder.CreateTorus("ripple",
         { diameter: 2.2, thickness: 0.07, tessellation: 28 }, scene);
       ripple.position.set(G.px, 0.84, G.pz);
@@ -670,7 +671,7 @@ function enemyUsableWeapons(e, dist) {
     if (!wd) return false;
     if (dist > w.range) return false;
     if (wd.minRange && dist < wd.minRange + 4) return false;
-    return true;
+    return waterLets(e, w);
   });
 }
 /* TEPLO NEPRIATEĽA — rovnaké peklo ako hráč: rovnaké prahy (para od
@@ -788,6 +789,7 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
    krátka zbraň (guľomet/SRM), musí prísť bližšie — inak by čakal mimo
    vlastného dostrelu. */
 function enemyPreferredRange(e) {
+  if (e.sunk || G.sunk) return -6; /* cez vodu ďaleko nič nedoletí: ide až na 12 m */
   var alive = e.weapons.filter(function (w) {
     return enemyWeaponReady(w) && WEAPONS[w.key];
   });
@@ -919,7 +921,8 @@ function enemyFire(e, dist) {
        mecha — zóna aj strana sa odvodia z neho; lúč nad hlavou minie */
     var impact = from.add(dir.scale(Math.max(0, along)));
     var topY = playerBodyPoint(7.7, 0).y;
-    if (!blocked && perp < 3.2 && impact.y < topY && Math.random() < pHit) {
+    var wet = wetBeam(from, impact);
+    if (!blocked && perp < 3.2 && impact.y < topY && Math.random() < pHit * wet.aim) {
       var mh = mechHit(playerRef, from, dir, along + 8);
       if (mh) impact = mh.point;
       var psc = (G.mech && G.mech.scale) || 1;
@@ -931,7 +934,7 @@ function enemyFire(e, dist) {
       }
       var pgy = terrainH(G.px, G.pz);
       impact.y = clamp(impact.y, pgy + 0.35, topY);
-      damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4),
+      damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4) * wet.power,
         e.x, e.z, "laser", wp.level || 0, impact, e, false, mh && mh.meta);
       end = impact; struck = null;
     } else if (end) sndNearImpact(end, "laser");
@@ -997,7 +1000,7 @@ function updateFallenFight(e, dt) {
       {
         var mhF = mechHit(playerRef, from, dir, dist + 12);
         if (mhF) end = mhF.point;
-        damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4),
+        damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4) * wetBeam(from, end).power,
           e.x, e.z, "laser", wp.level || 0, end, e, false, mhF && mhF.meta);
       }
       spawnTracer(from, end, ensureTracerMats().laserEnemy, 0.045, 0.15);
@@ -1165,7 +1168,8 @@ function updateEnemies(dt) {
         : (nightFactor() > 0.55 ? 85 : 165);
       if (playerLightsOn() && nightFactor() > 0.3) visualRange = Math.max(visualRange, 300);
       if (recentShot) visualRange = Math.max(visualRange, e.state === "alert" ? 335 : 300);
-      visualRange *= (1 - 0.25 * (G.crouchAmt || 0)) * weatherMul(e.def, "sight");
+      visualRange *= (1 - 0.25 * (G.crouchAmt || 0)) * weatherMul(e.def, "sight")
+        * (G.sunk ? 0.2 : 1); /* v kalnej vode ho nevidno */
       var torsoYawV = e.heading + (e.torsoAng || 0);
       var facing = dist > 0.01
         ? (dx * Math.sin(torsoYawV) + dz * Math.cos(torsoYawV)) / dist : 1;
@@ -1394,7 +1398,7 @@ function updateEnemies(dt) {
       enemyFire(e, dist);
     /* transform + animácia; vo vode brodí ako hráč (mechBaseY) */
     var gy = footY(e);
-    skidSpray(e, e.x, isWater(e.x, e.z) ? WATER_Y : terrainH(e.x, e.z), e.z, dt);
+    skidSpray(e, e.x, e.z, dt);
     e.refs.pivot.position.set(e.x, gy, e.z);
     e.refs.root.rotation.y = e.heading;
     e.refs.root.rotation.x = -Math.atan(clamp(
@@ -1411,16 +1415,13 @@ function updateEnemies(dt) {
     });
     emitterRates(e.ref, "torso", hpF);
     if (Math.abs(mv) > 4 && Math.random() < dt * 1.6) {
-      var eGround = terrainH(e.x, e.z);
-      var eWater = isWater(e.x, e.z);
-      spawnDust(e.x, eWater ? WATER_Y : eGround, e.z,
-        eWater ? "water" : biomeAt(e.x, e.z, eGround), 2, 1);
+      spawnDust(e.x, splashY(e, e.x, e.z), e.z, splashKind(e, e.x, e.z), 2, 1);
     }
   }
 }
 
 /* ---------- kamery ---------- */
-var camPos = new B.Vector3(0, 10, -150), camTarget = new B.Vector3(0, 4, -120);
+var camPos = new B.Vector3(0, 10, -150), camTarget = new B.Vector3(0, 4, -120), camSunk = false;
 function updateCamera(dt) {
   /* výška mecha, nie dna: vo vode mech brodí (mechBaseY), kamera aj
      pohľad sa držia jeho trupu, nie 6 m hlbokého dna jazera */
@@ -1508,10 +1509,15 @@ function updateCamera(dt) {
     baseY + (4.9 - playerRefs.crouchDrop * (G.crouchAmt || 0)) * scale, G.pz);
   desired = pivot.add(right.scale(side)).subtract(dir.scale(dist));
   desired.y += lift;
-  /* kamera sa neponorí do terénu, vody ani budovy za mechom */
-  var minY = terrainH(desired.x, desired.z) + 1.6;
-  if (G.inWater) minY = Math.max(minY, WATER_Y + 0.6);
-  if (desired.y < minY) desired.y = minY;
+  /* kamera sa neponorí do terénu, vody ani budovy za mechom; k mechovi
+     celému pod hladinou ide za ním */
+  if (!!G.sunk !== !!camSunk) { camSunk = G.sunk; G.camSnap = true; }
+  if (G.sunk) desired = deepCam(pivot, desired);
+  else {
+    var minY = terrainH(desired.x, desired.z) + 1.6;
+    if (G.inWater) minY = Math.max(minY, WATER_Y + 0.6);
+    if (desired.y < minY) desired.y = minY;
+  }
   for (var ci = 0; ci < 8 && pointInBuilding(desired.x, desired.y, desired.z, 0.4); ci++)
     desired = pivot.add(desired.subtract(pivot).scale(0.82));
   if (G.camSnap) { camPos.copyFrom(desired); G.camSnap = false; }

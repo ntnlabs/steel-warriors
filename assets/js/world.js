@@ -353,7 +353,7 @@ function buildWorld() {
       " gl_Position = worldViewProjection * vec4(position,1.0); }",
     fragmentSource: "precision highp float; varying vec3 vW; varying vec3 vN;" +
       "uniform float time; uniform vec3 sunDir; uniform vec3 sunCol; uniform vec3 deep; uniform vec3 skyCol; uniform vec3 cameraPosition;" +
-      "uniform vec3 hazeCol; uniform float hazeDensity; uniform float rain; uniform float alpha;" +
+      "uniform vec3 hazeCol; uniform float hazeDensity; uniform float rain; uniform float alpha; uniform vec4 sunk[4];" +
       /* kruhy po kvapkách: v každom štvorci siete sa rozbieha jeden, zakaždým inde */
       "float drops(vec2 g){ vec2 c = floor(g); float h = fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);" +
       " float age = time * 1.3 + h, t = fract(age), r = fract(h * 57.3 + floor(age) * 0.618);" +
@@ -366,6 +366,15 @@ function buildWorld() {
       " cos(vW.z*0.62 + time*1.3) + sin(vW.x*0.47 - time*0.9) + cos((vW.x-vW.z)*0.3 - time*0.6));" +
       " vec3 n = normalize(vN + rip * 0.05);" +
       " vec3 viewDir = normalize(cameraPosition - vW);" +
+      " float haze = distance(cameraPosition, vW) * hazeDensity;" +
+      /* zospodu: v kruhu nad hlavou svet nad hladinou, okolo neho len odraz hĺbky */
+      " if (cameraPosition.y < vW.y) {" +
+      "  vec3 m = normalize(vec3(rip.x * 0.045, 1.0, rip.z * 0.045)); float up = max(dot(m, -viewDir), 0.0);" +
+      "  float open = smoothstep(0.62, 0.74, up);" +
+      "  vec3 through = skyCol * vec3(0.55, 0.95, 0.95) * (0.35 + 0.75 * up) + sunCol * vec3(0.7, 1.0, 0.9)" +
+      "   * (0.9 * pow(max(dot(refract(-viewDir, -m, 1.33), normalize(sunDir)), 0.0), 60.0) + 0.10);" +
+      "  vec3 c = mix(hazeCol * (0.75 + 0.5 * m.x * 8.0), through, open) + skyCol * 0.25 * smoothstep(0.05, 0.0, abs(up - 0.68));" +
+      "  gl_FragColor = vec4(mix(hazeCol, c, exp(-haze * haze)), mix(0.98, 0.8, open)); return; }" +
       " float fres = pow(1.0 - max(dot(n, viewDir), 0.0), 3.0);" +
       " vec3 col = mix(deep, skyCol, 0.12 + 0.45 * fres);" +
       /* disk jazera má normálu nadol — odlesk slnka a mesiaca ju potrebuje nahor */
@@ -376,16 +385,21 @@ function buildWorld() {
       " if (rain > 0.0) col += (skyCol + 0.04) * (drops(vW.xz * 0.8) + drops(vW.zx * 1.2 + 3.7))" +
       " * 0.45 * exp(-distance(cameraPosition, vW) * 0.02);" +
       /* opar rovnako, ako ho PBR materiály rátajú na teréne okolo */
-      " float h = distance(cameraPosition, vW) * hazeDensity;" +
-      " col = mix(hazeCol, col, pow(exp(-h * h), 2.2));" +
-      " gl_FragColor = vec4(col, alpha); }"
+      " col = mix(hazeCol, col, pow(exp(-haze * haze), 2.2));" +
+      /* mech v hlbokej vode: čím dlhšia cesta vodou k nemu, tým menej ho vidno */
+      " float a = alpha;" +
+      " for (int i = 0; i < 4; i++) if (sunk[i].w > 0.0) {" +
+      "  float far = dot(vW - sunk[i].xyz, viewDir), off = distance(vW - viewDir * far, sunk[i].xyz);" +
+      "  if (far > 0.0) a = max(a, mix(alpha, 1.0, (1.0 - exp(-far * 0.22)) * smoothstep(sunk[i].w * 1.7, sunk[i].w * 0.7, off))); }" +
+      " gl_FragColor = vec4(col, a); }"
   }, { attributes: ["position", "normal"],
-       uniforms: ["worldViewProjection", "world", "time", "sunDir", "sunCol", "deep", "skyCol", "cameraPosition", "hazeCol", "hazeDensity", "rain", "alpha"],
+       uniforms: ["worldViewProjection", "world", "time", "sunDir", "sunCol", "deep", "skyCol", "cameraPosition", "hazeCol", "hazeDensity", "rain", "alpha", "sunk"],
        needAlphaBlending: true });
   waterMat.backFaceCulling = false;
   ownWorldMat(waterMat);
   waterMat.setFloat("time", 0);
   waterMat.setFloat("alpha", MAP.plan ? 0.62 : 0.88);
+  waterMat.setArray4("sunk", new Array(16).fill(0));
   waterMesh = river ? B.MeshBuilder.CreatePlane("lake", { size: 2 }, scene)
     : B.MeshBuilder.CreateDisc("lake", { radius: 1, tessellation: 64 }, scene);
   waterMesh.scaling.set(river ? MAP.w / 2 + 260 : MAP.lake.rx, MAP.lake.rz + (river ? 0.6 : 0), 1);
@@ -910,7 +924,8 @@ function explodeFx(x, y, z, power, smoke, size) {
   ball(1.1 * power, new B.Color3(1, 0.72, 0.42), 0.3, 0.52, "shock");
   burst(pos, Math.round(46 * power), new B.Color4(1, 0.74, 0.3, 1),
     new B.Color4(1, 0.36, 0.1, 1), 8 * power, 0.8, 0.65, -4);
-  if (smoke || power > 1.2)
+  if (underWater(pos)) deepBlast(pos, power);
+  else if (smoke || power > 1.2)
     burst(pos, Math.round(30 * power), new B.Color4(0.34, 0.3, 0.26, 0.72),
       new B.Color4(0.16, 0.14, 0.12, 0.65), 3.6, 1.9, 1.9, 1.6, "standard");
   flash.position.copyFrom(pos);
@@ -966,6 +981,7 @@ function makeGroundDisc(x, z, r, mat, depress) {
   return mesh;
 }
 function addCrater(x, z, r) {
+  if (deepRiver() && isWater(x, z)) return;
   if (!G || (G.decks && G.deckNear[deckKey(x, z)] && deckEdges(x, z, r) + onDeck(x, z))) return; /* do plošiny jamu nespraví */
   if (G.craters.length > 60) { var old = G.craters.shift(); disposeEffectMesh(old); }
   /* deformácia terénu (a ulíc na ňom) v okolí krátera */
@@ -992,14 +1008,15 @@ function addCrater(x, z, r) {
   G.craters.push(c);
 }
 function spawnDust(x, y, z, bio, count, spread) {
-  if (G.weather.wet > 0.3 && bio !== "snow") bio = "water"; /* mokrá zem nepráši, špliecha */
+  if (G.weather.wet > 0.3 && bio !== "snow" && bio !== "silt") bio = "water"; /* mokrá zem nepráši, špliecha */
   var col = bio === "water" ? new B.Color4(0.75, 0.9, 0.95, 0.9)
     : bio === "snow" ? new B.Color4(0.92, 0.95, 0.98, 0.85)
+    : bio === "silt" ? new B.Color4(0.34, 0.4, 0.34, 0.7) /* zvírené dno */
     : bio === "sand" || bio === "dry" ? new B.Color4(0.85, 0.72, 0.48, 0.8)
     : new B.Color4(0.62, 0.52, 0.4, 0.8);
   burst(new B.Vector3(x, y + .3, z), count * 5, col,
     new B.Color4(col.r * .7, col.g * .7, col.b * .7, 0.6),
-    1.6 * (spread || 1), 0.85, 0.9, bio === "water" ? -7 : -2.5, "standard");
+    1.6 * (spread || 1), bio === "silt" ? 2.4 : 0.85, bio === "silt" ? 1.5 : 0.9, bio === "water" ? -7 : bio === "silt" ? -0.15 : -2.5, "standard");
 }
 function showHitmarker(kind) {
   var hm = document.getElementById("hitmarker");
@@ -1276,6 +1293,7 @@ function collapseBuilding(d) {
   addCrater(d.x, d.z, d.radius * 1.2);
 }
 function cleanupWorld() {
+  dryOff();
   clearForest();
   props.forEach(function (p) { if (p.agg) p.agg.dispose(); });
   props = [];

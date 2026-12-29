@@ -49,6 +49,7 @@ var MODEL_VER = (/\?.*/.exec((document.currentScript || {}).src || "") || [""])[
    pose: postoj nôh, ak je iný než v build: uhol bedra a kolena v rad
    (záporné koleno = ohýba sa dozadu ako u vtáka), foot = špička / 1,3.
    vents: pravý výduch v trupe a smer, kam fúka paru (ľavý je zrkadlovo).
+   steamTop: v kabíne syčí para zo stropu dole, nie spod dosky.
    pods: úchyt zbrane na pravom pleci v trupe (ľavý je zrkadlovo).
    top: kabína je zapustená v trupe a mech končí až nad ňou, v tejto výške
    trupu. Hlava je potom pre zásahy len kabína sama a nesklápa sa */
@@ -57,8 +58,8 @@ var MODEL_MECHS = {
   locust: { vents: [0.5, 2.36, -1.95, 0.1, 0.25, -1],
     pose: { hip: 0.557, knee: -1.168, foot: 0.89 } },
   jenner: { antenna: [-0.25, 2.76, -0.48], vents: [0.92, 1.5, -0.75, 0.8, 0.15, -0.6] },
-  battlemaster: { antenna: [-0.29, 3.04, -0.48], vents: [0.82, 1.5, -1.65, 0.1, 0.1, -1] },
-  catapult: { antenna: [0, 2.86, -0.78], vents: [0.7, 1.5, -1.55, 0.1, 0.1, -1], pods: [0.796, 3.836, -0.15], top: 4.5,
+  battlemaster: { antenna: [-0.29, 3.04, -0.48], vents: [0.82, 1.5, -1.65, 0.1, 0.1, -1], steamTop: true },
+  catapult: { antenna: [0, 2.86, -0.78], vents: [0.7, 1.5, -1.55, 0.1, 0.1, -1], steamTop: true, pods: [0.796, 3.836, -0.15], top: 4.5,
     pose: { hip: 0.454, knee: -1.012, foot: 0.815 } }
 };
 var MODEL_WEAPONS = ["ac10", "laser", "srm", "lrm", "ppc", "mg"];

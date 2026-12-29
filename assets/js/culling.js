@@ -87,7 +87,11 @@ scene.getActiveMeshCandidates = function () { hideUnseen(); return seenMeshes; }
 /* Žiara: z nepriateľa sa kreslia svietiace diely, ostatné nahradí obrys. */
 function glowList(layer, list, count) {
   var out = [], i, m;
-  for (i = 0; i < count; i++) { m = list[i]; if (!(m.outlined && m.ofMech) && !m.nearTree) out.push(m); }
+  for (i = 0; i < count; i++) {
+    m = list[i];
+    if (deep.on && B.Vector3.Distance(m.getBoundingInfo().boundingSphere.centerWorld, camera.position) > 34) continue; /* cez vodu ďaleké neóny nevidno */
+    if (!(m.outlined && m.ofMech) && !m.nearTree) out.push(m);
+  }
   Object.keys(forest.batches).forEach(function (id) {
     var b = forest.batches[id];
     if (b.kind === "glow" && b.n) out.push(b.mesh);

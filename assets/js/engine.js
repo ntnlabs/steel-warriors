@@ -31,7 +31,8 @@ scene.fogColor = new B.Color3(0.48, 0.30, 0.20);
 scene.ambientColor = new B.Color3(0.44, 0.40, 0.36);
 
 var camera = new B.FreeCamera("cam", new B.Vector3(0, 6.8, -18.5), scene);
-camera.minZ = 0.08; camera.maxZ = 1500; camera.fov = 1.08;
+var VIEW_FAR = 1500;
+camera.minZ = 0.08; camera.maxZ = VIEW_FAR; camera.fov = 1.08;
 scene.activeCamera = camera;
 
 /* ---------- environment reflections (procedural sunset) ---------- */

@@ -18,7 +18,7 @@
    hydraulické vrčanie s analógovou krivkou: hlasitosť aj výška
    plynule sledujú rýchlosť otáčania, s nábehom a doznievaním —
    žiadne digitálne zapínanie/vypínanie ani bzučanie. */
-var AC = null, masterGain = null, noiseBuf = null, servoNodes = null;
+var AC = null, masterGain = null, noiseBuf = null, servoNodes = null, muffler = null;
 var sndMuted = false, sndErr = "";
 var sfxBus = null, verbIn = null, SND = null, SR = 48000;
 
@@ -109,7 +109,10 @@ function audio() {
       hp.type = "highpass"; hp.frequency.value = 16; hp.Q.value = 0.5;
       hp.connect(shelf);
       masterGain = AC.createGain(); masterGain.gain.value = sndMuted ? 0 : 1.12;
-      masterGain.connect(hp);
+      muffler = AC.createBiquadFilter(); /* pod vodou tlmí všetko (deep.js) */
+      muffler.type = "lowpass"; muffler.frequency.value = AC.sampleRate / 2;
+      masterGain.connect(muffler); muffler.connect(hp);
+      muffleSound(deep.on);
       sfxBus = AC.createGain(); sfxBus.gain.value = 1;
       sfxBus.connect(masterGain);
       /* konvolučný reverb: generovaná impulzná odozva krajiny.

@@ -802,7 +802,7 @@ function terrainH(x,z){
     if(dCity<20){ var t=Math.min(1,Math.max(0,(20-dCity)/20));
       h=h*(1-t)+(m.city.flat!=null?m.city.flat:h*.08+1.35*.92)*t; } } // rovina mesta
   if(m.lake&&m.lake.river){ var bank=Math.min(1,(m.lake.rz+1.5-Math.abs(z-m.lake.z))/3.5);
-    if(bank>0)h=h*(1-bank)-2.2*bank; }                   // koryto rieky medzi nábrežiami
+    if(bank>0)h=h*(1-bank)-(2.2+(m.lake.deep?riverBed(z):0))*bank; } // koryto rieky medzi nábrežiami
   return h;
 }
 /* Hladina jazera a brodenie: dno jazera je asi 6 m pod hladinou, takže
@@ -815,6 +815,7 @@ var WATER_Y = 0.78;
    stále súš. Jediné miesto, ktoré o tom rozhoduje. */
 function isWater(x, z) { return lakeQ(x, z) < 1 && terrainH(x, z) < 0.75; }
 function mechBaseY(x, z, scale) {
+  if (MAP.lake && MAP.lake.deep) return terrainH(x, z); /* tu sa chodí po dne (deep.js) */
   return Math.max(terrainH(x, z), WATER_Y - 1.9 * (scale || 1));
 }
 /* výška chodidiel mecha (hráč = G); počas zoskoku je vo vzduchu (decks.js) */
@@ -835,7 +836,8 @@ function waterSpeedMul(x, z, scale) {
   var sc = scale || 1;
   var depthFrac = Math.min(1, Math.max(0, (WATER_Y - groundH) / (1.9 * sc)));
   var full = Math.min(0.95, Math.max(0.6, 0.38 + 0.42 * sc));
-  return 1 - (1 - full) * depthFrac;
+  var over = MAP.lake.deep ? clamp((WATER_Y - groundH - 1.9 * sc) / (6 * sc), 0, 1) : 0; /* voda až nad kabínou */
+  return (1 - (1 - full) * depthFrac) * (1 - 0.35 * over);
 }
 /* Zrúcanina domu je prejazdná, ale v sutinách ide každý mech (hráč aj
    nepriateľ) o štvrtinu pomalšie. */

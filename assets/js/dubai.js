@@ -167,16 +167,13 @@ function dubaiPart(shape, x, y, z, turn, size, meta) {
 }
 /* ODRAZ MESTA V RIEKE: tie isté modely visia hlavou dolu pod hladinou
    (otočené, nie prevrátené) a cez vodu ich vidno. Pod riekou preto terén
-   nie je, zospodu je neviditeľný; strely zastaví skryté dno. */
+   nie je a dno (deep.js) sa kreslí, len keď je pod hladinou aj kamera. */
 function openRiver(pos) {
   var idx = terrainMesh.getIndices(), keep = [], r = MAP.lake;
   for (var i = 0; i < idx.length; i += 3)
     if ([0, 1, 2].every(function (k) { return Math.abs(pos[idx[i + k] * 3 + 2] - r.z) > r.rz + 1.3; })) keep.push(idx[i], idx[i + 1], idx[i + 2]);
   terrainMesh.setIndices(keep);
-  var bed = B.MeshBuilder.CreateGround("riverBed", { width: MAP.w, height: r.rz * 2 }, scene);
-  bed.position.set(0, -2.2, r.z); bed.isVisible = false;
-  bed.parent = worldRoot;
-  reg(bed, false, false, true);
+  buildBed();
 }
 function mirrorPart(shape, x, y, z, turn, look) {
   if (!dubaiReady) return null;
@@ -184,6 +181,7 @@ function mirrorPart(shape, x, y, z, turn, look) {
   at.rotation.set(Math.PI, turn || 0, 0);
   hangHouse(shape, at, look || 0);
   freezeHouse(at);
+  deep.mirrors.push(at);
   return at;
 }
 function castParts(at) { at.getChildMeshes().forEach(function (m) { shadows.addShadowCaster(m, false); }); }
@@ -192,8 +190,9 @@ function buildDecks() {
   var base = MAP.city.flat;
   function solid(x, z, w, d, top) { /* aby cez ne neprepadli sudy a trosky */
     if (!physicsReady) return;
-    var b = B.MeshBuilder.CreateBox("deckSolid", { width: w, height: top, depth: d }, scene);
-    b.position.set(x, top / 2, z); b.isVisible = false; b.isPickable = false; b.parent = worldRoot;
+    var low = Math.min(0, terrainH(x, z + d / 2), terrainH(x, z - d / 2));
+    var b = B.MeshBuilder.CreateBox("deckSolid", { width: w, height: top - low, depth: d }, scene);
+    b.position.set(x, (top + low) / 2, z); b.isVisible = false; b.isPickable = false; b.parent = worldRoot;
     try { worldAggs.push(new B.PhysicsAggregate(b, B.PhysicsShapeType.BOX, { mass: 0, friction: 1, restitution: 0 }, scene)); }
     catch (e) { /* bez nej to len prepadne dnu */ }
   }
@@ -203,7 +202,7 @@ function buildDecks() {
     addDeck({ x: p[0], z: p[1], w: 24, d: 24, y: y + 4 });
     solid(p[0], p[1], 24, 24, y + 4);
     if (!p[2]) lightPool(p[0], base, p[1], 46, "cyan");
-    if (p[1] === MAP.lake.z) mirrorPart("platform.platform", p[0], y, p[1]);
+    if (p[1] === MAP.lake.z) { mirrorPart("platform.platform", p[0], y, p[1]); buildCaisson(p[0], p[1], 24, 24); }
   });
   DUBAI_RAMPS.forEach(function (r) {
     var turn = r[3] * Math.PI / 2, y = base + r[2] * 4;
@@ -216,7 +215,9 @@ function buildDecks() {
     mirrorPart("bridge.bridge", b[0], base, b[1]);
     addDeck({ x: b[0], z: b[1], w: 12, d: 24, y: base + 4 });
     solid(b[0], b[1], 12, 24, base + 4);
+    buildCaisson(b[0], b[1], 12, 24);
   });
+  furnishRiver();
   var l = DUBAI_LOOT, y = base + l[2] * 4, quay = worldMat("quay", function (n) { return pbr(n, "#77848e", 0.9, 0); });
   dubaiPart("reactor.pedestal", l[0], y, l[1], 0, [8, 2.3, 8]);
   G.core = dubaiPart("reactor.core", l[0], y, l[1], 0, [4, 7, 4]);

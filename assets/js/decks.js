@@ -81,7 +81,9 @@ function hopSpot(x, z, dx, dz, rad) {
 function hopStep(o, ox, oz, pc, rad, dt, wants) {
   var a = o.air;
   if (a) {
-    a.vy -= HOP_G * dt; a.y += a.vy * dt;
+    a.vy -= HOP_G * dt;
+    if (a.y < WATER_Y && isWater(ox, oz)) a.vy = Math.max(a.vy, -4.5); /* vo vode sa už len ponára */
+    a.y += a.vy * dt;
     var step = Math.min(a.left, a.v * dt);
     a.left -= step; ox += a.dx * step; oz += a.dz * step;
     var ground = o === G ? mechBaseY(ox, oz, G.mech.scale) : mechBaseY(ox, oz, o.esc);
@@ -105,7 +107,7 @@ function hopStep(o, ox, oz, pc, rad, dt, wants) {
 function hopLand(o, x, y, z, a) {
   var at = new B.Vector3(x, y, z), wet = isWater(x, z), def = o === G ? G.mech : o.def, k = clamp((a.top - y) / 8, 0.3, 1);
   o.air = null; o.hopBend = 0.35 + 0.65 * k;
-  spawnDust(x, wet ? WATER_Y : y, z, wet ? "water" : biomeAt(x, z, y), 14, 2.2 * k);
+  spawnDust(x, splashY(o, x, z), z, splashKind(o, x, z), 14, 2.2 * k);
   sndGroundSlam(at, def.tons * (0.4 + 0.4 * k));
   if (o === G) shake = Math.min(0.5, shake + 0.3 * k);
 }
@@ -150,7 +152,7 @@ function streetNet() {
       var b = net[m];
       if (!b) return;
       if (!clearPath(a.x, a.z, b.x, b.z)) { hopLink(a, n, b, m); hopLink(b, m, a, n); return; }
-      var cost = isWater(a.x, a.z) || isWater(b.x, b.z) ? 40 : 24; /* brodiť sa je pomalšie */
+      var cost = isWater(a.x, a.z) || isWater(b.x, b.z) ? (MAP.lake.deep ? 55 : 40) : 24; /* brodiť sa je pomalšie */
       a.to.push([m, cost]); b.to.push([n, cost]);
     });
   });

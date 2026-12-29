@@ -202,7 +202,7 @@ function playerSig(){
      nesvieti, takže ani neprezrádza (podiel živých lámp) */
   if(playerLightsOn()&&nightFactor()>0.3)
     sig*=1+0.35*(typeof lampFrac==="function"?lampFrac(playerRefs):1);
-  return sig;
+  return sig*sunkSig(G);
 }
 function nightFactorForHour(h){
   var elev=Math.sin(((h-6)/12)*Math.PI);
@@ -297,9 +297,11 @@ function updateEnemyLights(e,dt){
 }
 function enemySig(e){
   if(enemyLightsOn(e)&&nightFactor()>0.3)
-    return 1+0.35*(typeof lampFrac==="function"?lampFrac(e.refs):1);
-  return 1;
+    return sunkSig(e)*(1+0.35*(typeof lampFrac==="function"?lampFrac(e.refs):1));
+  return sunkSig(e);
 }
+/* mech celý pod vodou (deep.js) sa senzoru stráca, hráčov aj nepriateľov */
+function sunkSig(o){ return o&&o.sunk?0.45:1; }
 /* Dosah tracking radaru: strop je vždy 2x senzor. Väčšia signatúra
    (reflektory) tracking nepredĺži, menšia (čupnutie) ho skráti. */
 function trackRangeFor(sensor,sig){ return sensor*2*Math.min(1,sig); }
@@ -312,7 +314,7 @@ function trackRangeFor(sensor,sig){ return sensor*2*Math.min(1,sig); }
 function visualHold(e,dist,los,denseCover){
   if(!e||e.state!=="combat"||!los||denseCover)return false;
   var r=nightFactor()>0.55?(enemyLightsOn(e)?210:140):285;
-  return dist<=r*weatherMul(e.def,"sight");
+  return dist<=r*weatherMul(e.def,"sight")*(G.sunk?0.2:1);
 }
 function sensorContact(e){
   if(!G||G.power==="boot"||!e||e.dead)return false;
@@ -331,7 +333,7 @@ function sensorContact(e){
   var range=playerSensorRange();
   var hardLos=!segmentBuilding(G.px,G.pz,e.x,e.z)
     &&!segmentTerrain(G.px,G.pz,e.x,e.z);
-  if(d<60||(d<range*enemySig(e)&&hardLos)){ e._ptSeen=e._ctT=G.elapsed; return true; }
+  if(d<60*sunkSig(e)||(d<range*enemySig(e)&&hardLos)){ e._ptSeen=e._ctT=G.elapsed; return true; }
   /* tracking: raz získaný kontakt drží senzor až na 2x dosah, kým je
      na dohľad a nie je medzi vami hustý les; za krytom sa neobnovuje
      a po čase podľa veľkosti cieľa (skaut 20 s, BattleMaster 5 s)
@@ -467,7 +469,7 @@ var MAPS={
    farms:[],forest:20,treeCap:4000,treeCapMobile:900,deep:true},
  /* rieka tečie naprieč celou mapou, mesto stojí podľa plánu v dubai.js; flat = rovná zem, plošiny na ňu nadväzujú */
  dubai:{name:T.data_dubaj_mapa,w:330,d:500,start:[0,-228],heading:0,plan:DUBAI_PLAN,
-   lake:{x:0,z:0,rx:165,rz:30,river:true},city:{x:0,z:0,cols:10,rows:17,narrow:true,flat:1.3},peak:null,
+   lake:{x:0,z:0,rx:165,rz:30,river:true,deep:8.8},city:{x:0,z:0,cols:10,rows:17,narrow:true,flat:1.3},peak:null,
    desert:{x:0,z:0,hw:165,hd:250},hot:true,snowLine:99,rockLine:17,ridges:[],forests:[],farms:[],trees:22,bonuses:2},
  free:{name:T.data_velke_udolie,w:1080,d:1080,start:[0,-450],heading:0,
    lake:{x:-323,z:-300,rx:147,rz:123},city:{x:293,z:293,cols:4,rows:4},

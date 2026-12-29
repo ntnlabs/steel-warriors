@@ -88,6 +88,7 @@ function frame() {
     updateHUD(dt, pu.inWater);
     checkQuality(rawMs);
   }
+  updateDeep(dt);
   updateSteam(dt);
   updateEffects(dt);
   for (var ti = tracers.length - 1; ti >= 0; ti--) {

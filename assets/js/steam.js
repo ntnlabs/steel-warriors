@@ -1,7 +1,7 @@
 /* ============================================================
    STEEL LEGION '89 — js/steam.js
    Para z prehriateho mecha: z výduchov na chrbte a v kabíne spod
-   palubnej dosky. Začína tam, kde sa hlási VYSOKÉ TEPLO, a hustne
+   palubnej dosky, najväčším mechom zo stropu. Začína tam, kde sa hlási VYSOKÉ TEPLO, a hustne
    až po vypnutie reaktora. Rovnako pre hráča aj nepriateľov.
    Klasický skript (globálny rozsah), poradie načítania určuje
    index.html.
@@ -57,10 +57,12 @@ steamCab.gravity = new B.Vector3(0, 0.12, 0);
 steamCab.addSizeGradient(0, 0.04, 0.07); steamCab.addSizeGradient(1, 0.34, 0.5);
 steamCab.startPositionFunction = function (world, pos, part) {
   part._side = Math.random() < 0.5 ? -1 : 1;
-  pos.set(part._side * (0.36 + Math.random() * 0.05), -0.3, 0.6);
+  if (steamCab.top) pos.set(part._side * (0.3 + Math.random() * 0.06), 0.36, 0.6);
+  else pos.set(part._side * (0.36 + Math.random() * 0.05), -0.3, 0.6);
 };
 steamCab.startDirectionFunction = function (world, dir, part) {
   dir.set(part._side * (0.08 + Math.random() * 0.2), 0.45 + Math.random() * 0.3, 0.05);
+  if (steamCab.top) dir.y *= -1;
 };
 steamCab.start();
 
@@ -69,15 +71,21 @@ function steamLevel(o) {
   if (o.overheated) return 0.45 + 0.55 * clamp(o.heat / 100, 0, 1);
   return o.heat < STEAM_HEAT ? 0 : 0.3 + 0.7 * clamp((o.heat - STEAM_HEAT) / 25, 0, 1);
 }
+/* výduch na ľavej (−1) alebo pravej (1) strane: kde je a kam fúka */
+function ventOf(refs, id, side) {
+  var vent = (mechModels[id] && MODEL_MECHS[id].vents) || STEAM_VENT, world = refs.torso.getWorldMatrix();
+  return { at: B.Vector3.TransformCoordinates(new B.Vector3(vent[0] * side, vent[1], vent[2]), world),
+    dir: B.Vector3.TransformNormal(new B.Vector3(vent[3] * side, vent[4], vent[5]), world).normalize() };
+}
 function steamFrom(o, refs, id, size, k) {
-  var vent = (mechModels[id] && MODEL_MECHS[id].vents) || STEAM_VENT;
-  var world = refs.torso.getWorldMatrix(), go = new B.Vector3(o.velX || 0, 0, o.velZ || 0);
-  for (var side = -1; side < 2; side += 2) steamJets.push({
-    at: B.Vector3.TransformCoordinates(new B.Vector3(vent[0] * side, vent[1], vent[2]), world),
-    dir: B.Vector3.TransformNormal(new B.Vector3(vent[3] * side, vent[4], vent[5]), world).normalize(),
-    go: go, size: size,
-    k: k * (0.75 + 0.25 * Math.sin(steamT * 9 + side * 1.7) * Math.sin(steamT * 3.1 + side)) /* syčí v dávkach */
-  });
+  var go = new B.Vector3(o.velX || 0, 0, o.velZ || 0);
+  for (var side = -1; side < 2; side += 2) {
+    var vent = ventOf(refs, id, side);
+    if (o.sunk) { bubble(vent.at, k * 1.5, 0.5); continue; } /* pod vodou bublá */
+    steamJets.push({ at: vent.at, dir: vent.dir, go: go, size: size,
+      k: k * (0.75 + 0.25 * Math.sin(steamT * 9 + side * 1.7) * Math.sin(steamT * 3.1 + side)) /* syčí v dávkach */
+    });
+  }
 }
 function updateSteam(dt) {
   steamJets.length = 0; steamT += dt;
@@ -91,6 +99,8 @@ function updateSteam(dt) {
   steamJets.forEach(function (j) { sum += j.k; });
   steamOut.emitRate = Math.min(420, sum * 60);
   steamCab.emitRate = own * 42;
+  steamCab.top = on && (MODEL_MECHS[G.mech.id] || {}).steamTop;
+  steamCab.gravity.y = steamCab.top ? -0.12 : 0.12;
   /* sama nesvieti: v noci je sivá */
   var c = 0.4 + 0.56 * clamp((scene.environmentIntensity - 0.06) / 1.34, 0, 1);
   steamOut.color1.set(c * 0.96, c * 0.98, c, 0.6); steamOut.color2.set(c * 0.88, c * 0.91, c * 0.94, 0.42);
