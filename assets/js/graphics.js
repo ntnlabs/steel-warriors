@@ -817,6 +817,10 @@ function isWater(x, z) { return lakeQ(x, z) < 1 && terrainH(x, z) < 0.75; }
 function mechBaseY(x, z, scale) {
   return Math.max(terrainH(x, z), WATER_Y - 1.9 * (scale || 1));
 }
+/* výška chodidiel mecha (hráč = G); počas zoskoku je vo vzduchu (decks.js) */
+function footY(o) {
+  return o.air ? o.air.y : o === G ? mechBaseY(G.px, G.pz, G.mech.scale) : mechBaseY(o.x, o.z, o.esc);
+}
 /* Polomer nepriateľa pri stenách (1,7 m) je ladený na mechy do mierky
    1,28; väčší mech (BATTLEMASTER 1,40) ho zväčší pomerne s telom. */
 function bigMechMul(scale) { return Math.max(1, (scale || 1) / 1.28); }

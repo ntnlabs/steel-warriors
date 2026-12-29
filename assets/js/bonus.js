@@ -3,13 +3,15 @@
    Bonusová krabica: vojenský kontajner so zeleným majákom. Klasický
    skript (globálny rozsah), poradie načítania určuje index.html.
 
-   Hráč ju zoberie tým, že na ňu vojde. Dostane vyššiu úroveň náhodnej
-   funkčnej zbrane; keď sú všetky na Mk III, opravu; keď nie je čo
-   opraviť, vyššiu rýchlosť. Všetko platí do konca misie. V dueli
+   Hráč ju zoberie tým, že na ňu vojde. Keď má zaseknuté torzo alebo
+   menej ako tri štvrtiny panciera, dostane opravu. Inak vyššiu úroveň
+   náhodnej funkčnej zbrane; keď sú všetky na Mk III, opravu; keď nie je
+   čo opraviť, vyššiu rýchlosť. Všetko platí do konca misie. V dueli
    krabice nie sú, súper by ich zobrať nevedel.
    ============================================================ */
 "use strict";
 var BONUS_REPAIR = 0.5;  /* oprava: podiel plného panciera, častí, nôh aj zbraní */
+var BONUS_HURT = 0.75;   /* pod týmto podielom panciera má oprava prednosť */
 var BONUS_SPEED = 0.15;  /* o koľko je mech rýchlejší za každú takú krabicu */
 
 /* maják a svetelný pás; bez modelu len svietiaca krabička na debne */
@@ -88,6 +90,7 @@ function updateBonuses() {
 function takeBonus() {
   tone(660, 0.14, "sine", 0.06, 990);
   setTimeout(function () { tone(990, 0.2, "sine", 0.06, 1480); }, 130);
+  if ((G.torsoJam != null || G.hp < G.hpMax * BONUS_HURT) && repairPlayer(BONUS_REPAIR)) return;
   var low = [];
   G.loadout.forEach(function (w, i) { if (w && G.wInt[i] > 0 && G.upg[i] < 2) low.push(i); });
   if (low.length) {

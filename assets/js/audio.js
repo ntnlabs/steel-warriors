@@ -1359,7 +1359,7 @@ function rocketLockContact(e, dist, aimD) {
      vzdialenosti: bod mieridla musí ležať v obryse mecha */
   var ap = aimPointVec();
   if (!ap) return false;
-  var esc = e.esc || 1, base = mechBaseY(e.x, e.z, esc);
+  var esc = e.esc || 1, base = footY(e);
   if (Math.hypot(ap.x - e.x, ap.z - e.z) > 2.35 * esc + 0.5) return false;
   if (ap.y < base - 0.6
       || ap.y > base + (e.fallen ? 3.4 : (e.barTop || 7.7)) + 0.7)

@@ -18,7 +18,7 @@ function aimDirVec() {
 }
 function aimFromVec() {
   return new B.Vector3(G.px,
-    mechBaseY(G.px, G.pz, G.mech.scale)
+    footY(G)
       + (4.6 - playerRefs.crouchDrop * (G.crouchAmt || 0)) * G.mech.scale, G.pz);
 }
 function pickShootable(from, dir, range) {
@@ -103,7 +103,7 @@ function aimDist() {
   var land = aimRange(from, dir), best = clamp(land || 320, 4, AIM_MAX);
   G.enemies.forEach(function (e) {
     if (e.dead) return;
-    var gy = mechBaseY(e.x, e.z, e.esc), esc = e.esc || 1;
+    var gy = footY(e), esc = e.esc || 1;
     var ex = e.x - from.x, ez = e.z - from.z, flat = Math.hypot(dir.x, dir.z) || 1;
     if (Math.abs(ex * dir.z - ez * dir.x) / flat < (4.2 * esc + (e.fallen ? e.barTop : 0))
         && ex * dir.x + ez * dir.z > -4 * esc) {
@@ -792,7 +792,7 @@ function damageEnemyWeapon(e, fin, point, side, mount) {
 }
 function startFallEnemy(e, cause, point) {
   if (e.fallen || e.dead) return;
-  e.fallen = true;
+  e.fallen = true; e.air = null;
   e.lights = false; /* padnutý mech nesvieti */
   e.fight = { yaw: 0, timer: 2.2, raise: 0 };
   e.ref.heading = e.heading;
@@ -967,6 +967,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
         Math.min(e.parts.ll, e.parts.rl) <= .15) startFallEnemy(e, "legs", point);
   }
   if (e.hp <= 0 && !e.dead) {
+    if (e.air) { e.air = null; e.refs.pivot.position.y = footY(e); }
     e.dead = true; e.ref.dead = true; G.kills++;
     if (e.statRec) { /* životné štatistiky: úmrtie a čas v boji */
       e.statRec.alive = false;
@@ -986,7 +987,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
     if (e.boss) killPts += 300;
     if (playerKill) {
       addScore(killPts);
-      spawnDmgNum(e.x, mechBaseY(e.x, e.z, e.esc) + 8.4, e.z,
+      spawnDmgNum(e.x, footY(e) + 8.4, e.z,
         "★ +" + killPts, "heal");
     }
     var healBase = e.cls === "light" ? 8 : e.cls === "heavy" ? 22 : 14;
@@ -998,7 +999,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
       healed = Math.max(0, Math.round(Math.min(healWant, G.hpMax - G.hp)));
     if (healed > 0) {
       G.hp = Math.min(G.hpMax, G.hp + healed);
-      spawnDmgNum(e.x, mechBaseY(e.x, e.z, e.esc) + 6.6, e.z, "+" + healed + T.combat_hp_oprava, "heal");
+      spawnDmgNum(e.x, footY(e) + 6.6, e.z, "+" + healed + T.combat_hp_oprava, "heal");
       tone(660, .16, "sine", .05, 990);
     }
     var boomSize = (e.def.tons || 55) * (e.esc / (e.def.scale || 1))
@@ -1328,7 +1329,7 @@ function updateMechCollisions(dt) {
       var a = bodies[i], b = bodies[j];
       var dx = b.x - a.x, dz = b.z - a.z;
       var dist = Math.hypot(dx, dz), minD = a.r + b.r;
-      if (dist >= minD || (G.decks && Math.abs(terrainH(a.x, a.z) - terrainH(b.x, b.z)) > 3)) continue; /* jeden na plošine, druhý pod ňou */
+      if (dist >= minD || a.obj.air || b.obj.air || (G.decks && Math.abs(terrainH(a.x, a.z) - terrainH(b.x, b.z)) > 3)) continue; /* jeden na plošine, druhý pod ňou */
       var nx = dist > 0.01 ? dx / dist : 1, nz = dist > 0.01 ? dz / dist : 0;
       var overlap = minD - dist;
       /* rozdelenie podľa hmotnosti; padnutý mech sa nehýbe */
@@ -1387,7 +1388,7 @@ function updateMechCollisions(dt) {
   bodies.forEach(function (b) {
     b.x = clamp(b.x, -MAP.w / 2 + 14, MAP.w / 2 - 14);
     b.z = clamp(b.z, -MAP.d / 2 + 14, MAP.d / 2 - 14);
-    var pc = collideSolids(b.x, b.z, b.player ? 1.9 * b.scale : 1.7 * bigMechMul(b.scale), b.ox, b.oz);
+    var pc = b.obj.air ? [b.ox, b.oz] : collideSolids(b.x, b.z, b.player ? 1.9 * b.scale : 1.7 * bigMechMul(b.scale), b.ox, b.oz);
     b.x = pc[0]; b.z = pc[1];
     if (b.player) {
       G.px = b.x; G.pz = b.z;
@@ -1494,6 +1495,11 @@ function checkWin() {
     if (G.kills >= m.enemies && G.bldDestroyed >= (m.buildings || 0)) gameOver(true);
   } else if (G.kills >= m.enemies) gameOver(true);
 }
+/* pochvala podľa toho, v akom stave sa mech vrátil */
+function wonText(armor) {
+  return armor >= 0.9 ? T.combat_ciel_splneny_cely : armor >= 0.6 ? T.combat_ciel_splneny_zaplaty
+    : armor >= 0.25 ? T.combat_ciel_splneny_diery : T.combat_ciel_splneny_zdrapy;
+}
 function gameOver(won) {
   if (G.over) return;
   G.over = true; G.firing = false; G.firing2 = false; G.alphaFire = false;
@@ -1513,7 +1519,7 @@ function gameOver(won) {
     (won && G.mission.id === "convoy"
         ? T.combat_konvoj_je_v_mestecku + G.convoyAlive + T.combat_4_vozidiel_dovezenych +
           G.convoyAlive * 100 + T.combat_bodov_zaloha_pri_ceste_to_skusala_nevyslo_jej_to
-      : won ? T.combat_ciel_splneny_velitelstvo_je_spokojne_hangar_menej_po
+      : won ? wonText(G.hp / G.hpMax)
       : G.loseReason === "city"
         ? T.combat_nova_bana_padla_z_mesta_stoji_uz_len + (G.cityTotal - G.cityLost) +
           T.combat_z + G.cityTotal + T.combat_budov_utocnikov_treba_zastavit_skor_nez_sa_dostanu_k

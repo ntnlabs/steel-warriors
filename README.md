@@ -57,6 +57,7 @@ assets/
   js/dubai.js               misia DUBAJ: plán mesta, modely, strážne veže, krádež jadra
   js/combat.js              paľba, projektily, poškodenie, náraz, špeciály
   js/sim.js                 simulácia: pohyb, AI, kamery, aktualizácia HUD
+  js/forest.js              kreslenie lesa po dávkach
   js/culling.js             šetrenie grafiky: mechy za domami, tiene mimo dosahu, obrysy mechov
   js/main.js                hlavná slučka, inicializácia, minimapa
   models/mechs/             3D modely mechov bez zbraní: <id mecha>.glb

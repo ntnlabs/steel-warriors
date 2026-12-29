@@ -569,6 +569,7 @@ function buildVegetation() {
         hangTreePart(spot.model + (b === "snow" ? ".snow" : ".crown"), grp).metadata = { shootable: true, destRef: entry };
       entry.snowy = b === "snow";
       grp.getChildMeshes().forEach(function (m) { m.freezeWorldMatrix(); });
+      plantInForest(entry);
     } else if (spot.kind === "cactus") {
       part(cyl(null, "cactusTrunk", 2.9, 0.48, 0.64, 0, 1.45, 0, cactusMat, 0, 0, 0, 9), true);
       part(cyl(null, "cactusArm", 1.25, 0.3, 0.3, .58, 2.0, 0, cactusMat, 0, 0, .45, 8), false);
@@ -1120,6 +1121,7 @@ function treeStump(d, how, bark, cut) {
 function fallTree(d, fx, fz) {
   var dir = fx == null ? Math.random() * Math.PI * 2 : Math.atan2(fx, fz) + (Math.random() - 0.5) * 0.3;
   fx = Math.sin(dir); fz = Math.cos(dir);
+  uproot(d);
   /* nikdy nie dvakrát po sebe tá istá podoba */
   G.treeFall = ((G.treeFall || 0) + 1 + Math.floor(Math.random() * 4)) % TREE_FALLS.length;
   var how = TREE_FALLS[G.treeFall], grp = d.mesh, s = grp.scaling.y, t0 = performance.now();
@@ -1274,6 +1276,7 @@ function collapseBuilding(d) {
   addCrater(d.x, d.z, d.radius * 1.2);
 }
 function cleanupWorld() {
+  clearForest();
   props.forEach(function (p) { if (p.agg) p.agg.dispose(); });
   props = [];
   worldAggs.forEach(function (a) { try { a.dispose(); } catch (e) {} });

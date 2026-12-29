@@ -129,7 +129,7 @@ function loadTreeModels() {
   })).then(function (all) {
     all.forEach(function (c, i) { takeTreeModel(names[i], c); });
     return snowyCrowns();
-  }).then(function () { treeModelsReady = true; })
+  }).then(function () { thinForest(); treeModelsReady = true; })
     .catch(function (err) { if (window.console) console.warn("stromy:", err); });
 }
 var treeModelsReady = false;
@@ -180,7 +180,7 @@ function updateTreeShadows() {
   if (treeShadowAt && Math.hypot(G.px - treeShadowAt[0], G.pz - treeShadowAt[1]) < 12) return;
   treeShadowAt = [G.px, G.pz];
   G.destructibles.concat(G.rocks, G.cars).forEach(function (d) {
-    if (!d.model) return;
+    if (!d.model || d.forest) return; /* stojace stromy: castForest */
     var near = Math.hypot(d.x - G.px, d.z - G.pz) < 115;
     if (near !== !!d.casts) castTree(d, near);
   });

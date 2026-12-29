@@ -66,7 +66,8 @@ function crossesBox(ax, ay, az, bx, by, bz, hw, y0, y1, hd) {
   }
   return slab(ax, bx, -hw, hw) && slab(ay, by, y0, y1) && slab(az, bz, -hd, hd);
 }
-/* Schovaný mech sa vynechá z obrazu aj zo žiary, tieň hádže ďalej. */
+/* Schovaný mech sa vynechá z obrazu aj zo žiary, tieň hádže ďalej. Stojace
+   stromy kreslí po dávkach forest.js. */
 var seenMeshes = { data: [], length: 0 };
 function hideUnseen() {
   var some = false;
@@ -76,16 +77,21 @@ function hideUnseen() {
     e.unseen = !e.fallen && !e.dead && behindHouse(e, camera.globalPosition);
     some = some || e.unseen;
   });
-  if (!some) { seenMeshes.data = scene.meshes; seenMeshes.length = scene.meshes.length; return; }
-  seenMeshes.data = scene.meshes.filter(function (m) { return !(m.ofMech && m.ofMech.unseen); });
-  seenMeshes.length = seenMeshes.data.length;
+  drawForest();
+  var n = 0, all = scene.meshes, seen = seenMeshes.data;
+  for (var i = 0; i < all.length; i++) if (!all[i].inForest && !(some && all[i].ofMech && all[i].ofMech.unseen)) seen[n++] = all[i];
+  seen.length = seenMeshes.length = n;
 }
 scene.getActiveMeshCandidates = function () { hideUnseen(); return seenMeshes; };
 
 /* Žiara: z nepriateľa sa kreslia svietiace diely, ostatné nahradí obrys. */
 function glowList(layer, list, count) {
   var out = [], i, m;
-  for (i = 0; i < count; i++) { m = list[i]; if (!(m.outlined && m.ofMech)) out.push(m); }
+  for (i = 0; i < count; i++) { m = list[i]; if (!(m.outlined && m.ofMech) && !m.nearTree) out.push(m); }
+  Object.keys(forest.batches).forEach(function (id) {
+    var b = forest.batches[id];
+    if (b.kind === "glow" && b.n) out.push(b.mesh);
+  });
   if (G && G.enemies) G.enemies.forEach(function (e) {
     if (!e.unseen && e.wrap && e.refs.pivot.isEnabled()) e.wrap.outline.forEach(function (o) {
       if (!o.isDisposed() && o.isEnabled() && o.isInFrustum(scene.frustumPlanes)) out.push(o);
@@ -98,7 +104,9 @@ function glowList(layer, list, count) {
 var shadowSides = [0, 1, 2, 3, 4, 5].map(function () { return new B.Plane(0, 0, 0, 0); });
 shadows.getShadowMap().getCustomRenderList = function (layer, list) {
   B.Frustum.GetPlanesToRef(shadows.getTransformMatrix(), shadowSides);
+  if (G && forest.trees.length) castForest();
   return list.filter(function (m) {
+    if (m.hasThinInstances) return true; /* les: vybral castForest */
     if (m.ofMech && m.ofMech.unseen) m.computeWorldMatrix(); /* v obraze sa vynechal, polohu má starú */
     var ball = m.getBoundingInfo().boundingSphere, c = ball.centerWorld, r = ball.radiusWorld;
     for (var i = 2; i < 6; i++) if (shadowSides[i].dotCoordinate(c) < -r) return false; /* bez prednej a zadnej roviny */

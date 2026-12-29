@@ -126,7 +126,7 @@ function strikeBolt(at) {
 /* vrch mecha: blesk si berie najvyššie miesto */
 function mechTop(e) {
   if (!e) return playerBodyPoint(7.4, 0);
-  return new B.Vector3(e.x, mechBaseY(e.x, e.z, e.esc) + (e.fallen ? 2 : e.barTop * 0.96), e.z);
+  return new B.Vector3(e.x, footY(e) + (e.fallen ? 2 : e.barTop * 0.96), e.z);
 }
 function strikeMech() {
   var all = [null].concat(G.enemies.filter(function (e) { return !e.dead; })); /* null = hráč */

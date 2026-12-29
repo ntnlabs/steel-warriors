@@ -5,8 +5,8 @@
 
    Na mape je na každom mieste jediná výška (terrainH): kde je plošina,
    platí jej vrch, takže pod ňu ani pod most sa nechodí. Schod vyšší ako
-   DECK_STEP mech neprejde, ani zdola na plošinu, ani z nej dole. Platí
-   to rovnako pre hráča aj nepriateľov.
+   DECK_STEP mech neprejde: nahor vôbec, dole len zoskokom (hopStep).
+   Platí to rovnako pre hráča aj nepriateľov.
    ============================================================ */
 "use strict";
 var DECK_CELL = 6, DECK_STEP = 1;
@@ -61,6 +61,61 @@ function keepLevel(ox, oz, x, z, rad) {
   if (deckEdges(ox, z, rad) <= limit && Math.abs(terrainH(ox, z) - terrainH(ox, oz)) < DECK_STEP * 1.5) return [ox, z];
   return [ox, oz];
 }
+/* ZOSKOK. Kto ide popri hrane, len po nej kĺže; kto sa do nej zaprie,
+   skočí. Letí rovno na najbližšie miesto, kam sa zmestí celý. */
+var HOP_G = 18, HOP_UP = 3.5;
+/* ako ďaleko v smere (dx, dz) je to miesto; 0 = niet kam */
+function hopSpot(x, z, dx, dz, rad) {
+  var h = terrainH(x, z), edge = 0;
+  for (var s = 0.5; s <= 13; s += 0.5) {
+    var px = x + dx * s, pz = z + dz * s, t = terrainH(px, pz);
+    if (Math.abs(px) > MAP.w / 2 - 14 || t > h + 0.5 || buildingBlock(px, pz, rad)) return 0;
+    if (t < h - DECK_STEP) edge = edge || s;
+    else if (edge || s > rad + 2) return 0;
+    if (edge && !deckEdges(px, pz, rad)) return s;
+  }
+  return 0;
+}
+/* Volá sa po každom kroku mecha z (ox, oz) do pc; wants = smie skočiť.
+   Vráti, kde naozaj je. */
+function hopStep(o, ox, oz, pc, rad, dt, wants) {
+  var a = o.air;
+  if (a) {
+    a.vy -= HOP_G * dt; a.y += a.vy * dt;
+    var step = Math.min(a.left, a.v * dt);
+    a.left -= step; ox += a.dx * step; oz += a.dz * step;
+    var ground = o === G ? mechBaseY(ox, oz, G.mech.scale) : mechBaseY(ox, oz, o.esc);
+    if (a.y <= ground && a.left < 0.01) hopLand(o, ox, ground, oz, a);
+    else a.y = Math.max(a.y, ground);
+    return [ox, oz];
+  }
+  var pace = groundPace(o), dx = o.velX / pace, dz = o.velZ / pace;
+  if (!wants || !(pace > 0.8) || !G.deckNear[deckKey(ox, oz)]
+      || (pc[0] - ox) * dx + (pc[1] - oz) * dz > 0.35 * pace * dt) { o.hopPush = 0; return pc; }
+  o.hopPush = (o.hopPush || 0) + dt;
+  if (o.hopPush < 0.2) return pc;
+  o.hopPush = 0;
+  var s = hopSpot(ox, oz, dx, dz, rad);
+  if (!s) return pc;
+  var y = terrainH(ox, oz), drop = y - terrainH(ox + dx * s, oz + dz * s);
+  o.air = { y: y, top: y, vy: HOP_UP, dx: dx, dz: dz, left: s,
+    v: s / ((HOP_UP + Math.sqrt(HOP_UP * HOP_UP + 2 * HOP_G * drop)) / HOP_G) };
+  return [ox, oz];
+}
+function hopLand(o, x, y, z, a) {
+  var at = new B.Vector3(x, y, z), wet = isWater(x, z), def = o === G ? G.mech : o.def, k = clamp((a.top - y) / 8, 0.3, 1);
+  o.air = null; o.hopBend = 0.35 + 0.65 * k;
+  spawnDust(x, wet ? WATER_Y : y, z, wet ? "water" : biomeAt(x, z, y), 14, 2.2 * k);
+  sndGroundSlam(at, def.tons * (0.4 + 0.4 * k));
+  if (o === G) shake = Math.min(0.5, shake + 0.3 * k);
+}
+/* kolená: vo vzduchu mierne pokrčené, po dopade pruží */
+function hopBend(o, crouch, dt) {
+  if (o.air) return Math.max(crouch, 0.25);
+  if (!(o.hopBend > 0.01)) return crouch;
+  o.hopBend *= Math.exp(-dt * 4.5);
+  return Math.max(crouch, o.hopBend);
+}
 /* O koľko stúpa zem na r metrov pred a za mechom; hrana plošiny nie je svah. */
 function groundRise(x, z, dirX, dirZ, r) {
   var ahead = terrainH(x + dirX * r, z + dirZ * r), behind = terrainH(x - dirX * r, z - dirZ * r);
@@ -93,17 +148,33 @@ function streetNet() {
   net.forEach(function (a, n) {
     [n % w < w - 1 ? n + 1 : -1, n + w].forEach(function (m) {
       var b = net[m];
-      if (!b || !clearPath(a.x, a.z, b.x, b.z)) return;
+      if (!b) return;
+      if (!clearPath(a.x, a.z, b.x, b.z)) { hopLink(a, n, b, m); hopLink(b, m, a, n); return; }
       var cost = isWater(a.x, a.z) || isWater(b.x, b.z) ? 40 : 24; /* brodiť sa je pomalšie */
       a.to.push([m, cost]); b.to.push([n, cost]);
     });
   });
   return net;
 }
+/* z križovatky a sa na susednú b dá len zoskočiť: hrana iba jedným smerom */
+function hopLink(a, n, b, m) {
+  if (terrainH(a.x, a.z) - terrainH(b.x, b.z) > DECK_STEP && onDeck(a.x, a.z) && clearWay(a.x, a.z, b.x, b.z)
+    && hopEdge(a, b)) b.to.push([n, 30, true]);
+}
+/* prvá hrana na ceste z a do b vedie dole a pod ňou je miesto */
+function hopEdge(a, b) {
+  var dx = (b.x - a.x) / 24, dz = (b.z - a.z) / 24, h = terrainH(a.x, a.z);
+  for (var s = 1; s < 24; s++) {
+    var t = terrainH(a.x + dx * s, a.z + dz * s);
+    if (Math.abs(t - h) > DECK_STEP) return t < h && hopSpot(a.x + dx * (s - 3), a.z + dz * (s - 3), dx, dz, 2.4) > 0;
+    h = t;
+  }
+  return false;
+}
 /* Kam má nepriateľ vykročiť, aby sa dostal k (tx, tz): najkratšia cesta
    po križovatkách, z nej najďalší bod, na ktorý vidí. */
 function deckWay(e, tx, tz) {
-  var net = streetNet(), cost = [], next = [], open = [], n, best = -1;
+  var net = streetNet(), cost = [], next = [], hop = [], open = [], n, best = -1;
   net.forEach(function (a, i) { /* od cieľa smerom k nepriateľovi */
     var d = Math.hypot(a.x - tx, a.z - tz);
     cost[i] = d < 36 && clearPath(a.x, a.z, tx, tz) ? d : 1e9;
@@ -119,7 +190,7 @@ function deckWay(e, tx, tz) {
     var at = open.splice(n, 1)[0];
     net[at].to.forEach(function (edge) {
       if (cost[at] + edge[1] >= cost[edge[0]]) return;
-      cost[edge[0]] = cost[at] + edge[1]; next[edge[0]] = at;
+      cost[edge[0]] = cost[at] + edge[1]; next[edge[0]] = at; hop[edge[0]] = edge[2];
       if (open.indexOf(edge[0]) < 0) open.push(edge[0]);
     });
   }
@@ -129,6 +200,10 @@ function deckWay(e, tx, tz) {
     if (clearPath(e.x, e.z, a.x, a.z)) best = i;
   });
   if (best < 0) return nextCrossing(e, tx - e.x, tz - e.z);
-  for (n = 0; n < 4 && next[best] != null && clearPath(e.x, e.z, net[next[best]].x, net[next[best]].z); n++) best = next[best];
+  if (hop[best] && (e.hopT > G.elapsed || Math.hypot(net[best].x - e.x, net[best].z - e.z) < 4)) {
+    e.hopT = G.elapsed + 1.2; best = next[best];
+    return [net[best].x, net[best].z];
+  }
+  for (n = 0; n < 4 && next[best] != null && !hop[best] && clearPath(e.x, e.z, net[next[best]].x, net[next[best]].z); n++) best = next[best];
   return [net[best].x, net[best].z];
 }

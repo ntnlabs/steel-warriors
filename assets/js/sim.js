@@ -515,6 +515,7 @@ function updatePlayer(dt) {
   var nz = clamp(G.pz + G.velZ * dt, -MAP.d / 2 + 14, MAP.d / 2 - 14);
   if (terrainH(nx, nz) - groundH < 3.2) { G.px = nx; G.pz = nz; }
   var pc = collideSolids(G.px, G.pz, 1.9 * mechDef.scale, ox, oz), pace = groundPace(G);
+  if (G.decks) pc = hopStep(G, ox, oz, pc, 1.9 * mechDef.scale, dt, powered);
   stopSkidAt(G, pc[0] - G.px, pc[1] - G.pz);
   G.px = pc[0]; G.pz = pc[1];
   G.destructibles.forEach(function (d) {
@@ -536,7 +537,7 @@ function updatePlayer(dt) {
   /* chôdza + presľapovanie pri točení na mieste (A/D, joystick, WW):
      nohy sa hýbu a kroky znejú aj bez jazdy dopredu */
   var yawRate = dt > 0 ? (G.heading - heading0) / dt : 0;
-  var gaitSpeed = Math.abs(G.speed) + Math.abs(turnStepSpeed(yawRate, mechDef.scale, G.speed));
+  var gaitSpeed = G.air ? 0 : Math.abs(G.speed) + Math.abs(turnStepSpeed(yawRate, mechDef.scale, G.speed));
   G.gaitSpeed = gaitSpeed;
   G.walk += gaitAdvance(playerRefs, gaitSpeed, dt);
   if (footfall(playerRefs) && gaitSpeed > 1.2) {
@@ -617,7 +618,7 @@ function updatePlayer(dt) {
   /* transform + animácia; vo vode mech brodí po kolená/stehná
      (mechBaseY), chodidlá nie sú na hladine a čupnutie pri vypnutí
      zníži len trup — ďalej neklesá, panva sa nastavuje absolútne */
-  mechRoot.position.set(G.px, mechBaseY(G.px, G.pz, mechDef.scale), G.pz);
+  mechRoot.position.set(G.px, footY(G), G.pz);
   mechRoot.rotation.y = G.heading;
   mechRoot.rotation.x = -Math.atan(clamp(
     groundRise(G.px, G.pz, Math.sin(G.heading), Math.cos(G.heading), 4) / 8,
@@ -627,7 +628,7 @@ function updatePlayer(dt) {
   animateMech(playerRefs, G.walk, gaitSpeed, G.legWear, -G.torso,
     G.pitch - G.droop * 0.20, G.recoil, 0,
     1 - G.parts.la + G.droop * 0.85, 1 - G.parts.ra + G.droop * 0.85, dt,
-    G.crouchAmt, { move: G.speed, yaw: yawRate, sag: G.droop * 0.22 });
+    hopBend(G, G.crouchAmt, dt), { move: G.speed, yaw: yawRate, sag: G.droop * 0.22 });
   levelCockpit();
   if (playerRefs && playerRefs.head)
     playerRefs.head.rotation.x = playerRefs.fixedCab ? 0 : G.droop * 0.32;
@@ -647,7 +648,7 @@ function updatePlayer(dt) {
   MECH.heat.emissiveColor = B.Color3.FromHexString("#ff5a1a").scale(0.25 + heatF * 2.2);
   /* dym/ohnisko podľa stavu trupu */
   emitterRates(playerRef, "torso", G.hp / G.hpMax);
-  if (playerRef) playerRef.baseY = mechBaseY(G.px, G.pz, mechDef.scale);
+  if (playerRef) playerRef.baseY = footY(G);
   return { groundH: groundH, inWater: inWater };
 }
 
@@ -730,7 +731,7 @@ function updateEnemyHeat(e, dt) {
     e.steamT -= dt;
     if (e.steamT <= 0) {
       e.steamT = e.overheated || e.heat >= 90 ? 0.14 : 0.26;
-      burst(new B.Vector3(e.x, mechBaseY(e.x, e.z, e.esc) + 5.6 * e.esc, e.z), 5,
+      burst(new B.Vector3(e.x, footY(e) + 5.6 * e.esc, e.z), 5,
         new B.Color4(0.92, 0.95, 0.97, 0.55), new B.Color4(0.8, 0.85, 0.88, 0.4),
         1.1, 1.2, 0.9, 2.2, "standard");
     }
@@ -1368,6 +1369,7 @@ function updateEnemies(dt) {
     e.x = clamp(e.x + e.velX * dt, -MAP.w / 2 + 16, MAP.w / 2 - 16);
     e.z = clamp(e.z + e.velZ * dt, -MAP.d / 2 + 16, MAP.d / 2 - 16);
     var pc = collideSolids(e.x, e.z, 1.7 * bigMechMul(e.esc), ox, oz);
+    if (G.decks) pc = hopStep(e, ox, oz, pc, 1.7 * bigMechMul(e.esc), dt, e.hopT > G.elapsed);
     /* zaprel sa (kapsa medzi kameňmi, stena domu)? Nakráčal 5 m a skoro
        sa nepohol: skúsi to bokom, nabudúce z druhej strany a väčším
        oblúkom. Po snímkach sa to merať nedá, v kapse sa mech chveje. */
@@ -1400,7 +1402,7 @@ function updateEnemies(dt) {
     if (pace > 0.5) stompCars(e.x, e.z, 1.4 * e.esc);
     /* aj nepriateľ pri točení na mieste presľapuje a kroky mu znejú */
     var yawRate = dt > 0 ? dHead / dt : 0;
-    var gaitSpeed = Math.hypot(mv, strafe) + Math.abs(turnStepSpeed(yawRate, e.esc, mv));
+    var gaitSpeed = e.air ? 0 : Math.hypot(mv, strafe) + Math.abs(turnStepSpeed(yawRate, e.esc, mv));
     e.walk += gaitAdvance(e.refs, gaitSpeed, dt);
     if (footfall(e.refs) && gaitSpeed > 1.2) sndEnemyStep(e, gaitSpeed);
     e.torsoAng += clamp(torsoTarget - e.torsoAng, -e.twistRate * dt, e.twistRate * dt);
@@ -1412,7 +1414,7 @@ function updateEnemies(dt) {
         && G.elapsed > G.graceUntil && !G.over)
       enemyFire(e, dist);
     /* transform + animácia; vo vode brodí ako hráč (mechBaseY) */
-    var gy = mechBaseY(e.x, e.z, e.esc);
+    var gy = footY(e);
     skidSpray(e, e.x, isWater(e.x, e.z) ? WATER_Y : terrainH(e.x, e.z), e.z, dt);
     e.refs.pivot.position.set(e.x, gy, e.z);
     e.refs.root.rotation.y = e.heading;
@@ -1421,7 +1423,7 @@ function updateEnemies(dt) {
       -0.8, 0.8)) * 0.5; /* naklonenie do svahu */
     e.ref.x = e.x; e.ref.z = e.z; e.ref.heading = e.heading; e.ref.baseY = gy;
     animateMech(e.refs, e.walk + e.phase, gaitSpeed, e.legWear, e.torsoAng, 0,
-      e.flashT * 0.12, 0, 1 - e.parts.la, 1 - e.parts.ra, dt, 0,
+      e.flashT * 0.12, 0, 1 - e.parts.la, 1 - e.parts.ra, dt, hopBend(e, 0, dt),
       { move: mv, side: strafe, yaw: yawRate });
     var hpF = clamp(e.hp / e.maxHp, 0, 1);
     var tint = 0.45 + 0.55 * hpF;
@@ -1443,7 +1445,7 @@ var camPos = new B.Vector3(0, 10, -150), camTarget = new B.Vector3(0, 4, -120);
 function updateCamera(dt) {
   /* výška mecha, nie dna: vo vode mech brodí (mechBaseY), kamera aj
      pohľad sa držia jeho trupu, nie 6 m hlbokého dna jazera */
-  var baseY = mechBaseY(G.px, G.pz, G.mech.scale);
+  var baseY = footY(G);
   var desired, look;
   /* po zapnutí sa kamera sama plynule vráti za mech (orbit → 0);
      so zaseknutým pásom vo vonkajšom pohľade rozhliadanie drží,
@@ -1583,7 +1585,7 @@ function updateHealthBars(dt) {
   G.enemies.forEach(function (e) {
     ensureHpEl(e);
     var dist = Math.hypot(e.x - G.px, e.z - G.pz);
-    var topY = mechBaseY(e.x, e.z, e.esc) + (e.fallen ? 3.4 : e.barTop + 1.1);
+    var topY = footY(e) + (e.fallen ? 3.4 : e.barTop + 1.1);
     var p = projectToScreen(e.x, topY, e.z);
     /* nad nepriateľom je len pás zdravia, detail má panel cieľa a pravý
        displej. Pás len pri kontakte senzora/trackingu (výnimky: paľba na
