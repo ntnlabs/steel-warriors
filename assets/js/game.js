@@ -106,7 +106,7 @@ function startGameInner() {
     recoil: 0, partDead: {},
     speed: 0, walk: 0,
     hp: mechDef.armor, hpMax: mechDef.armor, parts: { ct: 1, la: 1, ra: 1, ll: 1, rl: 1 },
-    heat: 0, overheated: false, selW: 0, cds: [], wInt: [], hot: [], ammo: [], ohT: 0, steamT: 0, heatWarnT: 0, /* ammo = zostávajúce raketové salvy podľa veľkosti mecha, null = bez munície */
+    heat: 0, overheated: false, selW: 0, cds: [], wInt: [], hot: [], ammo: [], ohT: 0, heatWarnT: 0, /* ammo = zostávajúce raketové salvy podľa veľkosti mecha, null = bez munície */
     power: "on", bootT: 0, droop: 0, /* power down/up: on | off | boot; droop = zvesenie trupu/rúk */
     bootFlareT: 0, flareId: 0, /* výboj signatúry pri štarte reaktora */
     salvo: { until: -1, power: 0, shots: 0 }, lastShotT: -99, /* salvy + čas posledného výstrelu (muzzle flash vidno ďalej než senzor) */

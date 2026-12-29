@@ -59,6 +59,7 @@ assets/
   js/sim.js                 simulácia: pohyb, AI, kamery, aktualizácia HUD
   js/forest.js              kreslenie lesa po dávkach
   js/culling.js             šetrenie grafiky: mechy za domami, tiene mimo dosahu, obrysy mechov
+  js/steam.js               para z prehriateho mecha
   js/main.js                hlavná slučka, inicializácia, minimapa
   models/mechs/             3D modely mechov bez zbraní: <id mecha>.glb
   models/mechs/textures/    spoločné textúry mechov

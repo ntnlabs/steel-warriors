@@ -585,17 +585,7 @@ function updatePlayer(dt) {
     }
   }
   if (G.heat < 60) { G.heatWarnT = 0; G.loadout.forEach(function (w, i) { G.hot[i] = false; }); }
-  /* para z trupu od 80 % — viditeľný stav ešte pred poškodením;
-     samotné poškodenie zbraní beží pri vypnutí naplno a nad 90 % pomaly */
-  if (G.heat >= 80 || G.overheated) {
-    G.steamT -= dt;
-    if (G.steamT <= 0) {
-      G.steamT = G.overheated || G.heat >= 90 ? 0.12 : 0.22;
-      burst(new B.Vector3(G.px, groundH + 5.6 * mechDef.scale, G.pz), 5,
-        new B.Color4(0.92, 0.95, 0.97, 0.55), new B.Color4(0.8, 0.85, 0.88, 0.4),
-        1.1, 1.2, 0.9, 2.2, "standard");
-    }
-  }
+  /* paru robí steam.js; poškodenie zbraní beží pri vypnutí naplno a nad 90 % pomaly */
   var hotRate = G.overheated ? 1 : G.heat >= 90 ? 0.35 : 0;
   if (hotRate > 0) {
     G.ohT += hotRate * dt;
@@ -725,17 +715,6 @@ function updateEnemyHeat(e, dt) {
     e.lightsT = Math.max(e.lightsT || 0, 0.8 + Math.random() * 0.9);
   }
   if (e.heat < 60) e.weapons.forEach(function (w) { w.hot = false; });
-  /* para z trupu od 80 % — viditeľný stav ako u hráča */
-  if ((e.heat >= 80 || e.overheated)
-      && Math.hypot(e.x - G.px, e.z - G.pz) < 230) {
-    e.steamT -= dt;
-    if (e.steamT <= 0) {
-      e.steamT = e.overheated || e.heat >= 90 ? 0.14 : 0.26;
-      burst(new B.Vector3(e.x, footY(e) + 5.6 * e.esc, e.z), 5,
-        new B.Color4(0.92, 0.95, 0.97, 0.55), new B.Color4(0.8, 0.85, 0.88, 0.4),
-        1.1, 1.2, 0.9, 2.2, "standard");
-    }
-  }
   /* teplo poškodzuje zbrane, ktoré pri ňom strieľali — ako u hráča */
   var hotRate = e.overheated ? 1 : e.heat >= 90 ? 0.35 : 0;
   if (hotRate > 0) {

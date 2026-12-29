@@ -115,7 +115,7 @@ function spawnEnemy(x, z, alerted, opts) {
     lights: false, lightsT: Math.random() * 0.6,
     lightsNightAt: 0.22 + Math.random() * 0.16,
     /* teplo a munícia ako hráč: rovnaké prahy, rovnaké peklo */
-    heat: 0, overheated: false, steamT: 0, ohT: 0, coverW: 0, coverT: 0 };
+    heat: 0, overheated: false, ohT: 0, coverW: 0, coverT: 0 };
   /* AI pilot: vybraný pred stavbou (loadout je jeho); na
      preferovanom mechovi +10 % ku všetkému a podpísané kombo */
   e.pilot = pilot;
