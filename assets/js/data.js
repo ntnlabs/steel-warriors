@@ -130,7 +130,7 @@ function slotKeyDown(i){ var n=slotKey(G.mech.mounts[i]); return !!(G.keys["Digi
 function torsoLimit(){ return (G&&G.mech?G.mech.twist:80)*Math.PI/180; }
 /* SENZOR PER MECH — symetricky: každý mech má vlastný dosah z definícií
    (LOCUST 200 · JENNER 188 · WOLVERINE 176 · BATTLEMASTER 156 m). Hráčov
-   kontakt (minimapa, displej cieľa, menovka aj detail nad mechom) platí len v dosahu
+   kontakt (radar, displej cieľa, menovka aj detail nad mechom) platí len v dosahu
    jeho mecha a na dohľad (budovy kryjú); pod 60 m zachytí aj cez kryt —
    rovnaké pravidlo, akým nepriatelia zisťujú hráča.
    POWER DOWN: vypnutý mech (G.power==="off") nemá signatúru — nepriateľský
@@ -351,7 +351,7 @@ function sensorContact(e){
     e._ptSeen=e._ctT=G.elapsed; return true;
   }
   /* strom či hrebeň medzi vami len na okamih: kontakt ešte chvíľu drží,
-     aby pás zdravia, panel cieľa ani bod na minimape neblikali */
+     aby pás zdravia, panel cieľa ani bod na radare neblikali */
   return e._ctT!=null&&G.elapsed-e._ctT<1.5;
 }
 /* MENOVKA nie je homing signal: meno + pruh zdravia vidíš len pri

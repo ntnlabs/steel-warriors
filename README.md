@@ -61,7 +61,8 @@ assets/
   js/culling.js             šetrenie grafiky: mechy za domami, tiene mimo dosahu, obrysy mechov
   js/steam.js               para z prehriateho mecha
   js/deep.js                hlboká rieka: pohľad pod vodou, bubliny, zbrane vo vode
-  js/main.js                hlavná slučka, inicializácia, minimapa
+  js/radar.js               radar: kruh dosahu senzora, mimo neho len smery na okraji
+  js/main.js                hlavná slučka, inicializácia
   models/mechs/             3D modely mechov bez zbraní: <id mecha>.glb
   models/mechs/textures/    spoločné textúry mechov
   models/weapons/           3D modely zbraní, nezávislé od mechov: <id zbrane>.glb

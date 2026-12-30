@@ -231,8 +231,6 @@ function startGameInner() {
   if (mission.id === "blackbox") setupSpecial();
   buildArmorHUD(); buildWeapHUD(); updateObjective(); updateTorsoDial(true);
   syncPowerBtn(); syncCrouchBtn(); syncSndBtn(); syncLightsBtn();
-  var mmCap=document.querySelector("#minimapWrap .cap");
-  if(mmCap)mmCap.textContent=T.input_senzor+playerSensor()+" m";
   rocketLock.target = null; rocketLock.t = 0; rocketLock.locked = false;
   showMsg(mission.name, ""); /* cieľ je v paneli hore vľavo, netreba ho písať dvakrát */
   audio();

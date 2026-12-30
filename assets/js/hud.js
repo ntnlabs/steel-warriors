@@ -231,7 +231,7 @@ function buildWeapHUD(){
   updateRocketAmmoHUD();
 }
 /* Počet zostávajúcich raketových sálv veľkým číslom v pravom hornom
-   rohu, v paneli nad minimapou — každý pod vlastný riadok, viditeľné
+   rohu, v paneli nad radarom — každý pod vlastný riadok, viditeľné
    vždy, aj na mobile a v kokpite. Mech bez rakiet panel nemá. */
 function updateRocketAmmoHUD(){
   var el=document.getElementById("rocketAmmo");

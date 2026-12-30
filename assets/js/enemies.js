@@ -377,7 +377,7 @@ function enemyRaidFire(e, bld) {
    V polovici cesty čakajú vypnuté mechy v zálohe: bez signatúry,
    čupiace, tmavé. Keď konvoj vojde do pasce (alebo ich hráč nájde /
    trafí), powerupnú sa — a z hráčovho pohľadu to nie je tiché:
-   stúpajúci zvuk štartu reaktora, oranžový výboj na minimape aj
+   stúpajúci zvuk štartu reaktora, oranžový výboj na radare aj
    okolo mecha, para, zdvihnutie torza z čupnutia a v noci blikajúce
    reflektory, kým systémy nenabehnú (1,8 s, ako tvoj vlastný štart).
    Potom idú po vozidlách, nie po hráčovi — kým ich hráč neprezradí

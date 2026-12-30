@@ -1089,7 +1089,7 @@ function updateEnemies(dt) {
     }
     /* ZÁLOHA: vypnutý mech čupí, nesvieti, nestrieľa, senzor ho
        identifikuje až pod 30 m, čupiaceho pod asi 22 m — rovnako ako vypnutého hráča. Štart reaktora trvá 1,8 s: torzo sa
-       zdvíha z čupnutia, reflektory blikajú, výboj je na minimape. */
+       zdvíha z čupnutia, reflektory blikajú, výboj je na radare. */
     if (e.powerState === "dark" || e.powerState === "boot") {
       if (e.powerState === "dark" && e.bootDelay > 0) {
         e.bootDelay -= dt;
@@ -1613,7 +1613,6 @@ function updateHealthBars(dt) {
     n.el.style.opacity = clamp(n.life / 0.5, 0, 1);
   }
 }
-var mmCtx = null, mmT = 0;
 function updateHUD(dt, inWater) {
   var groundH = terrainH(G.px, G.pz);
   var bio = biomeAt(G.px, G.pz, groundH);
@@ -1719,7 +1718,6 @@ function updateHUD(dt, inWater) {
     }
   });
   updateRocketAmmoHUD();
-  mmT -= dt;
-  if (mmT < 0) { mmT = 0.18; drawMinimap(); }
+  updateRadar(dt);
 }
 

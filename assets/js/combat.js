@@ -1411,7 +1411,7 @@ function updateMechCollisions(dt) {
 
 /* ---------- ŠPECIÁLNE MISIE: ČIERNA SKRINKA + CARNAGE ----------
    Splnenie oboch odomkne špeciálny mech (mechUnlocked).
-   Ciele značia jantárové majáky vo svete aj značky na minimape. */
+   Ciele značia jantárové majáky vo svete aj značky na radare. */
 function makeBeacon(x, z, hex) {
   var mat = ownWorldMat(new B.StandardMaterial("beaconMat", scene));
   mat.emissiveColor = B.Color3.FromHexString(hex || "#ffb000");

@@ -55,7 +55,7 @@ window.STEEL_LEGION = (function () {
               mech, tým menej citlivý chrbát. Platí symetricky.
      sensor = dosah senzora v metroch, každý mech vlastný (skaut najlepší,
               najväčší najkratší). Platí symetricky pre hráča aj nepriateľov:
-              kontakt na radare/minimape len v tomto dosahu a na dohľad.
+              kontakt na radare len v tomto dosahu a na dohľad.
      lights = reflektory podľa veľkosti: go = lampy na trupe svietia kam mech
               ide (smer nôh, široký kužeľ, slabšie; BattleMaster 4 do prednej
               pologule), aim = lampy po stranách hlavy svietia kam sa mieri,
