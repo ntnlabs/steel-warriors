@@ -104,16 +104,17 @@ function dubaiWindows() {
       B.Texture.TRILINEAR_SAMPLINGMODE);
   });
 }
-/* night 0–1; alarm = všetko okrem reaktora pulzuje do červena */
+/* night 0–1; alarm = všetko okrem reaktora pulzuje do červena. Farby sa
+   prepisujú cez copyFrom: priradenie novej obehne všetky objekty mapy. */
 function lightDubai(night, alarm) {
   if (!MAP.plan) return;
   var pulse = alarm ? 0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin(G.elapsed * 3.4), 2) : 1;
   Object.keys(NEONS).forEach(function (n) {
     var c = B.Color3.FromHexString(alarm && n !== "core" ? ALARM : NEONS[n]).toLinearSpace();
-    neonMat(n).emissiveColor = c.scale((0.4 + 2.2 * night) * (n === "core" ? 1.15 + 0.35 * Math.sin(performance.now() / 420) : pulse));
-    if (worldMatCache["pool_" + n]) worldMatCache["pool_" + n].emissiveColor = c.scale(night * (n === "core" ? 0.4 : 0.15 * pulse));
+    neonMat(n).emissiveColor.copyFrom(c.scale((0.4 + 2.2 * night) * (n === "core" ? 1.15 + 0.35 * Math.sin(performance.now() / 420) : pulse)));
+    if (worldMatCache["pool_" + n]) worldMatCache["pool_" + n].emissiveColor.copyFrom(c.scale(night * (n === "core" ? 0.4 : 0.15 * pulse)));
   });
-  if (dubaiMats["SL glass"]) dubaiMats["SL glass"].emissiveColor = new B.Color3(night, night, night).scale(0.9);
+  if (dubaiMats["SL glass"]) dubaiMats["SL glass"].emissiveColor.set(night * 0.9, night * 0.9, night * 0.9);
 }
 /* odlesk neónu na zemi okolo domu alebo plošiny */
 var poolShapes = {};

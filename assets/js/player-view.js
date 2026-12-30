@@ -601,12 +601,12 @@ function nightBlindMul(e) {
 function paintLens(l, on) {
   var m = l.lensMat;
   if (l.lensOff) {
-    m.emissiveColor = on ? new B.Color3(1.6, 1.15, 0.55) : new B.Color3(0, 0, 0);
-    m.albedoColor = l.lensOff.scale(l.alive ? 1 : 0.15);
+    if (on) m.emissiveColor.set(1.6, 1.15, 0.55); else m.emissiveColor.set(0, 0, 0);
+    l.lensOff.scaleToRef(l.alive ? 1 : 0.15, m.albedoColor);
     return;
   }
-  m.emissiveColor = on ? B.Color3.FromHexString("#ffb340").scale(0.95) : new B.Color3(0.06, 0.03, 0.02);
-  m.diffuseColor = on ? new B.Color3(0.05, 0.05, 0.05) : new B.Color3(0.02, 0.02, 0.02);
+  m.emissiveColor.copyFrom(on ? B.Color3.FromHexString("#ffb340").scale(0.95) : new B.Color3(0.06, 0.03, 0.02));
+  m.diffuseColor.copyFrom(on ? new B.Color3(0.05, 0.05, 0.05) : new B.Color3(0.02, 0.02, 0.02));
 }
 function setBeams(refs, on) {
   if (!refs) return;

@@ -190,7 +190,9 @@ function updateSky() {
   fill.diffuse.copyFrom(B.Color3.Lerp(P.fog, new B.Color3(1, 1, 1), 0.45));
   try { scene.environmentIntensity = 0.06 + dayF * 1.34; } catch (e) {}
   scene.ambientColor.set(0.03 + dayF * 0.41, 0.03 + dayF * 0.37, 0.035 + dayF * 0.325);
-  if (renderPipe) renderPipe.imageProcessing.exposure = 0.8 + dayF * 0.24;
+  /* priamo, nie cez exposure: to by pri každej zmene obehlo všetky materiály
+     krát všetky objekty mapy a v lese by snímka trvala aj 150 ms */
+  if (renderPipe) renderPipe.imageProcessing.imageProcessingConfiguration._exposure = 0.8 + dayF * 0.24;
   if (starMesh) {
     starMesh.material.alpha = clamp(-elev * 2.4 - 0.05, 0, 0.95) * (1 - mist);
     starMesh.setEnabled(starMesh.material.alpha > 0); /* cez deň ich netreba kresliť */
@@ -211,12 +213,11 @@ function updateSky() {
     updateSky._t = performance.now();
     G.destructibles.forEach(function (d) {
       if (d.type === "building" && !d.dead && d.bodyMat)
-        d.bodyMat.emissiveColor = new B.Color3(0.85, 0.62, 0.3).scale(0.05 + night * 0.5);
+        new B.Color3(0.85, 0.62, 0.3).scaleToRef(0.05 + night * 0.5, d.bodyMat.emissiveColor);
     });
     lightWindows(night); lightLamps(night);
     lightDubai(night, G.special && G.mission.id === "dubai" && G.special.phase > 0);
-    MAT.lampAmber.emissiveColor = B.Color3.FromHexString("#ffb340")
-      .scale(0.35 + night * 2.2);
+    B.Color3.FromHexString("#ffb340").scaleToRef(0.35 + night * 2.2, MAT.lampAmber.emissiveColor);
   }
   if (deep.on) soakSky();
   document.getElementById("clockTxt").textContent = fmtHour(h);

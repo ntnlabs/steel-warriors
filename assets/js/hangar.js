@@ -23,7 +23,7 @@ function renderDriver(){
 }
 
 /* ---------- STAV HANGÁRA ---------- */
-var selMech=2, selMission=0, hangarMsg=null, hangarSlotErr=null; /* hangarSlotErr={slot,reasons}: chyba osadenia nad poľom danej zbrane */
+var selMech=2, selMission=0, hangarMsg=null;
 var duelMap="patrol", duelMech=-1, duelDiff=1; /* DUEL 1:1: mapa, protivník (-1 = náhodný), obtiažnosť */
 /* Osadenie si pamätá každý mech zvlášť (ako v deme): prepnutie mecha
    v hangári ti nerozhádže zbrane, skupiny ani upgrady ostatných. */
@@ -95,8 +95,8 @@ function renderHangar(){
       +(m.profile?"<p class='profile'>"+m.profile+"</p>":"");
    }
    b.onclick=function(){
-     if(!mechUnlocked(MECHS[i])){ hangarMsg=T.hangar_specialny_mech_spln_obe_specialne_misie; hangarSlotErr=null; renderHangar(); return; }
-     selMech=i; var hs=hangarState(MECHS[i]); loadout=hs.loadout; upgrades=hs.upgrades; groups=hs.groups; hangarMsg=null; hangarSlotErr=null; renderHangar();
+     if(!mechUnlocked(MECHS[i])){ hangarMsg=T.hangar_specialny_mech_spln_obe_specialne_misie; renderHangar(); return; }
+     selMech=i; var hs=hangarState(MECHS[i]); loadout=hs.loadout; upgrades=hs.upgrades; groups=hs.groups; hangarMsg=null; renderHangar();
    };
    g.appendChild(b);
  });
@@ -110,22 +110,19 @@ function renderHangar(){
    (function(s){
      var mt=mech.mounts[s], w=loadout[s]?WEAPONS[loadout[s]]:null, up=upgrades[s];
      var row=document.createElement("div"); row.className="slot";
+     /* zbraň, s ktorou by mech prekročil váhu mountu, svoju váhu alebo energiu, je v zozname sivá */
+     function fits(k){ var trial=loadout.slice(); trial[s]=k; return k===loadout[s]||validateLoadout(mech,trial).ok; }
      var opts="<option value=''"+(!loadout[s]?" selected":"")+T.hangar_prazdny_mount
-       +WKEYS.filter(function(k){return mountTakes(mt,k);}).map(function(k){var wk=WEAPONS[k];return "<option value='"+k+"'"+(k===loadout[s]?" selected":"")+">"+wk.name+T.hangar_dmg+Math.round(wk.dmg*(1+up*.3))+(wk.count?" ×"+wk.count:"")+(rocketSalvosFor(mech.tons,k)!=null?" · "+rocketSalvosFor(mech.tons,k)+T.hangar_salv:"")+T.hangar_dosah+weaponRange(k,mt)+T.hangar_m_teplo+wk.heat+" · "+wk.weight+T.hangar_t_energia+wk.energy+"</option>";}).join("");
-     var serr=(hangarSlotErr&&hangarSlotErr.slot===s)?hangarSlotErr.reasons:null;
+       +WKEYS.filter(function(k){return mountTakes(mt,k);}).map(function(k){var wk=WEAPONS[k];return "<option value='"+k+"'"+(k===loadout[s]?" selected":"")+(fits(k)?"":" disabled")+">"+wk.name+T.hangar_dmg+Math.round(wk.dmg*(1+up*.3))+(wk.count?" ×"+wk.count:"")+(rocketSalvosFor(mech.tons,k)!=null?" · "+rocketSalvosFor(mech.tons,k)+T.hangar_salv:"")+T.hangar_dosah+weaponRange(k,mt)+T.hangar_m_teplo+wk.heat+" · "+wk.weight+T.hangar_t_energia+wk.energy+"</option>";}).join("");
      row.innerHTML="<div class='lbl'>"+mt.label+"<small>"+(mt.only?T.hangar_len_rakety:"")+(mt.reach?T.hangar_dostrel+Math.round((mt.reach-1)*100)+" % · ":"")+T.hangar_mount_max+mt.maxWeight+T.hangar_t_klavesa+slotKey(mt)+"</small></div>"
-       +"<div>"+(serr?"<div class='sloterr' role='alert'>"+serr.map(function(r){return "✕ "+r;}).join("<br>")+"</div>":"")
-       +"<select"+(serr?" class='err'":"")+T.hangar_aria_label_zbran_na_mounte+mt.label+"'>"+opts+"</select>"
+       +"<div><select"+T.hangar_aria_label_zbran_na_mounte+mt.label+"'>"+opts+"</select>"
        +(w?"<div class='wstats'><span class='dmgstat'>"+T.hangar_dmg_2+" <b>"+Math.round(w.dmg*(1+up*.3))+(w.count?" ×"+w.count:"")+"</b></span><span>"+T.heat+" <b>"+w.heat+"</b></span><span>"+T.hangar_dosah_2+" <b>"+weaponRange(loadout[s],mt)+T.hangar_m_vaha+w.weight+" t</b></span>"+(rocketSalvosFor(mech.tons,loadout[s])!=null?"<span>"+T.hangar_salvy+" <b>"+rocketSalvosFor(mech.tons,loadout[s])+"</b></span>":"")+"<span>"+T.energy+" <b>"+w.energy+"</b></span></div>"
           :"<div class='wstats'><span>—</span></div>")+"</div>"
        +"<div class='slotbtns'><button class='grpbtn g"+((groups[s]||0)+1)+T.hangar_title_palebna_skupina_sk1_sk2_skupina+((groups[s]||0)+1)+"</button>"
        +"<button class='upg'>"+(up===0?T.hangar_upgrade_mk_ii:up===1?T.hangar_upgrade_mk_iii:T.hangar_mk_iii_max)+"</button>"
        +"<button class='dng'"+(up===0?" disabled":"")+">"+(up===0?T.hangar_mk_i_min:up===1?T.hangar_downgrade_mk_i:T.hangar_downgrade_mk_ii)+"</button></div>";
      row.querySelector("select").onchange=function(e){
-       var trial=loadout.slice(); trial[s]=e.target.value||null;
-       var v=validateLoadout(mech,trial);
-       if(!v.ok){ hangarSlotErr={slot:s,reasons:v.reasons}; hangarMsg=null; renderHangar(); return; }
-       loadout[s]=trial[s]; hangarMsg=null; hangarSlotErr=null; renderHangar();
+       loadout[s]=e.target.value||null; hangarMsg=null; renderHangar();
      };
      row.querySelector(".grpbtn").onclick=function(){ if(!loadout[s])return; groups[s]=groups[s]===0?1:0; renderHangar(); };
      row.querySelector(".upg").onclick=function(){ if(!loadout[s])return; if(upgrades[s]<2){upgrades[s]++; renderHangar();} };

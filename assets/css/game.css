@@ -81,8 +81,7 @@ h2.sec span{color:var(--muted);letter-spacing:1px;font-size:11px;float:right;mar
 .slot .lbl{font-size:11px;color:var(--amber);letter-spacing:1px;line-height:1.5}
 .slot .lbl small{display:block;color:var(--muted);letter-spacing:0}
 .slot select{background:#060805;color:var(--green);border:1px solid var(--line2);padding:8px;font-size:13px;width:100%;min-height:44px}
-.slot .sloterr{color:var(--red);font-size:14px;font-weight:bold;line-height:1.5;margin-bottom:6px}
-.slot select.err{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.slot option:disabled{color:#56636c}
 .upg{background:#060805;color:var(--amber);border:1px solid var(--amber);padding:8px 12px;font-size:12px;letter-spacing:1px;white-space:nowrap}
 .upg:active{transform:translateY(1px)}
 .slotbtns{display:flex;flex-direction:column;gap:6px}

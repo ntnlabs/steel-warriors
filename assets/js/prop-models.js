@@ -155,8 +155,8 @@ function propChunk(kind, w, h, d) {
 }
 /* v noci svietia pouličné lampy, svetlomety konvoja a slabšie zaparkované autá (0 = deň) */
 function lightLamps(night) {
-  if (propModelsReady) propMats["SL lamp"].emissiveColor = new B.Color3(1, 0.72, 0.36).scale(night * 2.2);
-  if (carModelsReady) carMats["SL lamp"].emissiveColor = new B.Color3(night, night, night);
+  if (propModelsReady) propMats["SL lamp"].emissiveColor.set(night * 2.2, night * 1.584, night * 0.792);
+  if (carModelsReady) carMats["SL lamp"].emissiveColor.set(night, night, night);
 }
 /* zvalená lampa zhasne */
 function killLamp(post) {

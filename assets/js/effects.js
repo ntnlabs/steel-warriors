@@ -11,6 +11,16 @@ var pendingBooms = [];  /* reťazové výbuchy sudov s oneskorením */
 var pendingWeaponBooms = []; /* zbrane na zničenej časti vybuchujú postupne */
 var debrisBodies = [];  /* fyzikálne trosky s TTL */
 
+/* vlastný materiál ohnivej gule či tlakovej vlny. Nikto ho ešte nenosí, tak
+   nech pri nastavovaní neobieha všetky objekty mapy (v lese ich je päťtisíc). */
+function boomMat(name, col, alpha) {
+  var m = new B.StandardMaterial(name, scene);
+  m._markAllSubMeshesAsDirty = function () {};
+  m.emissiveColor = col; m.diffuseColor = new B.Color3(0, 0, 0);
+  m.alpha = alpha; m.disableLighting = true; m.backFaceCulling = false; m._own = true;
+  delete m._markAllSubMeshesAsDirty;
+  return m;
+}
 function addEffect(mesh, kind, life, vel, spin) {
   effects.push({ mesh: mesh, kind: kind, ttl: life, life: life, vel: vel || null, spin: spin || null });
 }
@@ -358,11 +368,8 @@ function explodeWeapon(ref, mount, dir) {
   ws.node.setEnabled(false);
   /* ohnivá guľa + jadro + tlaková vlna, ako pri sude, len menšie */
   function ball(diam, col, alpha, life) {
-    var m = new B.StandardMaterial("wpnBoomMat", scene);
-    m.emissiveColor = col; m.diffuseColor = new B.Color3(0, 0, 0);
-    m.alpha = alpha; m.disableLighting = true; m.backFaceCulling = false; m._own = true;
     var mesh = B.MeshBuilder.CreateSphere("wpnBoom", { diameter: diam, segments: 16 }, scene);
-    mesh.position.copyFrom(pos); mesh.material = m; mesh.isPickable = false;
+    mesh.position.copyFrom(pos); mesh.material = boomMat("wpnBoomMat", col, alpha); mesh.isPickable = false;
     addEffect(mesh, life > 0.45 ? "shock" : "fireball", life);
   }
   ball(1.25 * big, new B.Color3(1, 0.5, 0.14), 0.78, 0.42);
@@ -449,24 +456,16 @@ var BOOMS = {
 function explode(prop, by) {
   var pos = prop.mesh.getAbsolutePosition().clone(), how = BOOMS[prop.kind], big = how.size;
   /* ohnivá guľa + tlaková vlna + dymový stĺp */
-  var fbMat = new B.StandardMaterial("fireballMat", scene);
-  fbMat.emissiveColor = new B.Color3(1, 0.5, 0.14); fbMat.diffuseColor = new B.Color3(0, 0, 0);
-  fbMat.alpha = 0.75; fbMat.disableLighting = true; fbMat.backFaceCulling = false; fbMat._own = true;
   var fb = B.MeshBuilder.CreateSphere("fireball", { diameter: 2.3 * big, segments: 16 }, scene);
-  fb.position.copyFrom(pos); fb.position.y += 0.4; fb.material = fbMat; fb.isPickable = false;
+  fb.position.copyFrom(pos); fb.position.y += 0.4; fb.material = boomMat("fireballMat", new B.Color3(1, 0.5, 0.14), 0.75); fb.isPickable = false;
   addEffect(fb, "fireball", 0.3 + 0.25 * big);
   var fb2 = B.MeshBuilder.CreateSphere("fireballCore", { diameter: 1.3 * big, segments: 14 }, scene);
   fb2.position.copyFrom(pos); fb2.position.y += 0.4;
-  var fb2Mat = fbMat.clone("fireballCoreMat");
-  fb2Mat.emissiveColor = new B.Color3(1, 0.82, 0.45); fb2Mat._own = true;
-  fb2.material = fb2Mat; fb2.isPickable = false;
+  fb2.material = boomMat("fireballCoreMat", new B.Color3(1, 0.82, 0.45), 0.75); fb2.isPickable = false;
   addEffect(fb2, "fireball", 0.2 + 0.2 * big);
-  var swMat = new B.StandardMaterial("shockMat", scene);
-  swMat.emissiveColor = new B.Color3(1, 0.72, 0.42); swMat.diffuseColor = new B.Color3(0, 0, 0);
-  swMat.alpha = 0.34; swMat.disableLighting = true; swMat.backFaceCulling = false; swMat._own = true;
   var sw = B.MeshBuilder.CreateSphere("shockwave", { diameter: 2 * big, segments: 20 }, scene);
   sw.position.copyFrom(pos); sw.position.y = Math.max(0.5, pos.y);
-  sw.material = swMat; sw.isPickable = false;
+  sw.material = boomMat("shockMat", new B.Color3(1, 0.72, 0.42), 0.34); sw.isPickable = false;
   addEffect(sw, "shock", 0.3 + 0.2 * big);
   var scorchMat = new B.StandardMaterial("scorchMat", scene);
   scorchMat.diffuseColor = new B.Color3(0.05, 0.04, 0.03); scorchMat.alpha = 0.5;

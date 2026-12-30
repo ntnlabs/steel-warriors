@@ -912,11 +912,8 @@ function explodeFx(x, y, z, power, smoke, size) {
      klopkanie pri súvislej paľbe, aj keď mech stál */
   if (power >= 0.85) sndBoom(power > 1.5, pos, size || power * 18);
   function ball(diam, col, alpha, life, kind) {
-    var m = new B.StandardMaterial("boomMat", scene);
-    m.emissiveColor = col; m.diffuseColor = new B.Color3(0, 0, 0);
-    m.alpha = alpha; m.disableLighting = true; m.backFaceCulling = false; m._own = true;
     var mesh = B.MeshBuilder.CreateSphere("boomBall", { diameter: diam, segments: 16 }, scene);
-    mesh.position.copyFrom(pos); mesh.material = m; mesh.isPickable = false;
+    mesh.position.copyFrom(pos); mesh.material = boomMat("boomMat", col, alpha); mesh.isPickable = false;
     addEffect(mesh, kind, life);
   }
   ball(1.5 * power, new B.Color3(1, 0.5, 0.14), 0.78, 0.45, "fireball");

@@ -86,17 +86,15 @@ function defaultLoadout(mech){ return mech.mounts.map(function(mt){ return mech.
 /* Validácia osadenia voči mountom a limitom — rovnaké pravidlá ako v deme:
    každý mount má vlastný limit váhy, mech celkové limity váhy a energie. */
 function validateLoadout(mech,keys){
-  var weight=0,energy=0,count=0,reasons=[];
+  var weight=0,energy=0,count=0,ok=true;
   mech.mounts.forEach(function(mt,i){
     var k=keys[i]; if(!k)return;
     var w=WEAPONS[k]; if(!w)return;
     count++; weight+=w.weight; energy+=w.energy;
-    if(!mountTakes(mt,k))reasons.push(w.name+T.data_nejde_na+mt.label.toLowerCase()+T.data_len_rakety);
-    if(w.weight>mt.maxWeight)reasons.push(w.name+T.data_je_na+mt.label.toLowerCase()+T.data_prilis_tazke+w.weight+T.data_t_limit_mountu+mt.maxWeight+" t)");
+    if(!mountTakes(mt,k)||w.weight>mt.maxWeight)ok=false;
   });
-  if(weight>mech.limits.weight)reasons.push(T.data_prekrocena_vaha_zbrani+weight+T.data_t_limit+mech.limits.weight+" t");
-  if(energy>mech.limits.energy)reasons.push(T.data_prekroceny_odber_energie+energy+T.data_limit+mech.limits.energy);
-  return {ok:reasons.length===0,weight:weight,energy:energy,count:count,reasons:reasons};
+  if(weight>mech.limits.weight||energy>mech.limits.energy)ok=false;
+  return {ok:ok,weight:weight,energy:energy,count:count};
 }
 /* Naklad hybe rychlostou o -10/+30 %: podla vahy nesenych zbrani voci
    nosnosti mecha (limits.weight). Prazdny mech +30 %, tri stvrtiny

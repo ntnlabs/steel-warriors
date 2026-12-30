@@ -132,7 +132,7 @@ function loadBuildingModels() {
 }
 /* v noci svietia okná (0 = deň) */
 function lightWindows(night) {
-  if (buildingModelsReady) houseMats["SL window"].emissiveColor = new B.Color3(night, night, night).scale(1.5);
+  if (buildingModelsReady) houseMats["SL window"].emissiveColor.set(night * 1.5, night * 1.5, night * 1.5);
 }
 
 /* inštancie jedného domu, zrúcaniny alebo kusa na uzle */
