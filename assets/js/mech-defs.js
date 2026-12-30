@@ -90,7 +90,7 @@ window.STEEL_LEGION = (function () {
      mounts[].reach = násobok ich dostrelu (horné pody CATAPULTA 1,2). */
   var MECHS = [
     {
-      id: "locust", name: "LOCUST", desig: "LCT-1V", tons: 20, cls: "ĽAHKÝ · SKAUT",
+      id: "locust", name: "RAPTOR", desig: "RPT-1V", tons: 20, cls: "ĽAHKÝ · SKAUT",
       armor: 120, speed: 33, heat: 14, slots: 2, scale: 0.82,
       twist: 170, twistRate: 1.7, rear: 1.8, turn: 1.15, sensor: 200, rainproof: true,
       colHex: "#7a8c5a", col2Hex: "#4c5c3a", accent: "#c96a2c", marking: "03",

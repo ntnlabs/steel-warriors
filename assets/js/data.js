@@ -525,7 +525,7 @@ var MISSIONS=[
  {id:"flags",name:T.data_flags,icon:"⚐",enemies:9,desc:T.data_flags_popis,obj:function(g){return flagsText()+" · "+T.data_mechy+g.kills}},
  {id:"dubai",name:T.data_dubaj,icon:"◭",enemies:7,startHour:22,desc:T.data_dubaj_popis,obj:function(g){var sp=g.special||{};return (sp.phase?T.data_dubaj_spat:T.data_dubaj_jadro)+Math.round(Math.hypot((sp.phase?sp.homeX:sp.x||0)-g.px,(sp.phase?sp.homeZ:sp.z||0)-g.pz))+" m"}},
  {id:"blackbox",name:T.data_cierna_skrinka,icon:"✦",enemies:5,special:true,startHour:22.5,desc:T.data_specialna_misia_v_lesoch_na_severovychode_lezi_vrak,obj:function(g){var sp=g.special||{};var tx=sp.phase?sp.homeX:sp.x,tz=sp.phase?sp.homeZ:sp.z;var d=Math.round(Math.hypot((tx||0)-g.px,(tz||0)-g.pz));return sp.phase>=2?T.data_skrinka_doma:sp.phase?T.data_navrat_so_skrinkou+d+" m":T.data_cierna_skrinka_2+d+" m"}},
- {id:"carnage",name:T.data_carnage,icon:"☠",enemies:12,special:true,startHour:22.5,desc:T.data_specialna_misia_uzky_koridor_a_ty_presne_v_strede_na,obj:function(g){return T.data_locusty+g.kills+" / 12"}},
+ {id:"carnage",name:T.data_carnage,icon:"☠",enemies:12,special:true,startHour:22.5,desc:T.data_specialna_misia_uzky_koridor_a_ty_presne_v_strede_na,obj:function(g){return T.data_raptory+g.kills+" / 12"}},
  {id:"duel",name:T.data_duel_1_1,icon:"⚔",enemies:1,duel:true,desc:T.data_jeden_proti_jednemu_vyber_si_mapu_protivnikoveho_mec,obj:function(g){return T.data_duel_1_1_2+(g.duelName||T.data_protivnik)+" · "+(g.duelDiffName||"")+(g.kills?T.data_dole:"")}},
  {id:"free",name:T.data_free_roam,icon:"∞",enemies:0,desc:T.data_najvacsia_mapa_1080_1080_m_vsetky_biomy_lesy_aj_mest,obj:function(g){return T.data_body+(g.score||0)}}
 ];
