@@ -118,7 +118,7 @@ window.STEEL_LEGION = (function () {
       lights: { hp: 13, go: 1, aim: 1, aimTilt: -0.01745, goPower: 2, goTilt: 0.075, goAngle: 0.55 }
     },
     {
-      id: "jenner", name: "JENNER", desig: "JR7-D", tons: 35, cls: "ĽAHKÝ · ÚTOČNÝ",
+      id: "jenner", name: "VIPER", desig: "VPR-7D", tons: 35, cls: "ĽAHKÝ · ÚTOČNÝ",
       armor: 210, speed: 29, heat: 13, slots: 3, scale: 0.92,
       twist: 120, twistRate: 1.45, rear: 1.55, turn: 1.0, sensor: 188,
       colHex: "#8c7a4a", col2Hex: "#5c4c2e", accent: "#a03a2a", marking: "11",

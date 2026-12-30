@@ -95,7 +95,7 @@ v `assets/js/mech-models.js`. Pravidlá pre `.glb` (mená kĺbov, úchyt a
 ústie zbrane, materiály) sú na začiatku toho súboru.
 
 - Id mechov: `locust`, `jenner`, `wolverine`, `battlemaster`, `catapult`.
-  `locust` sa v hre volá RAPTOR; id, názvy súborov a komentáre ostali pôvodné.
+  V hre sa `locust` volá RAPTOR a `jenner` VIPER; id, názvy súborov a komentáre ostali pôvodné.
 - Id zbraní: `ac10`, `laser`, `srm`, `lrm`, `ppc`, `mg`.
 - Čo model nemá alebo sa nenačíta (chýba súbor, otvorenie cez file://),
   postaví hra po starom z kociek a beží ďalej.
