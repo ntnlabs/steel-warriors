@@ -470,7 +470,7 @@ var MAPS={
    ridges:[{x1:-330,z1:-250,x2:-250,z2:60,h:15,w:85},{x1:120,z1:60,x2:300,z2:300,h:13,w:80}],
    flags:[[-200,-20],[195,20],[-10,235]],
    forests:[[-200,-20,95],[195,20,95],[-10,235,95],[0,-60,120],[-95,120,100],[115,140,100],[-120,-190,105],[130,-170,105]],
-   farms:[],forest:20,treeCap:2000,treeCapMobile:900,deep:true},
+   farms:[],forest:20,treeCap:4000,treeCapMobile:900,deep:true},
  /* rieka tečie naprieč celou mapou, mesto stojí podľa plánu v dubai.js; flat = rovná zem, plošiny na ňu nadväzujú */
  dubai:{name:T.data_dubaj_mapa,w:330,d:500,start:[0,-228],heading:0,plan:DUBAI_PLAN,
    lake:{x:0,z:0,rx:165,rz:30,river:true,deep:8.8},city:{x:0,z:0,cols:10,rows:17,narrow:true,flat:1.3},peak:null,
