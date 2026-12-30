@@ -3,11 +3,13 @@
    Bonusová krabica: vojenský kontajner so zeleným majákom. Klasický
    skript (globálny rozsah), poradie načítania určuje index.html.
 
-   Hráč ju zoberie tým, že na ňu vojde. Keď má zaseknuté torzo alebo
-   menej ako tri štvrtiny panciera, dostane opravu. Inak vyššiu úroveň
-   náhodnej funkčnej zbrane; keď sú všetky na Mk III, opravu; keď nie je
-   čo opraviť, vyššiu rýchlosť. Všetko platí do konca misie. V dueli
-   krabice nie sú, súper by ich zobrať nevedel.
+   Zoberie ju ten, kto na ňu prvý vojde: hráč aj nepriateľ, za rovnakú
+   odmenu. Kto má zaseknuté torzo alebo menej ako tri štvrtiny panciera,
+   dostane opravu. Inak vyššiu úroveň náhodnej funkčnej zbrane; keď sú
+   všetky na Mk III, opravu; keď nie je čo opraviť, vyššiu rýchlosť.
+   Všetko platí do konca misie. V dueli krabice nie sú.
+   Že krabicu zobral nepriateľ, hra hráčovi nepovie: zistí to, až keď sa
+   k nej vráti (radar.js).
    ============================================================ */
 "use strict";
 var BONUS_REPAIR = 0.5;  /* oprava: podiel plného panciera, častí, nôh aj zbraní */
@@ -77,15 +79,41 @@ function updateBonuses() {
     var lamp = b.at.position.add(new B.Vector3(0, 1.35, 0));
     b.halo.setAbsolutePosition(lamp.add(camera.position.subtract(lamp).normalize().scale(1.3)));
   });
-  if (G.over || G.power !== "on") return;
+  if (G.over) return;
+  function on(b, x, z, scale) { return Math.hypot(b.x - x, b.z - z) <= 1.2 + 1.9 * scale; }
   G.bonuses = G.bonuses.filter(function (b) {
-    if (Math.hypot(b.x - G.px, b.z - G.pz) > 1.2 + 1.9 * G.mech.scale) return true;
-    takeBonus();
+    if (G.power === "on" && on(b, G.px, G.pz, G.mech.scale)) takeBonus();
+    else {
+      var e = G.enemies.filter(function (e) { return enemyFit(e) && on(b, e.x, e.z, e.esc); })[0];
+      if (!e) return true;
+      enemyBonus(e);
+    }
     burst(b.at.position.add(new B.Vector3(0, 1.2, 0)), 40, new B.Color4(0.4, 1, 0.6, 1), new B.Color4(0.1, 0.7, 0.35, 1), 6, 0.6, 0.8, 1);
     b.at.dispose(false, false);
     b.halo.dispose(false, false);
     return false;
   });
+  G.enemies.forEach(seekBonus);
+}
+function enemyFit(e) { return !e.dead && !e.fallen && e.powerState === "on"; }
+/* Hliadka, ktorej senzor krabicu zachytí, si po ňu zájde; vždy len jeden
+   mech po jednu krabicu. Boj, poplach, stráž na veži a stratená vlajka
+   majú prednosť. Keď sa k nej nevie dostať, časom to vzdá. */
+function seekBonus(e) {
+  if (e.state !== "patrol" || e.rush || e.perch || !enemyFit(e) || G.bonuses.indexOf(e.crate) < 0) e.crate = null;
+  if (e.state !== "patrol" || e.rush || e.perch || !enemyFit(e)) return;
+  if (e.crate && G.elapsed > e.crateEnd) { e.crateNo = e.crate; e.crate = null; }
+  if (!e.crate) {
+    var best = enemySensor(e);
+    G.bonuses.forEach(function (b) {
+      var d = Math.hypot(b.x - e.x, b.z - e.z);
+      if (d > best || b === e.crateNo || G.enemies.some(function (o) { return o !== e && o.crate === b; })) return;
+      best = d; e.crate = b;
+    });
+    if (!e.crate) return;
+    e.crateEnd = G.elapsed + 20 + best / Math.max(1, e.speed * 0.42) * 2;
+  }
+  e.patrolX = e.crate.x; e.patrolZ = e.crate.z; e.patrolT = 24;
 }
 function takeBonus() {
   tone(660, 0.14, "sine", 0.06, 990);
@@ -103,19 +131,40 @@ function takeBonus() {
     showMsg(T.bonus_rychlost + Math.round(G.boost * 100) + " %", "");
   }
 }
+/* to isté pre nepriateľa, bez hlásenia a bez zvuku */
+function enemyBonus(e) {
+  if ((e.torsoJam || e.hp < e.maxHp * BONUS_HURT) && repairEnemy(e, BONUS_REPAIR)) return;
+  var low = e.weapons.filter(function (w) { return w.int > 0 && w.level < 2; });
+  if (low.length) low[Math.floor(Math.random() * low.length)].level++;
+  else if (!repairEnemy(e, BONUS_REPAIR)) e.boost += BONUS_SPEED;
+}
 /* Opraví podiel k zo všetkého, čo ešte drží; odtrhnuté časti a zničené
    zbrane nie. Vráti false, keď nebolo čo opraviť. */
-function repairPlayer(k) {
-  var fixed = G.hp < G.hpMax - 0.5, hp0 = G.hp;
+function mender(k) {
   function fix(now, max) {
     if (now >= max * 0.995) return now;
-    fixed = true;
+    fix.any = true;
     return Math.min(max, now + max * k);
   }
-  Object.keys(G.parts).forEach(function (p) { if (G.parts[p] > 0) G.parts[p] = fix(G.parts[p], 1); });
+  fix.parts = function (o) { Object.keys(o).forEach(function (p) { if (o[p] > 0) o[p] = fix(o[p], 1); }); };
+  return fix;
+}
+function repairEnemy(e, k) {
+  var fix = mender(k), fixed = e.hp < e.maxHp - 0.5 || e.torsoJam;
+  fix.parts(e.parts);
+  e.weapons.forEach(function (w) { if (w.int > 0) w.int = fix(w.int, 100); });
+  e.legWear = 1 - fix(1 - e.legWear, 1);
+  e.torsoJam = false;
+  e.hp = Math.min(e.maxHp, e.hp + e.maxHp * k);
+  return fixed || !!fix.any;
+}
+function repairPlayer(k) {
+  var fix = mender(k), hp0 = G.hp;
+  fix.parts(G.parts);
   G.wInt.forEach(function (v, i) { if (G.loadout[i] && v > 0) G.wInt[i] = fix(v, 100); });
   G.legWear = 1 - fix(1 - G.legWear, 1);
-  if (G.torsoJam != null) { G.torsoJam = null; fixed = true; }
+  var fixed = hp0 < G.hpMax - 0.5 || G.torsoJam != null || !!fix.any;
+  G.torsoJam = null;
   G.hp = Math.min(G.hpMax, G.hp + G.hpMax * k);
   if (fixed) showMsg(G.hp - hp0 >= 1 ? "+" + Math.round(G.hp - hp0) + T.combat_hp_oprava : T.bonus_oprava, "");
   return fixed;

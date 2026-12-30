@@ -102,7 +102,7 @@ function spawnEnemy(x, z, alerted, opts) {
     twist: def.twist * Math.PI / 180, twistRate: def.twistRate, rear: def.rear,
     turn: def.turn, /* otáčanie nôh podľa štatistiky mecha, ako hráč */
     flashT: 0, hpEl: null, fillEl: null, vx: 0, vz: 0, legWear: 0,
-    torsoJam: false, torsoJamAng: 0,
+    torsoJam: false, torsoJamAng: 0, boost: 0, crate: null, /* bonus.js */
     parts: { head: 1, ct: 1, la: 1, ra: 1, ll: 1, rl: 1 },
     weapons: [], fallen: false, fall: null, fight: null, plateFallen: {},
     partDead: {}, dead: false,

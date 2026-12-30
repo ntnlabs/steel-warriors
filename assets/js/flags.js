@@ -98,6 +98,7 @@ function flagOrder(e) {
   if (e.state !== "patrol" || e.post == null || e.fallen) return;
   var f = G.special.flags[e.post], d = Math.hypot(f.x - e.x, f.z - e.z);
   if (f.mine && d < FLAG_R - 4) { e.waitT = 0.5; return; } /* stojí a oslobodzuje */
+  if (!f.mine && e.crate) return; /* ide si po krabicu */
   if (!f.mine && d < 45) { e.homeX = f.x; e.homeZ = f.z; return; } /* stráži okolie */
   e.patrolX = f.x + Math.sin(e.phase) * 5; e.patrolZ = f.z + Math.cos(e.phase) * 5;
   e.patrolT = 24; e.waitT = 0; e.rush = f.mine || d > 90;

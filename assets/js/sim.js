@@ -1209,7 +1209,7 @@ function updateEnemies(dt) {
     if (G.sunk && !e.sunk) waitAshore(e);
     var slowMul = Math.max(0.35, 1 - e.legWear)
       * waterSpeedMul(e.x, e.z, e.esc) /* voda spomaľuje podľa veľkosti aj nepriateľa */
-      * wreckSpeedMul(e.x, e.z)
+      * wreckSpeedMul(e.x, e.z) * (1 + e.boost)
       * slopeSpeedMul(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading))
       * loadoutSpeedMul(e.weapons.map(function (w) { return w.key; }), e.def,
           e.weapons.map(function (w) { return w.int > 0; })); /* náklad -10/+30 % symetricky */
@@ -1325,7 +1325,7 @@ function updateEnemies(dt) {
         headTarget = enemyHeadTo(e, e.patrolX, e.patrolZ);
         mv = e.speed * (e.rush ? 0.85 : 0.42) * slowMul; /* rush: beží po stratenú vlajku */
         e.patrolT -= dt;
-        if (pd < 7 || e.patrolT <= 0) {
+        if (pd < (e.crate ? 1 : 7) || e.patrolT <= 0) { /* na krabicu treba vojsť */
           pickPatrol(e);
           e.waitT = (1.5 + Math.random() * 3.5)
             * (e.pilot && e.pilot.strat === "ambusher" ? 2.4 : 1); /* ambusher číha */
