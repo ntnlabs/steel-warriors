@@ -3,7 +3,7 @@
    Kreslenie lesa po dávkach. Klasický skript (globálny rozsah),
    poradie načítania určuje index.html.
 
-   V hustom lese je vyše tri tisíc stromov. Stojace stromy preto obraz,
+   V hustom lese sú tisíce stromov. Stojace stromy preto obraz,
    žiara ani tieň neberú po jednom: ich mriežky (inForest) sú len na
    zásahy, kreslí ich pár spoločných dávok s maticami viditeľných
    stromov. Ďalej od kamery majú dávky redšiu korunu a hrubo tesaný
@@ -24,7 +24,7 @@ function forestBatch(key, kind) {
   m.alwaysSelectAsActiveMesh = m.doNotSyncBoundingInfo = true;
   m.freezeWorldMatrix(); m.setEnabled(false);
   if (kind !== "img") m.layerMask = 0;
-  m.nearTree = kind === "img" && !/\.far/.test(key); /* v žiare ho zastúpi redší */
+  m.nearTree = kind === "img"; /* v žiare ho zastúpi najredší */
   if (kind === "cast") shadows.addShadowCaster(m, false);
   return forest.batches[id] = { mesh: m, kind: kind, data: null, n: 0 };
 }
@@ -95,10 +95,10 @@ function drawForest() {
     var how = dist < TREE_LOD ? "" : dist < FOREST_FAR ? ".far" : ".farther";
     forestPut(forestBatch(t.trunk + (how ? ".far" : ""), "img"), t);
     if (t.crown) forestPut(forestBatch(t.crown + how, "img"), t);
-    if (how || !glow.isEnabled) continue;
-    /* do žiary, kde strom len zakrýva svetlá za sebou, stačí redší aj blízky */
+    if (!glow.isEnabled) continue;
+    /* do žiary, kde strom len zakrýva svetlá za sebou, stačí najredší aj blízky */
     forestPut(forestBatch(t.trunk + ".far", "glow"), t);
-    if (t.crown) forestPut(forestBatch(t.crown + ".far", "glow"), t);
+    if (t.crown) forestPut(forestBatch(t.crown + ".farther", "glow"), t);
   }
   forestSend(["img", "glow"]);
 }

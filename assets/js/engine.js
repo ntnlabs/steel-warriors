@@ -11,10 +11,21 @@ window.addEventListener("error", function (e) { showErr(T.err_prefix + (e.messag
 window.addEventListener("unhandledrejection", function (e) { showErr(T.err_prefix + (e.reason && e.reason.message || e.reason)); });
 
 var B = window.BABYLON;
+/* Zhasnuté reflektory a záblesk ostávajú v scéne s nulovou silou (player-view.js)
+   a shader by ich aj tak počítal v každom bode obrazu. Takto ich preskočí. */
+(function skipDarkLights() {
+  var store = B.ShaderStore.IncludesShadersStore, src = store.lightFragment;
+  var lamp = "\n#if (defined(SPOTLIGHT{X}) || defined(POINTLIGHT{X})) && !defined(SHADOWONLY)\n";
+  var head = src.indexOf("\n", src.indexOf("#define CUSTOM_LIGHT{X}_COLOR")), tail = src.lastIndexOf("#endif");
+  if (head < 0 || tail < 0) return;
+  store.lightFragment = src.slice(0, head) + lamp + "if (dot(diffuse{X}.rgb, vec3(1.)) > 0.) {\n#endif\n"
+    + src.slice(head + 1, tail) + lamp + "} else { aggShadow += 1.; numLights += 1.; }\n#endif\n" + src.slice(tail);
+})();
 var canvas = document.getElementById("renderCanvas");
 var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-var engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true });
+/* hrany vyhladí FXAA v pipe nižšie; vyhladzovať ešte aj plátno by grafiku len brzdilo */
+var engine = new B.Engine(canvas, false, { preserveDrawingBuffer: true, stencil: true, powerPreference: "high-performance" });
 var dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 if (dpr > 1) engine.setHardwareScalingLevel(1 / dpr);
 var scene = new B.Scene(engine);

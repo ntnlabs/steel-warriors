@@ -514,6 +514,16 @@ function deepBlast(pos, power) {
   bubble(pos, 40 * power, 2.5 * power);
   if (pos.y > WATER_Y - 7) splash(pos.x, pos.z, clamp(power * (1 - (WATER_Y - pos.y) / 9), 0.2, 2.4));
 }
+/* Stopa sa stráca na hladine: kým je hráč pod vodou, nepriateľ do nej
+   neskočí ani cez ňu nejde na druhý breh. Prezerá svoj. */
+function waitAshore(e) {
+  if (!deepRiver()) return;
+  var side = e.z < MAP.lake.z ? -1 : 1, edge = MAP.lake.rz + 9;
+  if ((e.knownZ - MAP.lake.z) * side >= edge - 1) return;
+  var spot = streetSpot(e.knownX, MAP.lake.z + side * edge);
+  if ((spot[1] - MAP.lake.z) * side < edge - 1) spot = [e.x, e.z]; /* križovatka je až pri vode */
+  e.knownX = spot[0]; e.knownZ = spot[1];
+}
 /* Má zmysel touto zbraňou teraz strieľať? Pilot vie, čo s ňou voda spraví. */
 function waterLets(e, w) {
   if (!deepRiver() || !w.muzzle) return true;

@@ -191,7 +191,10 @@ function updateSky() {
   try { scene.environmentIntensity = 0.06 + dayF * 1.34; } catch (e) {}
   scene.ambientColor.set(0.03 + dayF * 0.41, 0.03 + dayF * 0.37, 0.035 + dayF * 0.325);
   if (renderPipe) renderPipe.imageProcessing.exposure = 0.8 + dayF * 0.24;
-  if (starMesh) starMesh.material.alpha = clamp(-elev * 2.4 - 0.05, 0, 0.95) * (1 - mist);
+  if (starMesh) {
+    starMesh.material.alpha = clamp(-elev * 2.4 - 0.05, 0, 0.95) * (1 - mist);
+    starMesh.setEnabled(starMesh.material.alpha > 0); /* cez deň ich netreba kresliť */
+  }
   if (waterMat) {
     waterMat.setVector3("sunDir", toLight.clone().normalize());
     /* odlesk zhasne, keď je slnko pod obzorom, a s mesiacom zase nabehne */
@@ -789,7 +792,7 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
    krátka zbraň (guľomet/SRM), musí prísť bližšie — inak by čakal mimo
    vlastného dostrelu. */
 function enemyPreferredRange(e) {
-  if (e.sunk || G.sunk) return -6; /* cez vodu ďaleko nič nedoletí: ide až na 12 m */
+  if (e.sunk) return -6; /* cez vodu ďaleko nič nedoletí: ide až na 12 m */
   var alive = e.weapons.filter(function (w) {
     return enemyWeaponReady(w) && WEAPONS[w.key];
   });
@@ -1131,7 +1134,7 @@ function updateEnemies(dt) {
     var los = dist < losRange && !segmentBuilding(e.x, e.z, G.px, G.pz)
       && !segmentTerrain(e.x, e.z, G.px, G.pz); /* hrebeň kryje ako budova */
     var dark = playerDark();
-    var sig = playerSig(); /* čupiaci mech: −25 % detekovateľnosť */
+    var sig = playerSig(e); /* čupiaci mech: −25 % detekovateľnosť */
     /* TRACKING RADAR: raz získaný cieľ drží až na 2x dosah hlavného
        senzora, kým je na dohľad. Budova, hrebeň alebo hustý les
        (váha stromov >= 3) obnovovanie zastavia a cieľ sa stratí po
@@ -1169,7 +1172,7 @@ function updateEnemies(dt) {
       if (playerLightsOn() && nightFactor() > 0.3) visualRange = Math.max(visualRange, 300);
       if (recentShot) visualRange = Math.max(visualRange, e.state === "alert" ? 335 : 300);
       visualRange *= (1 - 0.25 * (G.crouchAmt || 0)) * weatherMul(e.def, "sight")
-        * (G.sunk ? 0.2 : 1); /* v kalnej vode ho nevidno */
+        * (G.sunk ? 0.45 * sunkSig(G, e) : 1); /* v kalnej vode ho nevidno */
       var torsoYawV = e.heading + (e.torsoAng || 0);
       var facing = dist > 0.01
         ? (dx * Math.sin(torsoYawV) + dz * Math.cos(torsoYawV)) / dist : 1;
@@ -1198,10 +1201,11 @@ function updateEnemies(dt) {
       e.huntT -= dt;
       if (e.huntT <= 0) {
         e.huntT = 16 + Math.random() * 8;
-        enemyAlert(e, G.px + (Math.random() - .5) * 140,
+        if (!G.sunk) enemyAlert(e, G.px + (Math.random() - .5) * 140,
           G.pz + (Math.random() - .5) * 140);
       }
     }
+    if (G.sunk && !e.sunk) waitAshore(e);
     var slowMul = Math.max(0.35, 1 - e.legWear)
       * waterSpeedMul(e.x, e.z, e.esc) /* voda spomaľuje podľa veľkosti aj nepriateľa */
       * wreckSpeedMul(e.x, e.z)
