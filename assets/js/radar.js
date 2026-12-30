@@ -12,7 +12,7 @@
 var radarCtx = document.getElementById("radarScreen").getContext("2d");
 var RADAR_OUT = 75, RADAR_IN = 61;  /* polomer obrazovky a kruhu dosahu, medzi nimi je okraj so šípkami */
 var RADAR_KEEP = 30;                /* s: ako dlho si pamätá miesto strateného nepriateľa */
-var RADAR_COL = { enemy: "#ff5347", fallen: "#ffb000", flare: "#ff8c28", goal: "#ffb000", crate: "#53ff9a", friend: "#ffe9a0" };
+var RADAR_COL = { enemy: "#ff5347", fallen: "#ffb000", alarm: "#ffe000", goal: "#ffb000", crate: "#53ff9a", friend: "#ffe9a0" };
 
 function updateRadar(dt) {
   var r = G.radar || (G.radar = { scanT: 0, drawT: 0, range: playerSensorRange(), near: [] });
@@ -62,6 +62,13 @@ function drawRadar(r) {
     var p = spot(x, z);
     if (p.inside && !boot) { c.save(); c.translate(p.x, p.y); c.fillStyle = c.strokeStyle = col; shape(); c.restore(); }
     else if (far !== false) arrow(p.a, col);
+  }
+  /* nepriateľ práve štartuje reaktor: výstražný trojuholník na okraji, nech je kdekoľvek */
+  function alarm(e) {
+    var a = spot(e.x, e.z).a; taken.push(a);
+    c.save(); c.translate(Math.sin(a) * 66, -Math.cos(a) * 66); c.lineJoin = "round"; c.fillStyle = RADAR_COL.alarm;
+    c.beginPath(); c.moveTo(0, -8.5); c.lineTo(9, 7); c.lineTo(-9, 7); c.closePath(); outline();
+    c.fillStyle = "#10160f"; c.fillRect(-1.1, -3.6, 2.2, 5.6); c.fillRect(-1.1, 3.4, 2.2, 2.2); c.restore();
   }
   function box() { c.beginPath(); c.rect(-3, -3, 6, 6); outline(); }
   function dot() { disc(3.6); outline(); }
@@ -120,11 +127,8 @@ function drawRadar(r) {
   });
   G.enemies.forEach(function (e) {
     if (e.dead) return;
-    var s = e.radarSpot, starting = e.powerState === "boot" || e.flareT > 0;
-    if (e.onRadar) mark(e.x, e.z, starting ? RADAR_COL.flare : e.fallen ? RADAR_COL.fallen : RADAR_COL.enemy, function () {
-      dot();
-      if (starting) { c.lineWidth = 2; disc(7 + (4.2 - Math.max(0, e.flareT || 0)) * 2); c.stroke(); }
-    });
+    var s = e.radarSpot;
+    if (e.onRadar) mark(e.x, e.z, e.fallen ? RADAR_COL.fallen : RADAR_COL.enemy, dot);
     else if (s && G.elapsed - s.t < RADAR_KEEP) { /* kde bol naposledy; kam odišiel, radar nevie */
       c.globalAlpha = 0.75 * (1 - (G.elapsed - s.t) / RADAR_KEEP) + 0.15;
       mark(s.x, s.z, RADAR_COL.enemy, function () { c.lineWidth = 1.4; disc(3.6); c.stroke(); });
@@ -132,6 +136,9 @@ function drawRadar(r) {
     }
   });
 
+  G.enemies.forEach(function (e) {
+    if (e.onRadar && !e.dead && (e.powerState === "boot" || e.flareT > 0)) alarm(e);
+  });
   if (!taken.some(function (a) { return Math.cos(a + yaw) > 0.97; })) { /* sever ustúpi šípke, ktorá tam ukazuje */
     c.fillStyle = "#dfe9ee"; c.fillText(T.radar_sever, -sn * 68, -cs * 68 + 0.5);
   }
