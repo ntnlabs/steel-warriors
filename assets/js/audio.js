@@ -22,6 +22,30 @@ var AC = null, masterGain = null, noiseBuf = null, servoNodes = null, muffler = 
 var sndMuted = false, sndErr = "";
 var sfxBus = null, verbIn = null, SND = null, SR = 48000;
 
+/* NAHRÁVKY (assets/sounds/<zvuk>_<číslo>.flac): keď sa stiahnu, nahradia
+   v banke zvuk z kódu. Doladenie platí všade, kde sa zvuk hrá: n = počet
+   variantov, gain, rate a dark násobia hlasitosť, výšku a stmavenie
+   (recepty z kódu hra stmavovala a spomaľovala viac, než nahrávky znesú).
+   Zatiaľ na skúšku, len s ?zvuky. */
+var SOUND_FILES = {
+  ac: { n: 4, gain: 1.35, rate: 1.05, dark: 1.3 }, ppc: { n: 3, dark: 1.3 }, explosion: { n: 3, gain: 1.35, dark: 1.5 },
+  step3: { n: 4, rate: 1.3, dark: 2.2 }, slam: { n: 2, gain: 1.3, rate: 1.3, dark: 2 }
+};
+function loadSounds(bank) {
+  if (testParam("zvuky") === null) return;
+  Object.keys(SOUND_FILES).forEach(function (key) {
+    var tune = SOUND_FILES[key], files = [];
+    for (var i = 1; i <= tune.n; i++) files.push(fetch("assets/sounds/" + key + "_" + i + ".flac")
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(function (data) { return AC.decodeAudioData(data); }));
+    Promise.all(files).then(function (bufs) {
+      bufs.forEach(function (b) { b.tune = tune; });
+      /* zamknúť: dorábanie banky na pozadí (renderBank) by ich inak prepísalo zvukom z kódu */
+      Object.defineProperty(bank, key, { value: Object.freeze(bufs), writable: false });
+    }).catch(function () {}); /* ostane zvuk z kódu */
+  });
+}
+
 /* Náhradná banka: keby render predrenderovaných zvukov na zariadení
    zlyhal, hra nesmie ostať potichu bez vysvetlenia — jednoduché
    šumové/tónové buffery vyrobené priamo cez AudioBuffer fungujú vždy. */
@@ -136,7 +160,7 @@ function audio() {
       /* banka zvukov: jeden zlý recept nesmie potichu zabiť celé
          audio (presne tak vyzeralo „zvuky žiadne“ bez jedinej chyby).
          Čo sa nevyrenderuje, doplní náhradná banka. */
-      try { SND = ensureBankKeys(renderBank()); }
+      try { SND = ensureBankKeys(renderBank()); loadSounds(SND); }
       catch (e3) {
         sndErr = T.audio_banka + (e3 && e3.message || e3);
         SND = ensureBankKeys({});
@@ -243,14 +267,15 @@ function spatial(pos) {
 function playBuf(buf, o) {
   if (!buf) return;
   o = o || {};
+  var tune = buf.tune || {};
   var src = AC.createBufferSource();
   src.buffer = buf;
-  src.playbackRate.value = o.rate || 1;
+  src.playbackRate.value = (o.rate || 1) * (tune.rate || 1);
   var g = AC.createGain();
-  g.gain.value = o.gain != null ? o.gain : 1;
+  g.gain.value = (o.gain != null ? o.gain : 1) * (tune.gain || 1);
   var f = AC.createBiquadFilter();
   f.type = "lowpass"; f.Q.value = 0.4;
-  f.frequency.value = o.dark || 16000;
+  f.frequency.value = Math.min(20000, (o.dark || 16000) * (tune.dark || 1));
   src.connect(g); g.connect(f);
   var tail = f;
   if (o.pan && AC.createStereoPanner) {

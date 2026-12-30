@@ -73,6 +73,7 @@ assets/
   models/props/             debna, sud a jeho úlomky (shards), blok, lampa, nákladiak (truck + wreck v jednom súbore),
                             bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.png
   models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.png
+  sounds/                   zvuky <názov>_<variant>.flac (zatiaľ na skúšku, zapína ich ?zvuky); zoznam je v js/audio.js
   models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.png
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód s vlastnými licenciami)
   img/                      obrázky
@@ -113,6 +114,7 @@ minúty (v ostrej verzii 3 až 7) a fungujú:
 - `?mesiac=14` — deň mesačného cyklu (0 nov, 7 prvá štvrť, 14 spln)
 - `?opar=2` — počasie (0 jasno, 1 bežný opar, 2 hmla, 3 slabý dážď, 4 dážď, 5 lejak);
   viac číslic ich strieda v rýchlom slede, napr. `?opar=15`
+- `?zvuky` — skúšobné nahrávky z `assets/sounds/` namiesto zvukov z kódu
 
 ## Preklad
 
@@ -155,3 +157,7 @@ v `assets/vendor/`, ten má vlastné licencie:
 | `HavokPhysics_umd.js`, `HavokPhysics.wasm` | 1.3.12 až 1.3.13 (totožné súbory) | MIT — `havok-LICENSE.md` |
 
 Pri výmene verzie vymeň aj licenčné súbory.
+
+Zvuky v `assets/sounds/` vznikli z textových opisov generátorom OpenAI,
+pripravila ich Adriana (ChatGPT). Platí pre ne CC BY-SA 4.0 v rozsahu práv,
+ktoré k výstupu umelej inteligencie vznikajú.
