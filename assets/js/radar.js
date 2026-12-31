@@ -27,14 +27,17 @@ function scanRadar(r) {
   r.near = G.destructibles.filter(function (d) {
     return d.type === "building" && !d.dead && Math.hypot(d.x - G.px, d.z - G.pz) < range + d.radius;
   });
+  var found = null; /* kto na radare nebol ani ako stopa, ohlási sa sonarom */
   G.enemies.forEach(function (e) {
     e.onRadar = on && sensorContact(e);
     if (!e.onRadar) return;
+    if (!e.radarSpot || G.elapsed - e.radarSpot.t > RADAR_KEEP) found = e;
     e.radarSpot = { x: e.x, z: e.z, t: G.elapsed };
     if (e.powerState !== "boot" && !(e.flareT > 0)) return;
     if (!e.alarm || G.elapsed - e.alarm.t > ALARM_ON + ALARM_FADE) e.alarm = { t: G.elapsed };
     e.alarm.x = e.x; e.alarm.z = e.z;
   });
+  if (found) sndSonar(new B.Vector3(found.x, camera.position.y, found.z));
   if (!on) return;
   (G.guards || []).forEach(function (d) { if (within(d)) d.known = true; });
   /* krabica ostáva v pamäti, kým ju hráč nezoberie alebo kým sa nevráti a neuvidí, že tam už nie je */
