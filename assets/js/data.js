@@ -574,7 +574,7 @@ function mechEarned(m){
   if(!m||!m.unlock||m.unlock.type==="start")return true;
   if(m.unlock.type==="special-pair")
     return (m.unlock.missions||[]).every(function(id){return !!DRIVER.won[id];});
-  return true;
+  return false; /* neznámy typ: radšej zamknutý než zadarmo */
 }
 /* Meno mecha nepriateľa: špeciálny mech je tajomstvo, kým ho hráč
    nezíska. Každý výpis typu nepriateľa ide cez túto funkciu. */

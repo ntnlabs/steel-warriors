@@ -184,7 +184,6 @@ addEventListener("wheel",function(e){ if(!G||!G.running||G.paused||G.over||IS_MO
   if(G.power==="off")G.camOrbitPitch=clamp(G.camOrbitPitch+(e.deltaY<0?.07:-.07),-0.9,0.9); else G.pitch=clamp(G.pitch+(e.deltaY<0?.07:-.07),PITCH_MIN,PITCH_MAX); },{passive:true});
 addEventListener("contextmenu",function(e){ if(G&&G.running)e.preventDefault(); }); // pravý klik = paľba SK2, nie kontextové menu
 
-function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 /* Pomoc v hangári začína zrolovaná — výber mecha, výzbroje, misie a tlačidlo ŠTART sú vidieť bez skrolovania cez celú A4 textu; klik pomoc rozbalí/zbalí */
 function wireHelpToggle(btnId,panelId,arrowId){
   var btn=document.getElementById(btnId), panel=document.getElementById(panelId);

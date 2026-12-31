@@ -69,7 +69,7 @@ function syncMusic() {
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then(function (data) { return AC.decodeAudioData(data); })
       .then(function (buf) { music.buf = buf; syncMusic(); })
-      .catch(function (e) { sndErr = T.audio_zvuk_3 + "hangar.mp3: " + (e && e.message || e); });
+      .catch(function (e) { music.wait = false; sndErr = T.audio_zvuk_3 + "hangar.mp3: " + (e && e.message || e); });
     return;
   }
   var t = AC.currentTime;

@@ -13,9 +13,9 @@
    ostrá verzia ho prevezme s tými istými hodnotami — stačí
    skopírovať tento súbor, nič sa neprepisuje ručne.
 
-   Začíname 4 mechami (unlock.type = "start"). Ďalšie mechy
-   pribudnú ako bonus za vyhratú bonus misiu:
-     unlock: { type: "bonus-mission", mission: "id-misie" }
+   Začíname 4 mechami (unlock.type = "start"). Mech za odmenu sa
+   odomkne, keď hráč vyhrá všetky misie zo zoznamu:
+     unlock: { type: "special-pair", missions: ["id-misie", …] }
    Profil, body, odmeny, rebríček a multiplayer sa zatiaľ
    neriešia — štruktúra je na ne pripravená, nič viac.
 
@@ -226,12 +226,6 @@ window.STEEL_LEGION = (function () {
       cockpit: { style: "angled", pillar: 0.9, screens: 2, dash: 1.05, accent: "#d98a2b" },
       lights: { hp: 12, go: 2, aim: 2, goTilt: 0.03 }
     }
-    /* Ďalšie mechy sem pribudnú ako bonus za bonus misie, napr.:
-    ,{
-      id: "bonus-…", name: "…", unlock: { type: "bonus-mission", mission: "…" },
-      … rovnaké polia ako vyššie …
-    }
-    */
   ];
 
   return { version: 1, MECHS: MECHS, WEAPONS: WEAPONS };

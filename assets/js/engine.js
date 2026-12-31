@@ -22,7 +22,6 @@ var B = window.BABYLON;
     + src.slice(head + 1, tail) + lamp + "} else { aggShadow += 1.; numLights += 1.; }\n#endif\n" + src.slice(tail);
 })();
 var canvas = document.getElementById("renderCanvas");
-var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* hrany vyhladí FXAA v pipe nižšie; vyhladzovať ešte aj plátno by grafiku len brzdilo */
 var engine = new B.Engine(canvas, false, { preserveDrawingBuffer: true, stencil: true, powerPreference: "high-performance" });
@@ -45,23 +44,6 @@ var camera = new B.FreeCamera("cam", new B.Vector3(0, 6.8, -18.5), scene);
 var VIEW_FAR = 1500;
 camera.minZ = 0.08; camera.maxZ = VIEW_FAR; camera.fov = 1.08;
 scene.activeCamera = camera;
-
-/* ---------- environment reflections (procedural sunset) ---------- */
-try {
-  var ec = document.createElement("canvas"); ec.width = 512; ec.height = 256;
-  var ex = ec.getContext("2d");
-  var g = ex.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, "#2c3e5e"); g.addColorStop(0.42, "#8a5a44");
-  g.addColorStop(0.52, "#ffb066"); g.addColorStop(0.58, "#5e4230"); g.addColorStop(1, "#241a12");
-  ex.fillStyle = g; ex.fillRect(0, 0, 512, 256);
-  var sg = ex.createRadialGradient(360, 128, 4, 360, 128, 90);
-  sg.addColorStop(0, "rgba(255,230,190,1)"); sg.addColorStop(0.25, "rgba(255,170,90,.75)"); sg.addColorStop(1, "rgba(255,150,70,0)");
-  ex.fillStyle = sg; ex.fillRect(0, 0, 512, 256);
-  if (B.EquirectangularReflectionTexture) {
-    scene.environmentTexture = new B.EquirectangularReflectionTexture(ec.toDataURL(), scene, 256);
-    scene.environmentIntensity = 1.18;
-  }
-} catch (e) { /* reflections are a bonus */ }
 
 /* ---------- lights & shadows ---------- */
 var hemi = new B.HemisphericLight("hemi", new B.Vector3(0.3, 1, 0.2), scene);

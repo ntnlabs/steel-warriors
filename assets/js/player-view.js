@@ -11,7 +11,6 @@ var BUILD_LITE = false; /* nepriatelia bez skrutiek/káblov, šetrí draw cally 
 var IS_MOBILE = (typeof matchMedia !== "undefined" && matchMedia("(pointer:coarse)").matches) || innerWidth < 760;
 var PITCH_MIN = -0.42, PITCH_MAX = 0.55;
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-var PART_LABELS = { head: T.part_head, torso: T.part_torso, armL: T.part_arm_l, armR: T.part_arm_r, legL: T.part_leg_l, legR: T.part_leg_r };
 var WEAPON_HP = { mg: 25, laser: 32, srm: 38, lrm: 38, ac10: 50, ppc: 55 };
 var playerDef = MECHS[2] || MECHS[0];
 var mech = { phase: 0, recoil: 0, head: null, antenna: null, muzzle: null, flashNode: null,

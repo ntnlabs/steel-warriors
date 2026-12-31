@@ -738,35 +738,6 @@ function updateSunFlare(dt) {
 }
 
 /* ---------- ground ---------- */
-function groundTexture() {
-  var dt = new B.DynamicTexture("groundTex", { width: 1024, height: 1024 }, scene, true);
-  var c = dt.getContext();
-  c.fillStyle = "#7d6448"; c.fillRect(0, 0, 1024, 1024);
-  var i, x, y, r;
-  for (i = 0; i < 9000; i++) {
-    x = Math.random() * 1024; y = Math.random() * 1024; r = Math.random() * 3 + 0.5;
-    c.fillStyle = Math.random() < 0.5 ? "rgba(60,44,28,0.25)" : "rgba(214,182,140,0.22)";
-    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-  }
-  for (i = 0; i < 46; i++) {
-    x = Math.random() * 1024; y = Math.random() * 1024; r = 30 + Math.random() * 110;
-    var gg = c.createRadialGradient(x, y, 2, x, y, r);
-    gg.addColorStop(0, Math.random() < 0.5 ? "rgba(70,52,34,0.20)" : "rgba(196,164,120,0.18)");
-    gg.addColorStop(1, "rgba(0,0,0,0)");
-    c.fillStyle = gg; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-  }
-  c.strokeStyle = "rgba(52,40,26,0.55)"; c.lineWidth = 5;
-  for (i = 0; i <= 4; i++) {
-    c.beginPath(); c.moveTo(i * 256, 0); c.lineTo(i * 256, 1024); c.stroke();
-    c.beginPath(); c.moveTo(0, i * 256); c.lineTo(1024, i * 256); c.stroke();
-  }
-  c.strokeStyle = "rgba(190,140,80,0.45)"; c.lineWidth = 7; c.setLineDash([36, 26]);
-  c.strokeRect(14, 14, 996, 996); c.setLineDash([]);
-  dt.update();
-  dt.uScale = 7; dt.vScale = 7;
-  dt.wrapU = dt.wrapV = B.Texture.WRAP_ADDRESSMODE;
-  return dt;
-}
 function hash(x,z){ var v=Math.sin(x*127.1+z*311.7)*43758.5453; return v-Math.floor(v); }
 function terrainH(x,z){
   var m=MAP, deck=G&&G.decks?deckH(x,z):-99;
