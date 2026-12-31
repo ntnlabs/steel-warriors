@@ -335,7 +335,7 @@ function splash(x, z, big) {
   var at = new B.Vector3(x, WATER_Y, z);
   spawnDust(x, WATER_Y - 0.2, z, "water", Math.round(9 * big), 2.6 * Math.sqrt(big));
   bubble(new B.Vector3(x, WATER_Y - 1.5, z), 16 * big, 3);
-  sndSplash(at, big);
+  sndWreck(big < 1 ? "stepWater0" : "splash", at, 16 * big);
 }
 function updateDeep(dt) {
   var live = deepRiver() && G.running;
@@ -381,11 +381,6 @@ function dryOff() {
 /* muffler = dolná priepusť pred výstupom (audio.js) */
 function muffleSound(on) {
   if (muffler) muffler.frequency.setTargetAtTime(on ? 480 : AC.sampleRate / 2, AC.currentTime, on ? 0.05 : 0.12);
-}
-function sndSplash(at, big) {
-  if (!audio()) return;
-  var bp = boomParams(at, 16 * big);
-  if (bp) playBuf(pick(SND.stepWater), { gain: 1.3 * bp.gain, pan: bp.pan, dark: 9000, wet: bp.wet, rate: clamp(0.85 - 0.12 * big, 0.5, 0.8), at: bp.at });
 }
 function gurgle(dt) {
   deep.gurgle -= dt;

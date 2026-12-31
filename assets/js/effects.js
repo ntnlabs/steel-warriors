@@ -308,7 +308,7 @@ function groundSlam(ref) {
   });
   var distPlayer = B.Vector3.Distance(playerPosVec(), pos);
   shake = Math.min(0.5, shake + Math.max(0.05, 0.34 - distPlayer * 0.011));
-  sndGroundSlam(pos, ref.def && ref.def.tons);
+  sndWreck("slam", pos, ref.def && ref.def.tons || 55);
 }
 function updateFall(ref, dt) {
   var f = ref.fall, refs = ref.refs;

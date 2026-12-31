@@ -345,7 +345,7 @@ function togglePower(){
     /* poloha sa nemení: stojaci zostane stáť, čupiaci čupieť */
     G.camOrbit=0; G.camOrbitPitch=0; /* rozhliadanie začne tam, kde kamera je — bez skoku (odchýlky od mierenia) */
     showMsg(T.input_vypnuty,T.input_pasivny_radar+playerPassive()+" m",1800);
-    tone(320,.5,"sawtooth",.05,60); noiseBurst(.25,400,.08);
+    tone(320,.5,"sawtooth",.05,60); sndOwn("clunk",.4);
   }else if(G.power==="off"){
     G.power="boot"; G.bootT=1.8;
     G.bootFlareT=4.2; G.flareId=(G.flareId||0)+1; /* výboj: štart vidno na dvojnásobný dosah senzora, potom slabne */
@@ -378,7 +378,7 @@ function toggleCrouch(){
   audio();
   G.crouch=!G.crouch;
   showMsg(G.crouch?T.input_cupim:T.input_stojim,"",900);
-  noiseBurst(.3,300,.07); tone(G.crouch?110:80,.45,"sawtooth",.035,G.crouch?55:150);
+  sndOwn("clunk",.3); tone(G.crouch?110:80,.45,"sawtooth",.035,G.crouch?55:150);
   syncCrouchBtn();
 }
 document.getElementById("crouchBtn").onclick=function(){ toggleCrouch(); };

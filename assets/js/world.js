@@ -1146,6 +1146,7 @@ function fallTree(d, fx, fz) {
   var L = (d.model ? treeHeight[d.model] * 0.8 - cut : how.snap ? 4.6 : 6) * s, h0 = terrainH(d.x, d.z), rise = Math.max(
     terrainH(d.x + fx * L, d.z + fz * L) - h0, 2 * (terrainH(d.x + fx * L / 2, d.z + fz * L / 2) - h0));
   d.lies = [d.x + fx * L, d.z + fz * L]; /* kam siaha kmeň (wreckSpeedMul) */
+  sndWreck("treeFall", new B.Vector3(d.x, h0 + 2, d.z), 10);
   /* koruna drží kmeň trochu nad zemou; zlomený vo výške vrcholom klesá */
   var lying = Math.PI / 2 - Math.atan2(rise, L)
     + (how.snap ? Math.asin(how.lift * s / L) - 0.05 : how.flat ? 0 : -0.1);
@@ -1198,8 +1199,6 @@ function ramTree(d, fx, fz, byPlayer) {
   burst(new B.Vector3(d.x, terrainH(d.x, d.z) + 3.4, d.z), 22,
     new B.Color4(0.45, 0.62, 0.3, 0.9), new B.Color4(0.55, 0.42, 0.26, 0.9),
     4.5, 0.55, 0.9, -6);
-  /* praskot kmeňa priestorovo: prevalený strom ďaleko nepočuť */
-  sndCrunch(new B.Vector3(d.x, terrainH(d.x, d.z) + 2, d.z), 10);
   updateObjective(); checkWin();
 }
 /* Výbuch rakety láme stromy naokolo, komukoľvek patrí: do 1,5 m od kmeňa
@@ -1243,6 +1242,7 @@ function collapseBuilding(d) {
     return t;
   });
   var dusted = false, landed = false;
+  sndWreck("houseFall", new B.Vector3(d.x, terrainH(d.x, d.z) + 3, d.z), buildingBoomSize(d));
   G.anims.push(function () {
     var k = Math.min(1, (performance.now() - t0) / fallMs);
     var e = k * k; /* gravitácia: pomalý začiatok, tvrdý dopad */
@@ -1272,7 +1272,6 @@ function collapseBuilding(d) {
     }
     if (k >= 1 && !landed) {
       landed = true;
-      sndCrunch(new B.Vector3(d.x, terrainH(d.x, d.z) + 1, d.z), buildingBoomSize(d));
       /* trosky na vrchu ruiny, nech to nie je len sploštená krabica */
       for (var i = 0; i < 7 && body; i++) {
         var chunk = box(d.mesh, "rubble",

@@ -108,7 +108,7 @@ function hopLand(o, x, y, z, a) {
   var at = new B.Vector3(x, y, z), wet = isWater(x, z), def = o === G ? G.mech : o.def, k = clamp((a.top - y) / 8, 0.3, 1);
   o.air = null; o.hopBend = 0.35 + 0.65 * k;
   spawnDust(x, splashY(o, x, z), z, splashKind(o, x, z), 14, 2.2 * k);
-  sndGroundSlam(at, def.tons * (0.4 + 0.4 * k));
+  sndWreck("slam", at, def.tons * (0.4 + 0.4 * k));
   if (o === G) shake = Math.min(0.5, shake + 0.3 * k);
 }
 /* kolená: vo vzduchu mierne pokrčené, po dopade pruží */

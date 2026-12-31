@@ -59,7 +59,7 @@ function crushCar(car, blast) {
   var at = new B.Vector3(car.x, car.mesh.position.y + 0.8, car.z);
   burst(at, 26, new B.Color4(0.75, 0.85, 0.9, 0.9), new B.Color4(0.4, 0.42, 0.42, 0.7), 5, 0.5, 0.35, -9);
   burst(at, 14, new B.Color4(0.5, 0.47, 0.42, 0.6), new B.Color4(0.36, 0.34, 0.3, 0.5), 3, 2.2, 1.6, 0.4, "dust");
-  sndCrunch(at, car.d * 3);
+  sndWreck("carCrush", at, car.d * 3);
   if (blast) explodeFx(at.x, at.y, at.z, 0.7 + car.d * 0.09, true);
 }
 /* mech s chodidlami do r od stredu (x, z) rozšliape, čo má pod nohami */

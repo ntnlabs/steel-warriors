@@ -133,7 +133,6 @@ window.SL_TEXTS = {
   },
   str: {
     armor: "PANCIER",
-    audio_banka: "banka: ",
     audio_klikni_rozbehne_sa_a_zapipa_na_test: " — klikni, rozbehne sa a zapípa na test",
     audio_reverb: "reverb: ",
     audio_ticho: "🔇 TICHO",

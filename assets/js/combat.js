@@ -253,7 +253,7 @@ function propDamage(prop, dmg, dir, point, by) {
   if (prop.agg) prop.agg.body.applyImpulse(dir.scale(750), point);
   if (prop.hp <= 0 && (prop.kind === "crate" || prop.kind === "block")) {
     fractureProp(prop, dir, 2.6);
-    sndCrunch(point, prop.kind === "block" ? 14 : 9);
+    if (prop.kind === "block") sndWreck("hitNear", point, 14); else sndWreck("crunch", point, 9);
   }
   if (prop.hp <= 0 && prop.kind === "car") crushCar(prop, true);
 }
@@ -859,7 +859,7 @@ function hurtEnemyLamp(e, lamp, amount, point, scored) {
       spawnDmgNum(point ? point.x : e.x,
         (point ? point.y : terrainH(e.x, e.z) + 5.6) + 0.7,
         point ? point.z : e.z, T.combat_reflektor_rozbity_10, "head");
-      noiseBurst(.16, 2600, .10);
+      sndLampBreak(point || new B.Vector3(e.x, footY(e) + 5.6, e.z));
     }
   }
 }
@@ -1012,7 +1012,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
       * (e.boss ? 1.25 : 1);
     explodeFx(e.x, terrainH(e.x, e.z) + 3, e.z,
       Math.min(3.1, 1.45 + boomSize / 70), true, boomSize);
-    sndMechDown(new B.Vector3(e.x, terrainH(e.x, e.z) + 3, e.z), boomSize);
+    sndWreck("mechDown", new B.Vector3(e.x, terrainH(e.x, e.z) + 3, e.z), boomSize);
     addCrater(e.x, e.z, 3.2 + boomSize / 28);
     var idx = G.enemies.indexOf(e);
     if (idx >= 0) G.enemies.splice(idx, 1);
@@ -1026,7 +1026,7 @@ function jamPlayerTorso() {
   var severe = Math.random() < .15;
   G.torsoJam = severe ? (Math.random() < .5 ? -1 : 1) * torsoLimit() : G.torso;
   showMsg(severe ? T.combat_pas_zniceny : T.combat_pas_zaseknuty_2, T.combat_mier_mechom_a_d);
-  tone(120, .35, "sawtooth", .09, 55); noiseBurst(.25, 500, .18);
+  tone(120, .35, "sawtooth", .09, 55); sndOwn("creakShort", .6);
 }
 /* o koľko metrov ťa zníži čupnutie */
 function playerDrop() {
@@ -1211,7 +1211,7 @@ function damagePlayer(dmg, fromX, fromZ, weaponKey, level, point, attacker, spla
           var aliveNow = lampAliveCount(playerRefs),
               totalNow = playerRefs.lamps.length;
           showMsg(T.combat_reflektor_rozbity, aliveNow + " / " + totalNow);
-          tone(220, .25, "sawtooth", .07, 90); noiseBurst(.16, 2600, .10);
+          tone(220, .25, "sawtooth", .07, 90); sndLampBreak(null);
         }
         syncLightsBtn();
       }
@@ -1512,7 +1512,7 @@ function gameOver(won) {
   if (!won && G.loseReason !== "house") {
     explodeFx(G.px, terrainH(G.px, G.pz) + 3, G.pz,
       Math.min(3.1, 1.6 + G.mech.tons / 60), true, G.mech.tons);
-    sndMechDown(null, G.mech.tons);
+    sndWreck("mechDown", null, G.mech.tons);
   }
   commitDriver(won);
   var secs = Math.round(G.elapsed); /* herný čas: pauza sa nepočíta */

@@ -1,7 +1,7 @@
 # STEEL LEGION '89
 
 Retro mech bojová hra v prehliadači — Babylon.js, flat shading, žiadne
-textúry, procedurálne zvuky. Vyber si mecha, osad' zbrane na mounty,
+textúry, vlastné zvuky. Vyber si mecha, osad' zbrane na mounty,
 vyber misiu a vyraz do boja: senzor a tracking radar, teplo, komponentné
 poškodenie, AI piloti s vlastnými stratégiami, deň/noc, reflektory,
 ničiteľný svet a dve špeciálne misie, za ktorými čaká zamknutý mech.
@@ -41,7 +41,7 @@ assets/
   js/decks.js               plošiny, rampy a mosty: výšky, hrany a cesta nepriateľov po nich
   js/graphics.js            grafika: materiály, procedurálne textúry, stavba mechov
   js/player-view.js         hráčov mech, kamery, interiér kokpitu, reflektory
-  js/audio.js               zvuky: DSP recepty + priestorové prehrávanie
+  js/audio.js               zvuky: zoznam nahrávok + priestorové prehrávanie
   js/effects.js             efekty, pád mecha, výbuchy, trosky
   js/world.js               stavba sveta podľa misie (terén, mesto, lesy)
   js/weather.js             zmeny počasia počas misie, búrka a blesky
@@ -73,7 +73,7 @@ assets/
   models/props/             debna, sud a jeho úlomky (shards), blok, lampa, nákladiak (truck + wreck v jednom súbore),
                             bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.png
   models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.png
-  sounds/                   zvuky <názov>_<variant>.flac ; zoznam a doladenie sú v js/audio.js, čo tam nie je, vyrobí kód
+  sounds/                   zvuky <názov>_<variant>.flac ; zoznam a hlasitosti sú v js/audio.js
   models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.png
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód s vlastnými licenciami)
   img/                      obrázky
@@ -135,8 +135,7 @@ a mená.
   (štatistiky, siluety, mounty, limity, predvolené loadouty). Texty
   v ňom sú slovenský základ; hra ich pri štarte prekryje jazykovým
   súborom.
-- Zvuky nie sú audio súbory — každý zvuk sa pri štarte vyrenderuje
-  z DSP receptov v `assets/js/audio.js` do bufferov a prehráva sa
+- Zvuky sú nahrávky v `assets/sounds/`, prehráva ich `assets/js/audio.js`
   priestorovo (vzdialenosť, panoráma, kryt tlmí zvuk).
 - Grafika je procedurálna: pancierové textúry, decaly aj terén sa
   generujú kódom v `assets/js/graphics.js` a `assets/js/world.js`.

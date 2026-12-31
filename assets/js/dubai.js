@@ -263,6 +263,7 @@ function raiseGuard(x, z, cls) {
 function fellGuard(d) {
   var t0 = performance.now(), base = MAP.city.flat, puffs = 0, e = d.guard, ruin = null;
   sndFallCreak(new B.Vector3(d.x, base + 5, d.z));
+  sndWreck("houseFall", new B.Vector3(d.x, base + 3, d.z), 60);
   d.mesh.getChildMeshes().forEach(function (m) { m.unfreezeWorldMatrix(); m.isPickable = false; });
   if (dubaiReady) { ruin = dubaiPart("guard.ruin", d.x, base, d.z); ruin.getChildMeshes().forEach(function (m) { m.isPickable = false; }); }
   d.pool.dispose();
@@ -277,7 +278,6 @@ function fellGuard(d) {
     dropDeck(d.deck); G.streets = null; /* tadiaľ sa už dá prejsť */
     d.mesh.dispose(); d.mesh = ruin || node(worldRoot, "guardGone", d.x, base, d.z);
     addCrater(d.x, d.z, 5);
-    sndCrunch(new B.Vector3(d.x, base + 1, d.z), 60);
     if (!e || e.dead) return false;
     e.perch = null; e.homeX = e.x; e.homeZ = e.z;
     damageEnemy(e, e.fallen ? e.hp + 1 : e.maxHp * 0.3, new B.Vector3(e.x, base + 1.2, e.z), "legs");

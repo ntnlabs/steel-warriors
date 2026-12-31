@@ -91,7 +91,7 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
       if (G && ws.idx != null) G.wInt[ws.idx] = 0;
       var side = sideOfPart(ws.part) || (ws.side < 0 ? "la" : "ra");
       showMsg(T.playerview_zbran_vybuchla, WEAPONS[ws.weapon].name);
-      tone(130, .4, "sawtooth", .09, 50); noiseBurst(.3, 500, .2);
+      tone(130, .4, "sawtooth", .09, 50); sndOwn("hitExtra", .6);
       if (!G) return;
       G.parts[side] = Math.max(0, G.parts[side] - cook / 150);
       G.hp -= cook * .6;
