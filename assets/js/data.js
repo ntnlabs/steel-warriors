@@ -25,7 +25,7 @@ function testParam(name){
 
 /* ---------- DÁTA ---------- */
 /* twist = o koľko stupňov sa veža (torzo) otočí na každú stranu od nôh:
-   skaut LOCUST takmer dozadu (±170°), najväčší BATTLEMASTER len ±75°, ostatní medzi tým.
+   skaut LOCUST takmer dozadu (±170°), najväčší BATTLEMASTER len ±55°, ostatní medzi tým.
    rear = násobiteľ poškodenia pri zásahu do chrbta (reaktor) — čím väčší mech, tým
    menej citlivý chrbát, aby obehnutie ťažkého mecha nebolo extra ľahké. Platí symetricky
    pre hráča aj nepriateľov (nepriateľ: ľahký ×1,8 · stredný ×1,4 · ťažký ×1,15). */

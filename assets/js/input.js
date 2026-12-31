@@ -107,7 +107,7 @@ function applyMouseDelta(dx,dy){
     if(dy)G.pitch=clamp(G.pitch-dy*.0032,PITCH_MIN,PITCH_MAX);
     return;
   }
-  if(dx){ G.centerTorso=false; G.centerLegsAmt=0; G.torso=clamp(G.torso-dx*.0032,-torsoLimit(),torsoLimit()); } // limit veže podľa mecha: skaut ±170°, najväčší ±75°
+  if(dx){ G.centerTorso=false; G.centerLegsAmt=0; G.torso=clamp(G.torso-dx*.0032,-torsoLimit(),torsoLimit()); } // limit veže podľa mecha: skaut ±170°, najväčší ±55°
   if(dy)G.pitch=clamp(G.pitch-dy*.0032,PITCH_MIN,PITCH_MAX);
 }
 function mouseAim(e){
