@@ -499,9 +499,12 @@ function updatePlayer(dt) {
   var fwd = (k["KeyW"] || k["ArrowUp"] ? 1 : 0) - (k["KeyS"] || k["ArrowDown"] ? 1 : 0) - G.joy.y;
   var turn = (k["KeyA"] || k["ArrowLeft"] ? 1 : 0) - (k["KeyD"] || k["ArrowRight"] ? 1 : 0) - G.joy.x;
   fwd = powered ? clamp(fwd, -1, 1) : 0; turn = powered ? clamp(turn, -1, 1) : 0;
+  var shift = k["ShiftLeft"] || k["ShiftRight"], side = 0;
+  /* Shift + A/D bez W/S = úkrok do strany; v behu sa mech ďalej zatáča */
+  if (shift && !fwd) { side = -turn; turn = 0; }
   G.heading -= turn * mechDef.turn * dt * 0.85 * (1 - G.legWear * 0.25)
     * (1 - 0.3 * G.crouchAmt);
-  var run = (k["ShiftLeft"] || k["ShiftRight"]) && G.crouchAmt < 0.5 ? 1.5 : 1;
+  var run = shift && G.crouchAmt < 0.5 ? 1.5 : 1;
   var groundH = terrainH(G.px, G.pz);
   var inWater = isWater(G.px, G.pz);
   G.inWater = inWater; mech.inWater = inWater;
@@ -509,15 +512,16 @@ function updatePlayer(dt) {
   var topSpeed = mechDef.speed * 0.25 * (1 + G.boost) * loadoutSpeedMul(G.loadout, mechDef,
     G.loadout.map(function (w, i) { return G.wInt[i] > 0; }));
   /* čupiaci mech kráča o polovicu pomalšie — cena za menšiu signatúru */
-  var targetSpeed = fwd * topSpeed * run * Math.max(0.38, 1 - G.legWear)
-    * (1 - 0.5 * G.crouchAmt);
-  if (inWater) targetSpeed *= waterSpeedMul(G.px, G.pz, mechDef.scale);
-  targetSpeed *= wreckSpeedMul(G.px, G.pz);
-  if (fwd) targetSpeed *= slopeSpeedMul(G.px, G.pz,
-    Math.sin(G.heading) * Math.sign(fwd), Math.cos(G.heading) * Math.sign(fwd));
-  G.speed += (targetSpeed - G.speed) * Math.min(1, dt * 2.2);
+  var legPace = topSpeed * Math.max(0.38, 1 - G.legWear) * (1 - 0.5 * G.crouchAmt)
+    * wreckSpeedMul(G.px, G.pz);
+  if (inWater) legPace *= waterSpeedMul(G.px, G.pz, mechDef.scale);
   var fx = Math.sin(G.heading), fz = Math.cos(G.heading);
-  moveOnGround(G, mechDef, fx * G.speed, fz * G.speed, dt);
+  var targetSpeed = fwd * run * legPace, targetSide = side * 0.5 * legPace; /* bokom ide polovičnou rýchlosťou chôdze */
+  if (fwd) targetSpeed *= slopeSpeedMul(G.px, G.pz, fx * Math.sign(fwd), fz * Math.sign(fwd));
+  if (side) targetSide *= slopeSpeedMul(G.px, G.pz, fz * Math.sign(side), -fx * Math.sign(side));
+  G.speed += (targetSpeed - G.speed) * Math.min(1, dt * 2.2);
+  G.side += (targetSide - G.side) * Math.min(1, dt * 2.2);
+  moveOnGround(G, mechDef, fx * G.speed + fz * G.side, fz * G.speed - fx * G.side, dt);
   var ox = G.px, oz = G.pz, nx = clamp(G.px + G.velX * dt, -MAP.w / 2 + 14, MAP.w / 2 - 14);
   var nz = clamp(G.pz + G.velZ * dt, -MAP.d / 2 + 14, MAP.d / 2 - 14);
   if (terrainH(nx, nz) - groundH < 3.2) { G.px = nx; G.pz = nz; }
@@ -545,7 +549,7 @@ function updatePlayer(dt) {
   /* chôdza + presľapovanie pri točení na mieste (A/D, joystick, WW):
      nohy sa hýbu a kroky znejú aj bez jazdy dopredu */
   var yawRate = dt > 0 ? (G.heading - heading0) / dt : 0;
-  var gaitSpeed = G.air ? 0 : Math.abs(G.speed) + Math.abs(turnStepSpeed(yawRate, mechDef.scale, G.speed));
+  var gaitSpeed = G.air ? 0 : Math.hypot(G.speed, G.side) + Math.abs(turnStepSpeed(yawRate, mechDef.scale, G.speed));
   G.gaitSpeed = gaitSpeed;
   G.walk += gaitAdvance(playerRefs, gaitSpeed, dt);
   if (footfall(playerRefs) && gaitSpeed > 1.2) {
@@ -625,7 +629,7 @@ function updatePlayer(dt) {
   animateMech(playerRefs, G.walk, gaitSpeed, G.legWear, -G.torso,
     G.pitch - G.droop * 0.20, G.recoil, 0,
     1 - G.parts.la + G.droop * 0.85, 1 - G.parts.ra + G.droop * 0.85, dt,
-    hopBend(G, G.crouchAmt, dt), { move: G.speed, yaw: yawRate, sag: G.droop * 0.22 });
+    hopBend(G, G.crouchAmt, dt), { move: G.speed, side: G.side, yaw: yawRate, sag: G.droop * 0.22 });
   levelCockpit();
   if (playerRefs && playerRefs.head)
     playerRefs.head.rotation.x = playerRefs.fixedCab ? 0 : G.droop * 0.32;

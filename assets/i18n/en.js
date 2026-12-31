@@ -91,6 +91,7 @@ SL_LANGS.en = {
             <div class="ctl-row"><span class="keys"><kbd>W</kbd><kbd>S</kbd></span><span>throttle forward / reverse</span></div>
             <div class="ctl-row"><span class="keys"><kbd>A</kbd><kbd>D</kbd></span><span>turn the mech — on the spot it shuffles its feet</span></div>
             <div class="ctl-row"><span class="keys"><kbd>Shift</kbd></span><span>run</span></div>
+            <div class="ctl-row"><span class="keys"><kbd>Shift</kbd><kbd>A</kbd><kbd>D</kbd></span><span>sidestep — the mech does not turn</span></div>
             <div class="ctl-row"><span class="keys"><kbd>W</kbd><kbd>W</kbd></span><span>legs follow your eyes — the mech turns under its turret to where you are looking and sets off</span></div>
             <div class="ctl-row"><span class="keys"><kbd>X</kbd></span><span>crouch — smaller signature, slower movement; powered-up mech only, a powered-down one does not move</span></div>
             <div class="ctl-row"><span class="keys"><kbd>V</kbd></span><span>power down / up — radar barely sees a powered-down mech, and it stays in the pose you shut it down in</span></div>

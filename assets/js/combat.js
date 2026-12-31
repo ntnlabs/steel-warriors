@@ -369,8 +369,7 @@ function fireWeapon(idx) {
   else if (key === "lrm") {
     sndWeapon("lrm", null, G.upg[idx], { pan: ownPan });
     scheduleRocketSounds(idx, "lrm", G.cds[idx]);
-    var yaw2 = Math.atan2(aimP.x - G.px, aimP.z - G.pz);
-    var elev = Math.asin(dir.y);
+    var yaw2 = Math.atan2(dir.x, dir.z), elev = Math.asin(dir.y); /* z hlavne podu do kríža, nie zo stredu mecha */
     var gid = gameId, lvl = G.upg[idx];
     for (var i = 0; i < w.count; i++) (function (i) {
       setTimeout(function () {
@@ -1266,7 +1265,7 @@ function applyRamDamage(victim, attacker, dmg, point) {
     damagePlayer(dmg, attacker.x, attacker.z, "ram", 0, point,
       attacker.e || null);
     G.legWear = Math.min(1, G.legWear + dmg / Math.max(1, G.hpMax) * 0.5);
-    G.speed *= 0.25; /* náraz ťa zastaví, nech si útočník či obeť */
+    G.speed *= 0.25; G.side *= 0.25; /* náraz ťa zastaví, nech si útočník či obeť */
   } else {
     var ramFrom = attacker.player ? null
       : { x: attacker.x, z: attacker.z, enemy: attacker.e };

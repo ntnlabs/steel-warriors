@@ -747,20 +747,20 @@ function sndEnemyStep(e, speed) {
     wet: Math.min(0.7, sp.wet + prof.wet * 0.5) * stepEcho(e.x, e.z),
     rate: prof.rate * (0.88 + 0.12 * Math.min(1, vol)) * (1 + 0.08 * run) * jit(0.03) });
 }
-/* ---------- servá veže: analógová krivka, nie vypínač ----------
-   Slučka hlbokého hydraulického vrčania beží stále; jej hlasitosť,
-   výška (playbackRate) a otvorenie lowpassu plynule sledujú
-   vyhladenú rýchlosť otáčania. Nábeh je rýchlejší než doznievanie,
-   takže pri zastavení zvuk prirodzene dohasína a pri jemnom
-   mierení len ticho vrčí. Ťažší mech = nižšia výška, pomalší
-   nábeh, väčšia záťaž. K tomu cvakanie prevodov podľa prejdeného
-   uhla (hlasitosť tiež podľa rýchlosti), občasné škrípanie pri
-   rýchlom otáčaní a tupé klepnutie pri zmene smeru. */
+/* ---------- servá veže ----------
+   Motor hrá presne vtedy, keď sa veža hýbe: naskočí s prvým pohybom
+   a stíchne hneď po ňom. Sú to dve vrstvy tej istej slučky: hlboké
+   vrčanie znie pri každom pohybe a k nemu sa s rýchlosťou plynule
+   pridáva vyššie kvílenie rýchleho chodu. Ťažší mech = nižší tón.
+   K tomu občasné škrípanie pri rýchlom otáčaní a tupé klepnutie
+   pri zmene smeru. */
 var servoPrevYaw = 0, servoPrevPitch = 0, servoPrevZoom = 0;
-var servoSpeed = 0;        /* vyhladená rýchlosť otáčania 0..1 */
+var servoSpeed = 0;        /* rýchlosť otáčania v rad/s; vyhladená, lebo myš chodí po skokoch */
+var servoStill = 1;        /* koľko sekúnd veža stojí */
+var servoGame = 0;         /* v novej misii veža skočí do stredu, to nie je otáčanie */
 var servoVelYaw = 0;       /* vyhladená uhlová rýchlosť (znamienko = smer) */
-var servoGearAcc = 0;      /* akumulovaný uhol pre cvakanie prevodov */
 var servoCreakT = 0;
+var SERVO_SLOW = 1.35, SERVO_FAST = 2.2; /* hlasitosť vrstiev */
 function updateServo(dt) {
   if (!AC) return;
   if (!SND.servoLoop || !SND.idleLoop || !SND.turboLoop) { /* slučky sa ešte sťahujú */
@@ -768,31 +768,33 @@ function updateServo(dt) {
     return;
   }
   if (!servoNodes) {
-    servoNodes = { servo: loopLayer("servoLoop", "lowpass", 400, 0.6), idle: loopLayer("idleLoop", "lowpass", 165, 0.5),
+    servoNodes = { slow: loopLayer("servoLoop", "lowpass", 700, 0.6), fast: loopLayer("servoLoop", "bandpass", 1900, 0.7),
+      idle: loopLayer("idleLoop", "lowpass", 165, 0.5),
       turbo: loopLayer("turboLoop", "lowpass", 5000, 0.5), zoom: loopLayer("servoLoop", "bandpass", 2600, 0.8) };
     servoPrevYaw = servoYawNow(); servoPrevPitch = servoPitchNow();
   }
   dt = Math.max(0.001, Math.min(0.1, dt || 0.016));
+  if (servoGame !== gameId) { servoGame = gameId; servoPrevYaw = servoYawNow(); servoPrevPitch = servoPitchNow(); }
   var dYaw = servoYawNow() - servoPrevYaw;
   var dPitch = servoPitchNow() - servoPrevPitch;
   servoPrevYaw = servoYawNow(); servoPrevPitch = servoPitchNow();
   var tons = (typeof playerDef !== "undefined" && playerDef) ? playerDef.tons : 55;
   var load = Math.max(0, Math.min(1, (tons - 20) / 65)); /* 0 scout .. 1 BattleMaster */
-  var rawSpeed = Math.hypot(dYaw, dPitch) / dt;          /* rad/s */
-  var target = servoRunning()
-    ? Math.min(1, rawSpeed / 0.85) : 0;
-  /* analógové vyhladenie: nábeh podľa záťaže, dlhšie doznievanie */
-  var tau = target > servoSpeed ? 0.1 + load * 0.14 : 0.42;
-  servoSpeed += (target - servoSpeed) * (1 - Math.exp(-dt / tau));
-  if (servoSpeed < 0.0005 && target === 0) servoSpeed = 0;
-  var k = servoSpeed;
+  var raw = servoRunning() ? Math.min(6, Math.hypot(dYaw, dPitch) / dt) : 0;
+  servoSpeed += (raw - servoSpeed) * (1 - Math.exp(-dt / 0.05));
+  servoStill = raw ? 0 : servoStill + dt;
   var t = AC.currentTime;
-  /* plynulá krivka hlasitosti a výšky — žiadne skoky */
-  var gain = (0.045 + load * 0.03) * Math.pow(k, 1.5) * 2.4;
-  servoNodes.servo.g.gain.setTargetAtTime(gain, t, 0.05);
-  servoNodes.servo.src.playbackRate.setTargetAtTime(
-    (0.86 - load * 0.16) * (0.72 + 0.58 * k), t, 0.09);
-  servoNodes.servo.f.frequency.setTargetAtTime(400 + 1200 * k, t, 0.09);
+  /* pomalá myš posiela pohyb len v niektorých snímkach: krátka medzera ešte nie je zastavenie */
+  var on = servoStill < 0.06 ? Math.min(1, servoSpeed / 0.08) : 0;
+  var fast = Math.pow(clamp((servoSpeed - 0.2) / 1.8, 0, 1), 0.7);
+  var vol = 0.045 + load * 0.03, tone0 = 0.86 - load * 0.16, tau = on ? 0.012 : 0.03;
+  servoNodes.slow.g.gain.setTargetAtTime(SERVO_SLOW * vol * on, t, tau);
+  servoNodes.fast.g.gain.setTargetAtTime(SERVO_FAST * vol * on * fast, t, 0.03);
+  if (on) {
+    servoNodes.slow.src.playbackRate.setTargetAtTime(tone0 * (0.8 + 0.3 * fast), t, 0.05);
+    servoNodes.fast.src.playbackRate.setTargetAtTime(tone0 * (1.3 + 0.7 * fast), t, 0.05);
+  }
+  var k = Math.min(1, servoSpeed / 0.85);
   /* voľnobeh reaktora: nabehne po štarte, výška jemne s teplom */
   var idleOn = servoRunning() ? 1 : 0;
   servoNodes.idle.g.gain.setTargetAtTime(0.02 * idleOn, t, 0.6);
@@ -807,15 +809,6 @@ function updateServo(dt) {
   servoPrevZoom = zoomNow;
   servoNodes.zoom.g.gain.setTargetAtTime(0.35 * zoomK, t, zoomK > 0.3 ? 0.012 : 0.07);
   if (zoomK > 0.05) servoNodes.zoom.src.playbackRate.setTargetAtTime(2.1 + (zoomV > 0 ? 0.6 : -0.3) * zoomK, t, 0.03);
-  /* cvakanie prevodov podľa prejdeného uhla — zámerne tiché, tupé a
-     riedke: predtým každých 0,14 rad hlasné klopkanie znelo ako
-     kladivko na drevo a nebolo jasné, čo znamená. Teraz je to len
-     jemný mechanický šum pod vrčaním serv, pri pomalom mierení
-     vôbec. */
-  /* cvakanie prevodov je preč úplne: aj tiché a riedke znelo pri
-     mierení počas paľby ako kladivko na drevo. Servá hovoria len
-     plynulým vrčaním slučky podľa rýchlosti otáčania. */
-  servoGearAcc = 0;
   /* zmena smeru pod záťažou: vôľa v prevodoch klepne */
   var velYaw = dYaw / dt;
   if (servoVelYaw * velYaw < 0 && Math.abs(servoVelYaw) > 0.3 && k > 0.22)

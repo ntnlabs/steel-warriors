@@ -244,7 +244,7 @@ function updateCockpitMfd(dt){
   if(heatEl){ heatEl.style.width=Math.round(clamp(G.heat,0,100))+"%"; heatEl.style.background=G.overheated||G.heat>=90?"#ff5347":G.heat>=80?"#ff7a1a":G.heat>=60?"#ffb000":"#3ecf5a"; }
   txt("mfdHeatTxt",Math.round(G.heat)+T.percent);
   paintDoll(ownDollRefs[1],ownDollParts()); // diagram vlastného mecha: červené nohy / zbrane vidíš na prvý pohľad
-  txt("mfdSpeed",Math.round(Math.abs(G.speed)*3.6)+" km/h");
+  txt("mfdSpeed",Math.round(Math.hypot(G.speed,G.side)*3.6)+" km/h");
   txt("mfdTorso",torsoArrows(G.torso*57.3));
   var alive=0, ready=0;
   G.loadout.forEach(function(w,i){ if(w&&G.wInt[i]>0){ alive++; if(G.cds[i]<=0&&!G.overheated&&G.power==="on"&&!(G.ammo&&G.ammo[i]!=null&&G.ammo[i]<=0))ready++; } });

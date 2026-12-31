@@ -108,7 +108,7 @@ function startGameInner() {
     px: MAP.start[0], pz: MAP.start[1], heading: MAP.heading,
     torso: 0, torsoJam: null, legWear: 0, pitch: 0, pitchTouch: 0,
     recoil: 0, partDead: {},
-    speed: 0, walk: 0,
+    speed: 0, side: 0, walk: 0,
     hp: mechDef.armor, hpMax: mechDef.armor, parts: { ct: 1, la: 1, ra: 1, ll: 1, rl: 1 },
     heat: 0, overheated: false, selW: 0, cds: [], wInt: [], hot: [], ammo: [], ohT: 0, heatWarnT: 0, /* ammo = zostávajúce raketové salvy podľa veľkosti mecha, null = bez munície */
     power: "on", bootT: 0, droop: 0, /* power down/up: on | off | boot; droop = zvesenie trupu/rúk */
