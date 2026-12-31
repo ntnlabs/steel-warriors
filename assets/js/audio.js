@@ -839,9 +839,14 @@ function tone(f,d,type,g,slide){
 function sndClick(){tone(660,.05,"square",.055);}
 function sndTick(g){tone(1900,.02,"square",g,700);} /* hangár: cvaknutie prepínača */
 /* SONAR: na radare sa objavil nový nepriateľ. Znie zo strany, na ktorej je,
-   a rovnako hlasno na každú vzdialenosť; zásah ho nestíši. */
+   a rovnako hlasno na každú vzdialenosť; zásah ho nestíši. Každý má vlastný
+   ping: keď ich pribudne viac naraz, zaznejú po sebe, nech sa dajú spočítať. */
+var SONAR_GAP = 0.4, sonarFree = 0;
 function sndSonar(pos) {
-  if (audio()) playBuf(pick(SND.sonar), { pan: spatial(pos).pan, bus: hitBus });
+  if (!audio()) return;
+  var now = AC.currentTime, at = Math.max(now, sonarFree);
+  sonarFree = at + SONAR_GAP;
+  playBuf(pick(SND.sonar), { pan: spatial(pos).pan, bus: hitBus, at: at - now });
 }
 /* PASÍVNY RADAR PÍPA — ponorkový sonar / motion tracker z Votrelca:
    len keď si vypnutý a pasívny radar niečo zachytí. Čím bližší je
