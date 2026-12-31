@@ -116,7 +116,7 @@ function renderHangar(){
      function fits(k){ var trial=loadout.slice(); trial[s]=k; return k===loadout[s]||validateLoadout(mech,trial).ok; }
      var opts="<option value=''"+(!loadout[s]?" selected":"")+T.hangar_prazdny_mount
        +WKEYS.filter(function(k){return mountTakes(mt,k);}).map(function(k){var wk=WEAPONS[k];return "<option value='"+k+"'"+(k===loadout[s]?" selected":"")+(fits(k)?"":" disabled")+">"+wk.name+T.hangar_dmg+Math.round(wk.dmg*(1+up*.3))+(wk.count?" ×"+wk.count:"")+(rocketSalvosFor(mech.tons,k)!=null?" · "+rocketSalvosFor(mech.tons,k)+T.hangar_salv:"")+T.hangar_dosah+weaponRange(k,mt)+T.hangar_m_teplo+wk.heat+" · "+wk.weight+T.hangar_t_energia+wk.energy+"</option>";}).join("");
-     row.innerHTML="<div class='lbl'>"+mt.label+"<small>"+(mt.only?T.hangar_len_rakety:"")+(mt.reach?T.hangar_dostrel+Math.round((mt.reach-1)*100)+" % · ":"")+T.hangar_mount_max+mt.maxWeight+T.hangar_t_klavesa+slotKey(mt)+"</small></div>"
+     row.innerHTML="<div class='lbl'>"+mt.label+"<small>"+(mt.only?T.hangar_len_rakety:"")+(mt.reach?T.hangar_dostrel+Math.round((mt.reach-1)*100)+T.percent+" · ":"")+T.hangar_mount_max+mt.maxWeight+T.hangar_t_klavesa+slotKey(mt)+"</small></div>"
        +"<div><select"+T.hangar_aria_label_zbran_na_mounte+mt.label+"'>"+opts+"</select>"
        +(w?"<div class='wstats'><span class='dmgstat'>"+T.hangar_dmg_2+" <b>"+Math.round(w.dmg*(1+up*.3))+(w.count?" ×"+w.count:"")+"</b></span><span>"+T.heat+" <b>"+w.heat+"</b></span><span>"+T.hangar_dosah_2+" <b>"+weaponRange(loadout[s],mt)+T.hangar_m_vaha+w.weight+" t</b></span>"+(rocketSalvosFor(mech.tons,loadout[s])!=null?"<span>"+T.hangar_salvy+" <b>"+rocketSalvosFor(mech.tons,loadout[s])+"</b></span>":"")+"<span>"+T.energy+" <b>"+w.energy+"</b></span></div>"
           :"<div class='wstats'><span>—</span></div>")+"</div>"
@@ -143,7 +143,7 @@ function renderHangar(){
  /* odporúčaná váha = 75 % nosnosti: tam je rýchlosť neutrálna (±0 %),
     ľahší náklad zrýchľuje, ťažší spomaľuje (loadoutSpeedMul) */
  var recW=Math.round(mech.limits.weight*0.75*100)/100;
- var recTxt=(""+recW).replace(".",",");
+ var recTxt=(""+recW).replace(".",T.decimal);
  var _lm=loadoutSpeedMul(loadout,mech), _lp=Math.round((_lm-1)*100);
  lim.innerHTML=lrow(T.hangar_vaha_zbrani,lv.weight,mech.limits.weight," t",75,T.hangar_odporucana_vaha+recTxt+T.hangar_t_rychlost_0)
    +lrow(T.energy,lv.energy,mech.limits.energy,"")
@@ -255,4 +255,21 @@ function syncStartTimeCtl(){
 })();
 document.getElementById("startTime").addEventListener("input",function(e){startHour=parseFloat(e.target.value); timeOut.textContent=fmtHour(startHour)+" · "+phaseName(startHour);});
 timeOut.textContent=fmtHour(startHour)+" · "+phaseName(startHour);
-
+/* ---------- JAZYK (vlajky) ----------
+   Prepína sa bez načítania stránky: body, výzbroj aj voľby zostávajú.
+   Texty, ktoré si tlačidlá menia samy, sa po setLang nastavia nanovo. */
+function switchLang(lang){
+ if(lang===SL_LANG)return;
+ try{ localStorage.setItem("sl89-lang",lang); }catch(e){} /* bez úložiska platí voľba do zatvorenia stránky */
+ setLang(lang);
+ applyDefTexts();
+ hangarMsg=null;
+ document.getElementById("launchBtn").innerHTML=T.launch_ready;
+ syncHelpArrow("helpToggle","helpArrow");
+ syncHelpArrow("engineToggle","engineArrow");
+ syncBloomBtn();
+ renderHangar();
+}
+document.querySelectorAll("[data-lang]").forEach(function(b){
+ b.onclick=function(){ switchLang(b.getAttribute("data-lang")); };
+});

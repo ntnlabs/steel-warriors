@@ -61,9 +61,9 @@ B.SceneLoader.OnPluginActivatedObservable.add(function (loader) {
 /* ---------- úvodná obrazovka ---------- */
 function drawProgress() {
   var part = Math.min(1, loading.got / LOAD_SIZE);
-  function mb(n) { return (n / 1e6).toFixed(1).replace(".", ","); }
+  function mb(n) { return (n / 1e6).toFixed(1).replace(".", T.decimal); }
   document.getElementById("splashFill").style.width = part * 100 + "%";
-  document.getElementById("splashPart").textContent = Math.floor(part * 100) + " %";
+  document.getElementById("splashPart").textContent = Math.floor(part * 100) + T.percent;
   document.getElementById("splashSize").textContent = mb(Math.min(loading.got, LOAD_SIZE)) + " / " + mb(LOAD_SIZE) + " MB";
 }
 loading.timer = setInterval(function () {

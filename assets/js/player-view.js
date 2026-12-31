@@ -116,6 +116,9 @@ function applyBloom() {
      to netýka, bez quietMats by ich však všetky prerátal a hra zamrzla */
   try { if (typeof pipe !== "undefined" && pipe) quietMats(function () { pipe.bloomEnabled = bloomOn; }); } catch (e) {}
   try { glow.isEnabled = bloomOn; } catch (e) {}
+  syncBloomBtn();
+}
+function syncBloomBtn() {
   var b = document.getElementById("rtxBtn");
   b.textContent = bloomOn ? T.playerview_bloom_on : T.playerview_bloom_off;
   b.classList.toggle("rtx-on", bloomOn);
@@ -156,7 +159,7 @@ function updateZoom(dt) {
   if (Math.abs(target - zoomCur) < 0.002) zoomCur = target;
   applyZoomFov();
   var on = zoomCur > 1.04;
-  var lbl = on ? "🔍 " + zoomCur.toFixed(1).replace(".", ",") + "×" : "";
+  var lbl = on ? "🔍 " + zoomCur.toFixed(1).replace(".", T.decimal) + "×" : "";
   if (lbl !== zoomHudCache) {
     zoomHudCache = lbl;
     var zh = document.getElementById("zoomHud");
@@ -171,7 +174,7 @@ function applyCamMode() {
   if (!G) return;
   G.camSnap = true; /* prepnutie pohľadu nesmie kameru ťahať cez mech */
   var cock = G.camMode === 2;
-  document.getElementById("camBtn").textContent = CAM_BTN[G.camMode];
+  document.getElementById("camBtn").textContent = T[CAM_BTN[G.camMode]];
   document.getElementById("game").classList.toggle("cockpit-on", cock);
   if (typeof cockpit !== "undefined" && cockpit) cockpit.setEnabled(cock);
   if (mech.head) mech.head.setEnabled(!cock);

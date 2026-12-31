@@ -128,7 +128,7 @@ function takeBonus() {
     showMsg(WEAPONS[G.loadout[i]].name + T.hud_mk + ["I", "II", "III"][G.upg[i]], slotSideLabel(i));
   } else if (!repairPlayer(BONUS_REPAIR)) {
     G.boost += BONUS_SPEED;
-    showMsg(T.bonus_rychlost + Math.round(G.boost * 100) + " %", "");
+    showMsg(T.bonus_rychlost + Math.round(G.boost * 100) + T.percent, "");
   }
 }
 /* to isté pre nepriateľa, bez hlásenia a bez zvuku */

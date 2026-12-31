@@ -23,7 +23,12 @@ button{cursor:pointer}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);background:linear-gradient(180deg,#18222c,#10161d);padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06)}
 .logo{font-size:clamp(22px,4.5vw,38px);font-weight:bold;letter-spacing:2px;color:var(--amber);line-height:1;text-shadow:0 2px 0 #4a3200,0 0 22px rgba(255,176,0,.22)}
 .logo small{display:block;font-size:11px;letter-spacing:4px;color:var(--green);margin-top:6px;text-shadow:none}
-#musicBtn{margin-left:auto}
+.langs{margin-left:auto;display:flex}
+.langs button{padding:6px 4px;border:0;background:none;opacity:.38}
+.langs button:hover{opacity:.75}
+.langs button[aria-pressed=true]{opacity:1}
+.langs svg{display:block;width:33px;height:22px;outline:1px solid var(--line2)}
+.langs button[aria-pressed=true] svg{outline-color:var(--amber)}
 .sysinfo{font-size:11px;color:var(--muted);text-align:right;line-height:1.7}
 .sysinfo b{color:var(--green)}
 h2.sec{font-size:14px;letter-spacing:3px;color:var(--green);margin:26px 0 10px;border-bottom:1px dashed var(--line2);padding-bottom:6px;overflow:hidden}

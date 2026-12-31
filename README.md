@@ -26,8 +26,9 @@ beží bez nej.
 index.html                  kostra stránky (hangár + HUD), nič viac
 assets/
   css/game.css              všetky štýly (hangár aj herné HUD)
-  i18n/sk.js                VŠETKY texty pre hráča — preklad patrí sem
-  js/i18n.js                naplnenie textov z jazykového súboru do stránky
+  i18n/sk.js                VŠETKY texty pre hráča po slovensky
+  i18n/en.js                to isté po anglicky
+  js/i18n.js                výber jazyka, naplnenie textov do stránky
   js/boot.js                gamepad guard (musí bežať pred Babylonom)
   js/mech-defs.js           definície mechov a zbraní (čísla, mounty, siluety)
   js/engine.js              Babylon engine, scéna, svetlá, post-processing
@@ -148,19 +149,27 @@ V testovacej verzii počasie vydrží len 1 až 3 minúty (v ostrej 3 až 7) a f
 - `?opar=2` — počasie (0 jasno, 1 bežný opar, 2 hmla, 3 slabý dážď, 4 dážď, 5 lejak);
   viac číslic ich strieda v rýchlom slede, napr. `?opar=15`
 
-## Preklad
+## Jazyky
 
-Všetky texty, ktoré hráč vidí, sú v jednom jazykovom súbore
-(`assets/i18n/sk.js`): popisky hangára a HUD (`ui.*`), ovládanie
-a popis game enginu (`help.*`), texty mechov, zbraní, mountov
-a pilotov (`defs.*`) aj hlášky a názvy z kódu hry (`str.*`, kód ich
-číta ako `T.<kľúč>`).
+Hra je po slovensky a po anglicky. Slovenský prehliadač dostane
+slovenčinu, každý iný angličtinu. Jazyk sa prepína vlajkami v hlavičke
+hangára, bez načítania stránky, a prehliadač si voľbu pamätá.
 
-Nový jazyk: skopíruj `sk.js` (napr. na `en.js`), prelož hodnoty,
-nastav `SL_LANG` a v `index.html` vymeň odkaz na jazykový súbor.
-Kľúče nemeň; v textoch nechaj HTML značky, `id` atribúty a zástupné
-miesta — niektoré texty sú fragmenty, medzi ktoré kód vkladá čísla
-a mená.
+Všetky texty, ktoré hráč vidí, sú v `assets/i18n/sk.js` a `en.js`:
+popisky hangára a HUD (`ui.*`), ovládanie a popis game enginu
+(`help.*`), texty mechov, zbraní, mountov a pilotov (`defs.*`) aj
+hlášky a názvy z kódu hry (`str.*`, kód ich číta ako `T.<kľúč>`).
+Nový text patrí vždy do oboch súborov, pod rovnaký kľúč.
+
+Kód má `T.<kľúč>` čítať až pri výpise. Text uložený do premennej pri
+načítaní skriptu by po prepnutí zostal v starom jazyku; názvy misií,
+máp a stratégií sú preto gettery (`get name(){return T.…}`).
+
+Ďalší jazyk: skopíruj `sk.js` (napr. na `de.js`), nastav `SL_LANGS.de`,
+prelož hodnoty a v `index.html` pridaj odkaz na súbor a tlačidlo
+s vlajkou (`data-lang="de"`). Kľúče nemeň; v textoch nechaj HTML
+značky, `id` atribúty a zástupné miesta — niektoré texty sú
+fragmenty, medzi ktoré kód vkladá čísla a mená.
 
 ## Poznámky pre vývoj
 

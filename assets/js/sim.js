@@ -68,8 +68,8 @@ function drawCockpitScreens3D(e) { /* e = G.targetView alebo null */
   var armorPct = Math.round(G.hp / G.hpMax * 100);
   var weapons = mech.weapons || [];
   var ownRows = [
-    [T.armor, armorPct + " %", armorPct < 35 ? "#ff7a5c" : undefined],
-    [T.heat, G.overheated ? T.input_offline : Math.round(clamp(G.heat, 0, 100)) + " %",
+    [T.armor, armorPct + T.percent, armorPct < 35 ? "#ff7a5c" : undefined],
+    [T.heat, G.overheated ? T.input_offline : Math.round(clamp(G.heat, 0, 100)) + T.percent,
       G.overheated || G.heat >= 90 ? "#ff7a5c" : G.heat >= 70 ? "#ffb000" : undefined],
     [T.hangar_rychlost, Math.round(groundPace(G) * 3.6) + " km/h"],
     [T.part_torso, G.torsoJam != null ? T.sim_pas : torsoArrows(G.torso * 57.3),
@@ -80,7 +80,7 @@ function drawCockpitScreens3D(e) { /* e = G.targetView alebo null */
     corner = e.dist;
     targetRows = [
       [e.pilot || T.sim_mech, e.name],
-      [T.armor, Math.ceil(e.hp * 100) + " %", e.hp < .35 ? "#ff7a5c" : undefined]
+      [T.armor, Math.ceil(e.hp * 100) + T.percent, e.hp < .35 ? "#ff7a5c" : undefined]
     ];
     targetRows = targetRows.concat(e.weapons); /* zbrane po dve v riadku */
     targetRows.push([T.sim_stav, e.state, e.live ? undefined : "#ffb000"]);
@@ -1649,7 +1649,7 @@ function updateHUD(dt, inWater) {
   if (heatMiniEl) heatMiniEl.classList.toggle("over", G.overheated);
   var hl = document.getElementById("heatLabel");
   hl.innerHTML = (G.overheated ? T.sim_offline : heatPct >= 80 ? T.sim_teplo : T.input_teplo) +
-    Math.round(heatPct) + " %" +
+    Math.round(heatPct) + T.percent +
     (inWater ? ' <span style="color:var(--cyan);font-size:11px">· ' + T.input_voda_50 + '</span>' : "");
   hl.style.color = G.overheated || heatPct >= 90 ? "var(--red)" : heatPct >= 60 ? "var(--amber)" : "var(--text)";
   document.getElementById("warn").textContent = G.power === "off"
@@ -1660,7 +1660,7 @@ function updateHUD(dt, inWater) {
     : G.heat >= 90 ? T.input_teplo_poskodzuje_zbrane
     : G.heat >= 80 ? T.input_blizko_prehriatia
     : G.legWear >= .3 ? T.input_nohy_2 +
-        Math.round((1 - Math.max(.38, 1 - G.legWear)) * 100) + " %"
+        Math.round((1 - Math.max(.38, 1 - G.legWear)) * 100) + T.percent
     : G.hp < G.hpMax * .3 ? T.input_kriticky_pancier : "";
   /* vzdialenosť pod zameriavačom = cieľ v kuželi mierenia, nie terén
      za ním (285 m pod zameriavačom pri mechovi na 34 m bolo na nič).
@@ -1703,7 +1703,7 @@ function updateHUD(dt, inWater) {
   paintStatRows("ar", G.parts, lampStats(playerRefs));
   paintDoll(ownDollRefs[0], ownDollParts());
   var armorPct = Math.round(G.hp / G.hpMax * 100);
-  document.querySelector("#armorPanel h4").textContent = G.mech.name + " · " + armorPct + " %"; /* v čom idem — názov mecha priamo v paneli, aj v kokpite */
+  document.querySelector("#armorPanel h4").textContent = G.mech.name + " · " + armorPct + T.percent; /* v čom idem — názov mecha priamo v paneli, aj v kokpite */
   var alphaHud = G.alphaFire || G.keys["KeyG"], f1Hud = G.firing || G.keys["Space"];
   G.loadout.forEach(function (w, i) {
     if (!w) return;

@@ -154,7 +154,7 @@ function pickTarget(){
   var e=G.target, v=G.targetView;
   if(!e){ G.targetView=null; return; }
   if(seen.indexOf(e)>=0||(e.dead&&v&&v.e===e&&!v.dead))
-    G.targetView={ e:e, live:!e.dead, dead:e.dead, name:e.name, pilot:e.pilot?e.pilot.name:"", star:!!e.pilotMatch,
+    G.targetView={ e:e, live:!e.dead, dead:e.dead, name:e.name, pilot:e.pilot?pilotName(e.pilot.name):"", star:!!e.pilotMatch,
       hp:e.dead?0:clamp(e.hp/e.maxHp,0,1), dist:e.dead?"":Math.round(Math.hypot(e.x-G.px,e.z-G.pz))+" m",
       parts:Object.assign({},e.parts), doll:enemyDollParts(e), lamps:e.dead?v.lamps:lampStats(e.refs),
       weapons:targetWeapons(e), state:e.dead?T.hud_ciel_zniceny:targetState(e) };
@@ -176,7 +176,7 @@ function targetWeapons(e){
 function targetState(e){
   return e.overheated?T.sim_offline_teplo:e.fallen?T.input_padnuty:e.torsoJam?T.input_pas
     :isRearArc(e.x,e.z,e.heading+(e.torsoAng||0),G.px,G.pz)?T.combat_chrbat+fmtMult(e.rear||1.4)
-    :(e.heat||0)>=70?T.input_teplo+Math.round(e.heat)+" %":"OK";
+    :(e.heat||0)>=70?T.input_teplo+Math.round(e.heat)+T.percent:"OK";
 }
 /* panel cieľa nad stavom vlastného mecha, v rovnakej podobe; zbrane
    a stav má v kokpite pravý displej, tu sú len v pohľade zvonka */
@@ -190,7 +190,7 @@ function updateTargetPanel(dt){
   if(!v)return;
   function txt(el,s){ if(el.textContent!==s)el.textContent=s; }
   box.classList.toggle("lost",!v.live);
-  txt(box.querySelector("h4"),v.name+" · "+Math.ceil(v.hp*100)+" %");
+  txt(box.querySelector("h4"),v.name+" · "+Math.ceil(v.hp*100)+T.percent);
   txt(document.getElementById("targetInfo"),(v.star?"★ ":"")+[v.pilot,v.live?v.dist:v.state].filter(Boolean).join(" · "));
   paintStatRows("tg",v.parts,v.lamps);
   paintDoll(targetDollRefs,v.doll);
@@ -199,7 +199,7 @@ function updateTargetPanel(dt){
   var we=document.getElementById("targetWeaps");
   if(we._h!==html){ we._h=html; we.innerHTML=html; }
 }
-var WSHORT={laser:T.wshort_laser,ppc:"PPC",ac10:"AC/10",lrm:"LRM-10",srm:"SRM-4",mg:T.wshort_mg};
+var WSHORT={get laser(){return T.wshort_laser},ppc:"PPC",ac10:"AC/10",lrm:"LRM-10",srm:"SRM-4",get mg(){return T.wshort_mg}};
 /* Tvar hlavne v diagrame podľa zbrane na ruke danej strany: laser krátky a úzky,
    AC dlhý, raketový pod široký a krátky — diagram neklame o tom, čo kde visí. */
 function shapeDollBarrel(refs,key,left){

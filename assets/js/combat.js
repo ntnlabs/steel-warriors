@@ -1606,14 +1606,14 @@ function gameOver(won) {
     T.combat_cas_v_boji + Math.floor(secs / 60) + ":" + ("0" + secs % 60).slice(-2) + "</b><br>" +
     T.combat_znicene_mechy + G.kills + T.combat_budovy + G.bldDestroyed +
     T.combat_stromy + G.treesDestroyed + "</b><br>" +
-    T.combat_zostavajuci_pancier + Math.max(0, Math.round(G.hp / G.hpMax * 100)) + " %</b><br><br>" +
+    T.combat_zostavajuci_pancier + Math.max(0, Math.round(G.hp / G.hpMax * 100)) + T.percent + "</b><br><br>" +
     T.combat_body_za_misiu + G.score + "</b>" +
     (G.winBonus ? T.combat_vratane_bonusu + G.winBonus + T.combat_za_splnenie_a_pancier : "") + "<br>" +
     (G.justUnlocked ? T.combat_novy_mech_catapult_v_hangari_je_odomknuty : "") +
     T.combat_profil + DRIVER.name + ": <b>" + DRIVER.points + T.combat_bodov_hodnost +
     driverRank(DRIVER.points).name + T.combat_rekord_misie +
     (DRIVER.byMission[G.mission.id] || 0) + "</b>" +
-    (G.killerName ? T.combat_zabil_ta_pilot + G.killerName + "</b>." : "") +
+    (G.killerName ? T.combat_zabil_ta_pilot + pilotName(G.killerName) + "</b>." : "") +
     pilotEndStatsHtml();
   if (G.endCam) return; /* tabuľku ukáže updateEndCam */
   var gid = gameId;

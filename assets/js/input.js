@@ -185,12 +185,15 @@ addEventListener("wheel",function(e){ if(!G||!G.running||G.paused||G.over||IS_MO
 addEventListener("contextmenu",function(e){ if(G&&G.running)e.preventDefault(); }); // pravý klik = paľba SK2, nie kontextové menu
 
 /* Pomoc v hangári začína zrolovaná — výber mecha, výzbroje, misie a tlačidlo ŠTART sú vidieť bez skrolovania cez celú A4 textu; klik pomoc rozbalí/zbalí */
+function syncHelpArrow(btnId,arrowId){
+  var open=document.getElementById(btnId).getAttribute("aria-expanded")==="true";
+  document.getElementById(arrowId).textContent=open?T.input_zbalit:T.input_rozbalit;
+}
 function wireHelpToggle(btnId,panelId,arrowId){
   var btn=document.getElementById(btnId), panel=document.getElementById(panelId);
   btn.onclick=function(){
-    var nowHidden=panel.classList.toggle("hidden");
-    btn.setAttribute("aria-expanded",nowHidden?"false":"true");
-    document.getElementById(arrowId).textContent=nowHidden?T.input_rozbalit:T.input_zbalit;
+    btn.setAttribute("aria-expanded",panel.classList.toggle("hidden")?"false":"true");
+    syncHelpArrow(btnId,arrowId);
   };
 }
 wireHelpToggle("helpToggle","controlsHelp","helpArrow");
@@ -201,13 +204,13 @@ document.getElementById("hangarBtn").onclick=function(){ toHangar(); };
 document.getElementById("hangarBtn2").onclick=function(){ toHangar(); };
 document.getElementById("resumeBtn").onclick=function(){ togglePause(false); };
 document.getElementById("escBtn").onclick=function(){ if(G&&!G.over)togglePause(true); };
-var CAM_NAMES=[T.cam_behind,T.cam_top,T.cam_cockpit];
-var CAM_BTN=[T.cam_btn_behind,T.cam_btn_top,T.cam_btn_cockpit];
+var CAM_NAMES=["cam_behind","cam_top","cam_cockpit"];
+var CAM_BTN=["cam_btn_behind","cam_btn_top","cam_btn_cockpit"];
 function cycleCam(){
   if(!G||!G.running)return;
   G.camMode=G.camMode===0?2:G.camMode===2?1:0; // odzadu -> kokpit -> zhora -> odzadu
   applyCamMode();
-  showMsg(CAM_NAMES[G.camMode],"",1200); // len jedno slovo, krátko — žiadny popis
+  showMsg(T[CAM_NAMES[G.camMode]],"",1200); // len jedno slovo, krátko — žiadny popis
   sndClick();
 }
 function setStartCam(mode){
@@ -239,14 +242,14 @@ function updateCockpitMfd(dt){
   txt("mfdHpTxt",Math.max(0,Math.round(G.hp))+" / "+G.hpMax);
   var heatEl=document.getElementById("mfdHeatBar");
   if(heatEl){ heatEl.style.width=Math.round(clamp(G.heat,0,100))+"%"; heatEl.style.background=G.overheated||G.heat>=90?"#ff5347":G.heat>=80?"#ff7a1a":G.heat>=60?"#ffb000":"#3ecf5a"; }
-  txt("mfdHeatTxt",Math.round(G.heat)+" %");
+  txt("mfdHeatTxt",Math.round(G.heat)+T.percent);
   paintDoll(ownDollRefs[1],ownDollParts()); // diagram vlastného mecha: červené nohy / zbrane vidíš na prvý pohľad
   txt("mfdSpeed",Math.round(Math.abs(G.speed)*3.6)+" km/h");
   txt("mfdTorso",torsoArrows(G.torso*57.3));
   var alive=0, ready=0;
   G.loadout.forEach(function(w,i){ if(w&&G.wInt[i]>0){ alive++; if(G.cds[i]<=0&&!G.overheated&&G.power==="on"&&!(G.ammo&&G.ammo[i]!=null&&G.ammo[i]<=0))ready++; } });
   txt("mfdWeapons",alive?ready+"/"+alive:T.input_ziadna); // integritu každej zbrane ukazujú čipy nad tým
-  txt("mfdOwnNote",G.power==="off"?T.input_vypnuty_pasivny+playerPassive()+" M":G.power==="boot"?T.input_start_reaktora:G.overheated?T.input_offline:G.torsoJam!=null?T.input_pas_a_d:G.hp<G.hpMax*.3?T.input_kriticky_pancier:G.legWear>=.3?T.input_nohy_2+Math.round((1-Math.max(.38,1-G.legWear))*100)+" %":G.heat>=90?T.input_teplo_poskodzuje_zbrane:G.heat>=80?T.input_blizko_prehriatia:G.heat>=70?T.input_vysoke_teplo:G.inWater?T.input_voda_50:T.input_senzor+playerSensor()+" M");
+  txt("mfdOwnNote",G.power==="off"?T.input_vypnuty_pasivny+playerPassive()+" M":G.power==="boot"?T.input_start_reaktora:G.overheated?T.input_offline:G.torsoJam!=null?T.input_pas_a_d:G.hp<G.hpMax*.3?T.input_kriticky_pancier:G.legWear>=.3?T.input_nohy_2+Math.round((1-Math.max(.38,1-G.legWear))*100)+T.percent:G.heat>=90?T.input_teplo_poskodzuje_zbrane:G.heat>=80?T.input_blizko_prehriatia:G.heat>=70?T.input_vysoke_teplo:G.inWater?T.input_voda_50:T.input_senzor+playerSensor()+" M");
   /* kontrolky na stĺpikoch kabíny: vľavo teplo, vpravo blízkosť nepriateľa
      pod minimálnym dosahom rakiet (zámok rakiet už neexistuje) */
   var hl=document.getElementById("cockHeatLight");
@@ -269,7 +272,7 @@ function updateCockpitMfd(dt){
   }
   var dist=Math.hypot(e.x-G.px,e.z-G.pz);
   txt("mfdTgtState",e.fallen?T.input_padnuty:T.input_kontakt);
-  txt("mfdTgtName",(e.pilotMatch?"★ ":"")+(e.pilot?e.pilot.name+" · ":"")+e.name);
+  txt("mfdTgtName",(e.pilotMatch?"★ ":"")+(e.pilot?pilotName(e.pilot.name)+" · ":"")+e.name);
   txt("mfdTgtCls",T["cls_"+e.cls]||e.cls);
   mfdBar("mfdTgtHpBar",e.hp/e.maxHp);
   txt("mfdTgtHpTxt",Math.max(0,Math.round(e.hp))+" / "+Math.round(e.maxHp));
@@ -297,10 +300,10 @@ function updateCockpitMfd(dt){
   if(waistEl)waistEl.style.color=e.torsoJam?"#ff5347":"#c9f5bd";
   var notes=[];
   if(G.power==="off")notes.push(T.input_pasivny_radar+playerPassive()+" M");
-  if(e.pilot)notes.push(T.input_pilot+e.pilot.name+" · "+e.strat.label
-    +(e.pilotMatch?" · ★ +10 %":""));
+  if(e.pilot)notes.push(T.input_pilot+pilotName(e.pilot.name)+" · "+e.strat.label
+    +(e.pilotMatch?" · ★ +10"+T.percent:""));
   if(e.overheated)notes.push(T.input_offline);
-  else if((e.heat||0)>=70)notes.push(T.input_teplo+Math.round(e.heat)+" %");
+  else if((e.heat||0)>=70)notes.push(T.input_teplo+Math.round(e.heat)+T.percent);
   var emptyW=(e.weapons||[]).filter(function(w){return w.int>0&&w.ammo!=null&&w.ammo<=0;});
   if(emptyW.length)notes.push(emptyW.map(function(w){
     return (WSHORT[w.key]||w.key.toUpperCase())+T.input_bez_municie;}).join(" · "));

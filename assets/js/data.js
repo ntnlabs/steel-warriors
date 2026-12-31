@@ -64,12 +64,13 @@ var MECHS=DEFS.MECHS.map(function(d){
   return m;
 });
 var WKEYS=Object.keys(WEAPONS).sort(function(a,b){ return WEAPONS[a].weight-WEAPONS[b].weight; }); /* od najľahšej: poradie v hangári */
-/* Texty mechov, zbraní a mountov z jazykového súboru (assets/i18n/sk.js,
+/* Texty mechov, zbraní a mountov z jazykového súboru (assets/i18n/,
    sekcia defs) prekryjú slovenské texty v mech-defs.js — definície tak
    zostávajú čisto číselné/štrukturálne a preklad je na jednom mieste.
-   Chýbajúci preklad = zostane pôvodný text z definícií. */
-(function applyDefTexts(){
-  var d=(window.SL_TEXTS&&SL_TEXTS.defs)||{};
+   Volá sa znova pri zmene jazyka. Ostatné názvy v tomto súbore sú gettery
+   (get name(){return T.…}), takže sa pri nej zmenia samy. */
+function applyDefTexts(){
+  var d=SL_TEXTS.defs;
   MECHS.forEach(function(m){
     var t=(d.mechs||{})[m.id]; if(t){ if(t.cls)m.cls=t.cls; if(t.desc)m.desc=t.desc; if(t.profile)m.profile=t.profile; }
     (m.mounts||[]).forEach(function(mt){ var l=(d.mounts||{})[mt.id]; if(l)mt.label=l; });
@@ -78,7 +79,8 @@ var WKEYS=Object.keys(WEAPONS).sort(function(a,b){ return WEAPONS[a].weight-WEAP
     var t=(d.weapons||{})[k]; if(!t)return;
     if(t.name)WEAPONS[k].name=t.name; if(t.type)WEAPONS[k].type=t.type; if(t.desc)WEAPONS[k].desc=t.desc;
   });
-})();
+}
+applyDefTexts();
 /* Účinný dostrel zbrane v metroch na danom mounte: mount.reach (horné
    pody CATAPULTA 1,2) ho predlžuje, rovnako hráčovi aj nepriateľovi. */
 function weaponRange(key,mt){ return Math.round(WEAPONS[key].range*(mt&&mt.reach||1)); }
@@ -374,7 +376,7 @@ function isRearArc(cx,cz,torsoYaw,sx,sz){
   if(d<.01)return false;
   return (dx*Math.sin(torsoYaw)+dz*Math.cos(torsoYaw))/d < -0.5;
 }
-function fmtMult(m){ return String(m).replace(".",","); }
+function fmtMult(m){ return String(m).replace(".",T.decimal); }
 /* ---------- MAPY: každá misia má vlastné rozloženie ----------
    w × d = veľkosť terénu v metroch (doteraz bolo všetko 400 × 400).
    lake = eliptické jazero, city = mriežka budov (cols × rows, rozstup
@@ -384,32 +386,32 @@ function fmtMult(m){ return String(m).replace(".",","); }
    sadia v zhlukoch okolo nich a mimo mesta ich je výrazne viac než
    predtým, bonuses = počet bonusových krabíc (inak 2), farms = osamotené budovy mimo mesta, forest = hustota stromov. */
 var MAPS={
- patrol:{name:T.data_udolie_kamenice,w:900,d:900,start:[0,-353],heading:0,
+ patrol:{get name(){return T.data_udolie_kamenice},w:900,d:900,start:[0,-353],heading:0,
    lake:{x:-263,z:-233,rx:132,rz:108},city:{x:263,z:248,cols:4,rows:4},
    peak:{x:-293,z:278,r:150,h:32},desert:{x:293,z:-293,hw:188,hd:188},ridges:[],
    forests:[[-180,90,105],[60,-90,120],[180,-210,98],[-90,293,113],[323,60,90],[-323,-45,98]],
    farms:[[0,90],[54,-138],[-225,45],[180,-45],[45,225]],forest:1.65},
- city:{name:T.data_nova_bana_a_okolie,w:780,d:780,start:[-105,-293],heading:0.42,
+ city:{get name(){return T.data_nova_bana_a_okolie},w:780,d:780,start:[-105,-293],heading:0.42,
    lake:{x:-248,z:-45,rx:108,rz:87},city:{x:90,z:143,cols:5,rows:4},
    peak:{x:-278,z:293,r:135,h:30},desert:{x:293,z:-293,hw:135,hd:135},
    ridges:[{x1:-368,z1:-360,x2:-323,z2:360,h:24,w:105}],
    forests:[[-225,-210,120],[-83,53,105],[263,-105,113],[53,-270,120],[-278,165,98]],
    farms:[[-180,-135],[255,225],[-45,285]],forest:1.7},
  /* osada stojí na hrane zlomu, hore sa dá len vľavo a vpravo; vlny idú z juhu */
- defense:{name:T.data_kamenicky_koridor,w:600,d:900,start:[0,118],heading:Math.PI,
+ defense:{get name(){return T.data_kamenicky_koridor},w:600,d:900,start:[0,118],heading:Math.PI,
    lake:{x:-120,z:-285,rx:56,rz:40},city:{x:0,z:250,cols:5,rows:3},peak:null,desert:null,snowLine:99,rockLine:34,treeLine:40,
    ridges:[{x1:-290,z1:-450,x2:-290,z2:450,h:26,w:110},{x1:290,z1:-450,x2:290,z2:450,h:26,w:110}],
    faults:[{z:60,up:9,pass:[-125,125]}],
    walls:[[[-38,86],[-14,91]],[[26,90],[48,84]],[[-58,-62],[-22,-78],[8,-74]],[[105,-120],[138,-98]],[[-190,-140],[-160,-158]]],
    forests:[[-190,-60,85],[180,-240,90],[60,-200,70],[-185,250,80],[190,240,80],[20,-370,90]],
    farms:[[-70,-150],[95,-20],[150,-330]],forest:2,treeCap:520},
- ambush:{name:T.data_lesy_pri_jazere,w:840,d:840,start:[-83,-308],heading:0.25,
+ ambush:{get name(){return T.data_lesy_pri_jazere},w:840,d:840,start:[-83,-308],heading:0.25,
    lake:{x:-105,z:53,rx:147,rz:117},city:{x:278,z:-203,cols:3,rows:3},
    peak:{x:-285,z:293,r:135,h:28},desert:null,
    ridges:[{x1:-398,z1:323,x2:180,z2:383,h:24,w:108}],
    forests:[[-233,-128,135],[128,188,143],[233,-53,120],[-60,-278,128],[293,263,105],[-323,90,105]],
    farms:[[30,-210],[-225,-308]],forest:1.95},
- stealth:{name:T.data_horske_hrebene,w:1020,d:840,start:[-393,-288],heading:0.65,
+ stealth:{get name(){return T.data_horske_hrebene},w:1020,d:840,start:[-393,-288],heading:0.65,
    lake:{x:323,z:-15,rx:81,rz:60},city:{x:-297,z:-57,cols:3,rows:2},
    peak:{x:-87,z:288,r:144,h:60},desert:null,snowLine:34,rockLine:20,
    peaks:[{x:318,z:258,r:138,h:52},{x:-378,z:321,r:123,h:46},{x:381,z:-294,r:129,h:44}],
@@ -420,7 +422,7 @@ var MAPS={
    farms:[[87,63],[-177,-264]],forest:1.9},
  /* Goliášov brloh (den) je medzi dvoma masívmi: z juhu doň vedie kaňon, na ktorý pozerá,
     zozadu sa dá prísť okolo; mesas = {os masívu, polovica jeho šírky} */
- boss:{name:T.data_pustna_arena,w:800,d:860,start:[0,-352],heading:0,
+ boss:{get name(){return T.data_pustna_arena},w:800,d:860,start:[0,-352],heading:0,
    lake:{x:-262,z:268,rx:66,rz:52},city:null,peak:null,desert:{x:0,z:0,hw:400,hd:430},hot:true,rockLine:13,treeLine:12,ridges:[],
    faults:[],mesas:[{line:[[-52,-205],[-80,-95],[-112,10],[-104,95],[-62,150]],r:33},{line:[[50,-190],[82,-95],[112,10],[104,95],[62,150]],r:33},
      {line:[[-8,222],[10,222]],r:20},{line:[[-262,-150],[-232,-118]],r:26},{line:[[250,-100],[272,-60]],r:27},{line:[[-250,60],[-232,96]],r:21},
@@ -428,13 +430,13 @@ var MAPS={
    den:[0,98],
    forests:[[-262,205,80],[-205,300,70],[290,40,60]],
    farms:[[-315,-40],[310,-220],[150,300]],forest:0.55,bonuses:3},
- protect:{name:T.data_nova_bana_obrana,w:900,d:900,start:[18,-87],heading:0,
+ protect:{get name(){return T.data_nova_bana_obrana},w:900,d:900,start:[18,-87],heading:0,
    lake:{x:-278,z:-248,rx:117,rz:93},city:{x:0,z:60,cols:5,rows:4},
    peak:{x:-308,z:308,r:135,h:30},desert:{x:308,z:-308,hw:143,hd:143},
    ridges:[{x1:-398,z1:-398,x2:-398,z2:398,h:22,w:99},{x1:398,z1:-398,x2:398,z2:398,h:22,w:99}],
    forests:[[-278,45,120],[278,75,120],[-240,-225,113],[248,-210,113],[0,372,128],[-348,288,98],[348,303,98]],
    farms:[[-180,-143],[203,-90]],forest:1.8},
- convoy:{name:T.data_cesta_cez_udolie,w:810,d:1350,start:[-93,-498],heading:0,
+ convoy:{get name(){return T.data_cesta_cez_udolie},w:810,d:1350,start:[-93,-498],heading:0,
    lake:{x:-267,z:177,rx:96,rz:132},city:{x:0,z:588,cols:3,rows:2},
    peak:{x:-297,z:-477,r:138,h:32},desert:null,snowLine:30,rockLine:18,
    peaks:[{x:303,z:429,r:132,h:34}],
@@ -445,7 +447,7 @@ var MAPS={
    farms:[[-138,-126],[156,81]],forest:1.85},
  /* dva zlomy naprieč (cliffs.js): hore sa dá raz vpravo, raz vľavo, dole hocikde; faults = {z, o koľko
     je sever vyššie, kde sa dá vyjsť}, walls = skalné steny. Skrinka (box) leží na poli za stenou v tvare C */
- blackbox:{name:T.data_lesy_pri_vraku,w:660,d:780,start:[-190,-330],heading:0.55,
+ blackbox:{get name(){return T.data_lesy_pri_vraku},w:660,d:780,start:[-190,-330],heading:0.55,
    lake:{x:25,z:-262,rx:70,rz:42},city:null,peak:null,desert:null,snowLine:99,rockLine:48,treeLine:44,ridges:[],
    faults:[{z:-120,up:9,pass:[170]},{z:80,up:9,pass:[-170]}],
    walls:[[[18,-72],[2,-28],[10,14],[28,34]],[[-62,150],[-44,190],[-52,232]],wallArc(105,235,33,Math.PI/2,0.52)],
@@ -453,7 +455,7 @@ var MAPS={
    forests:[[-120,-240,95],[190,-230,90],[-60,-60,80],[110,-20,85],[-190,20,85],[-110,190,80],[200,150,80],[10,270,85]],
    farms:[[-95,-190],[130,-190],[215,-300],[75,-60],[-75,20],[-215,-40],[150,60],[-215,170],[-20,130],[215,235]],
    forest:2.4,treeCap:620,treeCapMobile:420,clear:[105,235,24]},
- carnage:{name:T.data_uzky_koridor,w:420,d:1260,start:[0,0],heading:0,
+ carnage:{get name(){return T.data_uzky_koridor},w:420,d:1260,start:[0,0],heading:0,
    lake:{x:-130,z:200,rx:55,rz:80},city:null,peak:null,
    desert:{x:0,z:0,hw:210,hd:630},hot:true,
    ridges:[{x1:-195,z1:-630,x2:-195,z2:630,h:30,w:90},{x1:195,z1:-630,x2:195,z2:630,h:30,w:90}],
@@ -461,29 +463,29 @@ var MAPS={
    farms:[[-90,90],[95,-140]],forest:0.7},
  /* dlhé mesto vyplní celé dno doliny: narrow = rovina a kraj mesta podľa
     skutočných strán mriežky, nie štvorec; nepriatelia v ňom chodia ulicami */
- centipede:{name:T.data_sidlisko_stonozka,w:232,d:544,start:[0,-238],heading:0,
+ centipede:{get name(){return T.data_sidlisko_stonozka},w:232,d:544,start:[0,-238],heading:0,
    lake:null,city:{x:0,z:0,cols:6,rows:18,narrow:true},peak:null,desert:null,snowLine:99,rockLine:17,
    ridges:[],forests:[[-102,-150,45],[102,-60,45],[-102,60,45],[102,170,45]],farms:[],forest:1.8,bonuses:3},
  /* mined = zamínované rady blokov [od, do]; úzka mapa, nech sa mesto nedá obísť */
- minefield:{name:T.data_sidlisko_prachovna,w:200,d:376,start:[0,-154],heading:0,
+ minefield:{get name(){return T.data_sidlisko_prachovna},w:200,d:376,start:[0,-154],heading:0,
    lake:null,city:{x:0,z:0,cols:6,rows:11,narrow:true},peak:null,desert:null,snowLine:99,rockLine:17,
    ridges:[],forests:[[-94,-150,30],[94,150,30]],farms:[],forest:1.8,bonuses:0,mined:[[1,2],[4,5],[7,9]]},
  /* samý les, žiadny dom; flags = tri čistinky s vlajkami */
- flags:{name:T.data_tri_cistinky,w:700,d:700,start:[0,-300],heading:0,
+ flags:{get name(){return T.data_tri_cistinky},w:700,d:700,start:[0,-300],heading:0,
    lake:{x:-235,z:225,rx:62,rz:48},city:null,peak:null,desert:null,snowLine:99,rockLine:26,
    ridges:[{x1:-330,z1:-250,x2:-250,z2:60,h:15,w:85},{x1:120,z1:60,x2:300,z2:300,h:13,w:80}],
    flags:[[-200,-20],[195,20],[-10,235]],
    forests:[[-200,-20,95],[195,20,95],[-10,235,95],[0,-60,120],[-95,120,100],[115,140,100],[-120,-190,105],[130,-170,105]],
    farms:[],forest:20,treeCap:4000,treeCapMobile:900,deep:true},
  /* rieka tečie naprieč celou mapou, mesto stojí podľa plánu v dubai.js; flat = rovná zem, plošiny na ňu nadväzujú */
- dubai:{name:T.data_dubaj_mapa,w:330,d:500,start:[0,-228],heading:0,plan:DUBAI_PLAN,
+ dubai:{get name(){return T.data_dubaj_mapa},w:330,d:500,start:[0,-228],heading:0,plan:DUBAI_PLAN,
    lake:{x:0,z:0,rx:165,rz:30,river:true,deep:8.8},city:{x:0,z:0,cols:10,rows:17,narrow:true,flat:1.3},peak:null,
    desert:{x:0,z:0,hw:165,hd:250},hot:true,snowLine:99,rockLine:17,ridges:[],forests:[],farms:[],trees:22,bonuses:2},
  /* mesto na zbúranie: ulice do štvorca, okolo voľno, aby posily prišli zo všetkých strán */
- derby:{name:T.data_derby_mapa,w:560,d:560,start:[0,-146],heading:0,
+ derby:{get name(){return T.data_derby_mapa},w:560,d:560,start:[0,-146],heading:0,
    lake:null,city:{x:0,z:0,cols:10,rows:10,narrow:true},peak:null,desert:null,snowLine:99,rockLine:17,
    ridges:[],forests:[[-215,-60,55],[215,60,55],[-60,215,55],[90,-215,55]],farms:[],forest:1.8,treeCap:420,bonuses:3},
- free:{name:T.data_velke_udolie,w:1080,d:1080,start:[0,-450],heading:0,
+ free:{get name(){return T.data_velke_udolie},w:1080,d:1080,start:[0,-450],heading:0,
    lake:{x:-323,z:-300,rx:147,rz:123},city:{x:293,z:293,cols:4,rows:4},
    peak:{x:-360,z:360,r:165,h:34},desert:{x:360,z:-360,hw:210,hd:210},ridges:[],
    forests:[[-120,90,143],[135,-128,135],[-293,-53,120],[90,353,128],[368,53,113],[-60,-285,120]],
@@ -520,23 +522,23 @@ function routeDist(x,z){
   return best;
 }
 var MISSIONS=[
- {id:"patrol",name:T.data_hliadka_v_udoli,icon:"◈",enemies:4,desc:T.data_velke_udolie_900_900_m_jazero_pust_snezny_vrch_aj_me,obj:function(g){return T.data_mechy+g.kills+" / 4"}},
- {id:"city",name:T.data_boj_o_novu_banu,icon:"▦",enemies:5,buildings:6,desc:T.data_nepriatel_obsadil_mestecko_a_drzi_sa_medzi_budovami,obj:function(g){return T.data_mechy+g.kills+T.data_5_budovy+g.bldDestroyed+" / 6"}},
- {id:"protect",name:T.data_ochran_mesto,icon:"⛨",enemies:8,guard:true,desc:T.data_utocnici_idu_po_budovach_novej_bane_nie_po_tebe_vlny,obj:function(g){var st=g.cityTotal?g.cityTotal-(g.cityLost||0):0;return T.data_utocnici+g.kills+T.data_8_mesto+st+" / "+(g.cityTotal||0)+T.data_budov}},
- {id:"defense",name:T.data_posledna_linia,icon:"⚑",enemies:8,guard:true,desc:T.data_dlhy_horsky_koridor_630_1260_m_vlny_utocnikov_sa_val,obj:function(g){return T.data_utocnici+g.kills+" / "+g.mission.enemies+T.data_osada+(g.cityTotal-g.cityLost)+" / "+g.cityTotal+T.data_budov}},
- {id:"ambush",name:T.data_zaloha,icon:"⏻",enemies:4,startDark:true,desc:T.data_huste_lesy_pri_velkom_jazere_zacinas_vypnuty_a_cupia,obj:function(g){return T.data_znicene+g.kills+" / 4"}},
- {id:"stealth",name:T.data_tichy_lov,icon:"⬇",enemies:5,desc:T.data_skutocne_hory_hrebene_a_stity_desiatky_metrov_vysoke,obj:function(g){return T.data_znicene+g.kills+" / 5"}},
- {id:"boss",name:T.data_lov_na_goliasa,icon:"♞",enemies:3,desc:T.data_pustna_arena_960_960_m_s_oazou_tazky_mech_golias_so,obj:function(g){return g.bossDown?T.data_golias_dole:T.data_znic_goliasa_sprievod_zniceny+g.kills}},
- {id:"convoy",name:T.data_sprievod_konvoja,icon:"🚛",enemies:6,desc:T.data_styri_nakladne_vozidla_idu_cestou_cez_udolie_na_seve,obj:function(g){return T.data_konvoj+(g.convoyAlive==null?4:g.convoyAlive)+" / 4 · "+Math.round((g.convoyProgress||0)*100)+" %"}},
- {id:"centipede",name:T.data_centipede,icon:"⇈",enemies:12,desc:T.data_centipede_popis,obj:function(g){return T.data_koniec_mesta+Math.max(0,Math.round(cityEnd()-g.pz))+" m · "+T.data_mechy+g.kills+" / "+g.mission.enemies}},
- {id:"minefield",name:T.data_minove_pole,icon:"✹",enemies:0,desc:T.data_minove_pole_popis,obj:function(g){return T.data_koniec_mesta+Math.max(0,Math.round(cityEnd()-g.pz))+" m"}},
- {id:"flags",name:T.data_flags,icon:"⚐",enemies:9,desc:T.data_flags_popis,obj:function(g){return flagsText()+" · "+T.data_mechy+g.kills}},
- {id:"dubai",name:T.data_dubaj,icon:"◭",enemies:7,startHour:22,desc:T.data_dubaj_popis,obj:function(g){var sp=g.special||{};return (sp.phase?T.data_dubaj_spat:T.data_dubaj_jadro)+Math.round(Math.hypot((sp.phase?sp.homeX:sp.x||0)-g.px,(sp.phase?sp.homeZ:sp.z||0)-g.pz))+" m"}},
- {id:"derby",name:T.data_derby,icon:"✺",enemies:0,desc:T.data_derby_popis,obj:function(){return derbyText()}},
- {id:"blackbox",name:T.data_cierna_skrinka,icon:"✦",enemies:5,special:true,startHour:22.5,desc:T.data_specialna_misia_v_lesoch_na_severovychode_lezi_vrak,obj:function(g){var sp=g.special||{};var tx=sp.phase?sp.homeX:sp.x,tz=sp.phase?sp.homeZ:sp.z;var d=Math.round(Math.hypot((tx||0)-g.px,(tz||0)-g.pz));return sp.phase>=2?T.data_skrinka_doma:sp.phase?T.data_navrat_so_skrinkou+d+" m":T.data_cierna_skrinka_2+d+" m"}},
- {id:"carnage",name:T.data_carnage,icon:"☠",enemies:12,special:true,startHour:22.5,desc:T.data_specialna_misia_uzky_koridor_a_ty_presne_v_strede_na,obj:function(g){return T.data_raptory+g.kills+" / 12"}},
- {id:"duel",name:T.data_duel_1_1,icon:"⚔",enemies:1,duel:true,desc:T.data_jeden_proti_jednemu_vyber_si_mapu_protivnikoveho_mec,obj:function(g){return T.data_duel_1_1_2+(g.duelName||T.data_protivnik)+" · "+(g.duelDiffName||"")+(g.kills?T.data_dole:"")}},
- {id:"free",name:T.data_free_roam,icon:"∞",enemies:0,desc:T.data_najvacsia_mapa_1080_1080_m_vsetky_biomy_lesy_aj_mest,obj:function(g){return T.data_body+(g.score||0)}}
+ {id:"patrol",get name(){return T.data_hliadka_v_udoli},icon:"◈",enemies:4,get desc(){return T.data_velke_udolie_900_900_m_jazero_pust_snezny_vrch_aj_me},obj:function(g){return T.data_mechy+g.kills+" / 4"}},
+ {id:"city",get name(){return T.data_boj_o_novu_banu},icon:"▦",enemies:5,buildings:6,get desc(){return T.data_nepriatel_obsadil_mestecko_a_drzi_sa_medzi_budovami},obj:function(g){return T.data_mechy+g.kills+T.data_5_budovy+g.bldDestroyed+" / 6"}},
+ {id:"protect",get name(){return T.data_ochran_mesto},icon:"⛨",enemies:8,guard:true,get desc(){return T.data_utocnici_idu_po_budovach_novej_bane_nie_po_tebe_vlny},obj:function(g){var st=g.cityTotal?g.cityTotal-(g.cityLost||0):0;return T.data_utocnici+g.kills+T.data_8_mesto+st+" / "+(g.cityTotal||0)+T.data_budov}},
+ {id:"defense",get name(){return T.data_posledna_linia},icon:"⚑",enemies:8,guard:true,get desc(){return T.data_dlhy_horsky_koridor_630_1260_m_vlny_utocnikov_sa_val},obj:function(g){return T.data_utocnici+g.kills+" / "+g.mission.enemies+T.data_osada+(g.cityTotal-g.cityLost)+" / "+g.cityTotal+T.data_budov}},
+ {id:"ambush",get name(){return T.data_zaloha},icon:"⏻",enemies:4,startDark:true,get desc(){return T.data_huste_lesy_pri_velkom_jazere_zacinas_vypnuty_a_cupia},obj:function(g){return T.data_znicene+g.kills+" / 4"}},
+ {id:"stealth",get name(){return T.data_tichy_lov},icon:"⬇",enemies:5,get desc(){return T.data_skutocne_hory_hrebene_a_stity_desiatky_metrov_vysoke},obj:function(g){return T.data_znicene+g.kills+" / 5"}},
+ {id:"boss",get name(){return T.data_lov_na_goliasa},icon:"♞",enemies:3,get desc(){return T.data_pustna_arena_960_960_m_s_oazou_tazky_mech_golias_so},obj:function(g){return g.bossDown?T.data_golias_dole:T.data_znic_goliasa_sprievod_zniceny+g.kills}},
+ {id:"convoy",get name(){return T.data_sprievod_konvoja},icon:"🚛",enemies:6,get desc(){return T.data_styri_nakladne_vozidla_idu_cestou_cez_udolie_na_seve},obj:function(g){return T.data_konvoj+(g.convoyAlive==null?4:g.convoyAlive)+" / 4 · "+Math.round((g.convoyProgress||0)*100)+T.percent}},
+ {id:"centipede",get name(){return T.data_centipede},icon:"⇈",enemies:12,get desc(){return T.data_centipede_popis},obj:function(g){return T.data_koniec_mesta+Math.max(0,Math.round(cityEnd()-g.pz))+" m · "+T.data_mechy+g.kills+" / "+g.mission.enemies}},
+ {id:"minefield",get name(){return T.data_minove_pole},icon:"✹",enemies:0,get desc(){return T.data_minove_pole_popis},obj:function(g){return T.data_koniec_mesta+Math.max(0,Math.round(cityEnd()-g.pz))+" m"}},
+ {id:"flags",get name(){return T.data_flags},icon:"⚐",enemies:9,get desc(){return T.data_flags_popis},obj:function(g){return flagsText()+" · "+T.data_mechy+g.kills}},
+ {id:"dubai",get name(){return T.data_dubaj},icon:"◭",enemies:7,startHour:22,get desc(){return T.data_dubaj_popis},obj:function(g){var sp=g.special||{};return (sp.phase?T.data_dubaj_spat:T.data_dubaj_jadro)+Math.round(Math.hypot((sp.phase?sp.homeX:sp.x||0)-g.px,(sp.phase?sp.homeZ:sp.z||0)-g.pz))+" m"}},
+ {id:"derby",get name(){return T.data_derby},icon:"✺",enemies:0,get desc(){return T.data_derby_popis},obj:function(){return derbyText()}},
+ {id:"blackbox",get name(){return T.data_cierna_skrinka},icon:"✦",enemies:5,special:true,startHour:22.5,get desc(){return T.data_specialna_misia_v_lesoch_na_severovychode_lezi_vrak},obj:function(g){var sp=g.special||{};var tx=sp.phase?sp.homeX:sp.x,tz=sp.phase?sp.homeZ:sp.z;var d=Math.round(Math.hypot((tx||0)-g.px,(tz||0)-g.pz));return sp.phase>=2?T.data_skrinka_doma:sp.phase?T.data_navrat_so_skrinkou+d+" m":T.data_cierna_skrinka_2+d+" m"}},
+ {id:"carnage",get name(){return T.data_carnage},icon:"☠",enemies:12,special:true,startHour:22.5,get desc(){return T.data_specialna_misia_uzky_koridor_a_ty_presne_v_strede_na},obj:function(g){return T.data_raptory+g.kills+" / 12"}},
+ {id:"duel",get name(){return T.data_duel_1_1},icon:"⚔",enemies:1,duel:true,get desc(){return T.data_jeden_proti_jednemu_vyber_si_mapu_protivnikoveho_mec},obj:function(g){return T.data_duel_1_1_2+(g.duelName||T.data_protivnik)+" · "+(g.duelDiffName||"")+(g.kills?T.data_dole:"")}},
+ {id:"free",get name(){return T.data_free_roam},icon:"∞",enemies:0,get desc(){return T.data_najvacsia_mapa_1080_1080_m_vsetky_biomy_lesy_aj_mest},obj:function(g){return T.data_body+(g.score||0)}}
 ];
 /* ---------- OBTIAŽNOSŤ DUELU 1:1 ----------
    PILOT je presne doterajšie správanie nepriateľov; ostatné úrovne
@@ -544,16 +546,16 @@ var MISSIONS=[
    senzor, rýchlosť a level zbraní protivníka. bonus = body navyše
    za výhru. */
 var DIFFS=[
- {name:T.rank_cadet,desc:T.data_trening_pomala_a_nepresna_palba_slabsi_pancier_zbran,
+ {get name(){return T.rank_cadet},get desc(){return T.data_trening_pomala_a_nepresna_palba_slabsi_pancier_zbran},
   hpMul:.8,dmgMul:.7,fireCdMul:1.5,pHitAdd:-.15,spreadMul:1.6,reactMul:1.6,sensorMul:.85,speedMul:.9,weaponLevel:0,wlAdd:0,bonus:0},
- {name:T.rank_pilot,desc:T.data_normalny_protivnik_ako_v_ostatnych_misiach,
+ {get name(){return T.rank_pilot},get desc(){return T.data_normalny_protivnik_ako_v_ostatnych_misiach},
   hpMul:1,dmgMul:1,fireCdMul:1,pHitAdd:0,spreadMul:1,reactMul:1,sensorMul:1,speedMul:1,weaponLevel:null,wlAdd:0,bonus:50},
- {name:T.rank_veteran,desc:T.data_rychlejsia_a_presnejsia_palba_lepsi_senzor_zbrane_o,
+ {get name(){return T.rank_veteran},get desc(){return T.data_rychlejsia_a_presnejsia_palba_lepsi_senzor_zbrane_o},
   hpMul:1.15,dmgMul:1.15,fireCdMul:.8,pHitAdd:.08,spreadMul:.75,reactMul:.7,sensorMul:1.1,speedMul:1.05,weaponLevel:null,wlAdd:1,bonus:150},
- {name:T.rank_ace,desc:T.data_lovec_rychla_presna_palba_mk_iii_zbrane_vidi_ta_skor,
+ {get name(){return T.rank_ace},get desc(){return T.data_lovec_rychla_presna_palba_mk_iii_zbrane_vidi_ta_skor},
   hpMul:1.3,dmgMul:1.3,fireCdMul:.62,pHitAdd:.16,spreadMul:.55,reactMul:.45,sensorMul:1.25,speedMul:1.12,weaponLevel:2,wlAdd:0,bonus:300},
  /* cvičný cieľ na testovanie: pohybuje sa ako PILOT, ale neútočí (pickPilot) */
- {name:T.data_dummy,desc:T.data_dummy_popis,dummy:true,
+ {get name(){return T.data_dummy},get desc(){return T.data_dummy_popis},dummy:true,
   hpMul:1,dmgMul:1,fireCdMul:1,pHitAdd:0,spreadMul:1,reactMul:1,sensorMul:1,speedMul:1,weaponLevel:0,wlAdd:0,bonus:0}
 ];
 /* ---------- PROFIL PILOTA (driver) a body ----------
@@ -566,7 +568,7 @@ var DIFFS=[
    Profil zatiaľ žije v tejto relácii stránky — dátový tvar je zámerne
    jeden objekt, aby sa neskôr dal celý uložiť na server (trvalý profil,
    rebríček, multiplayer) bez prepisovania hry. */
-var DRIVER={name:TEST_BUILD?"NTN":T.pilot_guest,points:0,kills:0,missions:0,wins:0,best:0,byMission:{},byMech:{},won:{}};
+var DRIVER={get name(){return TEST_BUILD?"NTN":T.pilot_guest},points:0,kills:0,missions:0,wins:0,best:0,byMission:{},byMech:{},won:{}};
 /* Špeciálny mech sa odomkne po splnení oboch špeciálnych misií;
    do odomknutia sa v textoch hry nespomína — ani meno, ani nič. */
 function mechUnlocked(m){ return TEST_BUILD||mechEarned(m); }
@@ -580,11 +582,11 @@ function mechEarned(m){
 /* Meno mecha nepriateľa: špeciálny mech je tajomstvo, kým ho hráč
    nezíska. Každý výpis typu nepriateľa ide cez túto funkciu. */
 function enemyMechName(m){ return mechEarned(m)?m.name:T.data_neznamy_mech; }
-var RANKS=[[0,T.rank_cadet],[600,T.rank_pilot],[1800,T.rank_veteran],[4000,T.rank_ace],[8000,T.rank_legend]];
+var RANKS=[[0,"rank_cadet"],[600,"rank_pilot"],[1800,"rank_veteran"],[4000,"rank_ace"],[8000,"rank_legend"]];
 function driverRank(p){
   var cur=RANKS[0],next=null;
   for(var i=0;i<RANKS.length;i++){ if(p>=RANKS[i][0])cur=RANKS[i]; else {next=RANKS[i];break;} }
-  return {name:cur[1],from:cur[0],next:next?next[1]:null,nextAt:next?next[0]:null};
+  return {name:T[cur[1]],from:cur[0],next:next?T[next[1]]:null,nextAt:next?next[0]:null};
 }
 function addScore(n){
   if(!G||G.committed)return;
