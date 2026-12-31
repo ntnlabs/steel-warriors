@@ -39,7 +39,7 @@ assets/
   js/prop-models.js         hotové 3D modely skál, debien, sudov, blokov, lámp, nákladiaka a áut (glTF)
   js/cars.js                zaparkované autá: kde stoja a kedy z nich je placka
   js/decks.js               plošiny, rampy a mosty: výšky, hrany a cesta nepriateľov po nich
-  js/cliffs.js              zlomy terénu a skalné steny: tvar, balvany a cesta nepriateľov okolo nich
+  js/cliffs.js              zlomy terénu, skalné steny a masívy: tvar, balvany a cesta nepriateľov okolo nich
   js/graphics.js            grafika: materiály, procedurálne textúry, stavba mechov
   js/player-view.js         hráčov mech, kamery, interiér kokpitu, reflektory
   js/audio.js               zvuky: zoznam nahrávok + priestorové prehrávanie
@@ -55,6 +55,8 @@ assets/
   js/centipede.js           misia CENTIPEDE: mechy v bočných uliciach a chôdza ulicami
   js/minefield.js           misia MÍNOVÉ POLE: rozloženie sudov a cesta, ktorou sa vždy dá prejsť
   js/demolition.js          misia DEMOLITION DERBY: čas, posily, žlté sudy v meste
+  js/lastline.js            misia POSLEDNÁ LÍNIA: vlny z juhu na osadu
+  js/goliath.js             misia LOV NA GOLIÁŠA: brloh a sprievod
   js/flags.js               misia CAPTURE THE FLAG: vlajky a čo pri nich robia nepriatelia
   js/dubai.js               misia DUBAJ: plán mesta, modely, strážne veže, krádež jadra
   js/combat.js              paľba, projektily, poškodenie, náraz, špeciály

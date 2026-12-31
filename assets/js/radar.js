@@ -44,7 +44,7 @@ function scanRadar(r) {
 /* kam sa v misii ide: [x, z]; vlajky a vozidlá konvoja majú vlastné značky */
 function radarGoals() {
   var sp = G.special, m = G.mission, out = [];
-  if (sp && !sp.flags) out.push(sp.phase ? [sp.homeX, sp.homeZ] : [sp.x, sp.z]);
+  if (sp && !sp.flags && sp.x != null) out.push(sp.phase ? [sp.homeX, sp.homeZ] : [sp.x, sp.z]);
   if (G.convoyHall && !G.convoyHall.dead && m.id === "convoy") out.push([G.convoyHall.x, G.convoyHall.z]);
   return out;
 }
@@ -127,7 +127,7 @@ function drawRadar(r) {
 
   /* vrstvy odspodu: misia, potom vlastní a krabice, navrchu nepriatelia.
      celé mesto ako cieľ: v kruhu ho ukážu samotné domy */
-  if (MAP.city && (G.mission.id === "city" || G.mission.id === "protect"))
+  if (MAP.city && (G.mission.id === "city" || G.mission.guard))
     mark(MAP.city.x, MAP.city.z, RADAR_COL.goal, function () {});
   radarGoals().forEach(function (g) {
     mark(g[0], g[1], RADAR_COL.goal, function () { c.rotate(Math.PI / 4); c.beginPath(); c.rect(-4, -4, 8, 8); outline(); });

@@ -79,8 +79,7 @@ function frame() {
         }
       }
     }
-    if ((G.mission.id === "defense" || G.mission.id === "protect")
-        && G.toSpawn > 0 && G.enemies.length === 0 && !G.over) {
+    if (G.mission.id === "protect" && G.toSpawn > 0 && G.enemies.length === 0 && !G.over) {
       /* ďalšia vlna nie hneď: náhodné čakanie 10 s až 2 min */
       if (G.waveT == null) G.waveT = spawnDelay();
       G.waveT -= dt;
@@ -88,7 +87,7 @@ function frame() {
         G.waveT = null;
         var n = Math.min(2, G.toSpawn);
         G.toSpawn -= n;
-        if (G.mission.id === "protect") spawnRaidWave(n); else spawnWave(n);
+        spawnRaidWave(n);
       }
     } else if (G.enemies.length > 0) G.waveT = null;
     var pu = G.endCam ? updateEndCam(dt) : updatePlayer(dt);

@@ -1,26 +1,31 @@
 /* ============================================================
    STEEL LEGION '89 — js/cliffs.js
-   Zlomy terénu a skalné steny. Klasický skript (globálny rozsah),
-   poradie načítania určuje index.html.
+   Zlomy terénu, skalné steny a masívy. Klasický skript (globálny
+   rozsah), poradie načítania určuje index.html.
 
    Zlom delí mapu naprieč: severná strana je o up metrov vyššie. Hore sa
    dá len tam, kde sa zlom rozloží do svahu (pass), inde je to stena.
    Dole sa z neho dá zoskočiť (hopStep v decks.js). Skalná stena je lomená
-   čiara (walls), cez ktorú sa neprejde vôbec. Obe sú súčasťou výšky
-   terénu (terrainH), takže kryjú výhľad aj paľbu; balvany na nich sú
-   už len na pohľad. Pre hráča aj nepriateľov platia rovnako.
+   čiara (walls), cez ktorú sa neprejde vôbec, masív (mesas) je to isté
+   široké desiatky metrov. Všetko je súčasťou výšky terénu (terrainH),
+   takže to kryje výhľad aj paľbu; balvany sú už len na pohľad. Pre
+   hráča aj nepriateľov platí rovnako. Mapa s nimi má faults, aj prázdne.
    ============================================================ */
 "use strict";
 var CLIFF_STEP = 1.7;             /* väčší rozdiel výšok po obvode mecha je stena */
 var FAULT_RUN = 7, PASS_RUN = 74; /* koľko metrov má stena zlomu a koľko svah v prechode */
 var PASS_HALF = 52;               /* od stredu prechodu po miesto, kde je už všade stena */
-var WALL_HALF = 5, WALL_H = 11;
+var WALL_HALF = 5, WALL_H = 11, MESA_H = 15;
 var WAY_CELL = 8;                 /* štvorec siete, po ktorej hľadajú cestu nepriatelia */
 
 /* ---------- tvar ---------- */
 /* kde zlom na x leží a na akej dĺžke stúpa */
 function faultLine(f, x) { return f.z + 13 * Math.sin(x * 0.019 + f.z) + 5 * Math.sin(x * 0.057 + f.z * 2); }
-function faultRun(f, x) { return FAULT_RUN + (PASS_RUN - FAULT_RUN) * smooth01(1 - Math.abs(x - f.at) / PASS_HALF); }
+function faultRun(f, x) {
+  var near = 1e9;
+  f.at.forEach(function (a) { near = Math.min(near, Math.abs(x - a)); });
+  return FAULT_RUN + (PASS_RUN - FAULT_RUN) * smooth01(1 - near / PASS_HALF);
+}
 function faultRise(x, z) {
   var h = 0;
   MAP.faults.forEach(function (f) {
@@ -28,12 +33,25 @@ function faultRise(x, z) {
   });
   return h;
 }
+function lineDist(line, x, z) {
+  var best = 1e9;
+  for (var i = 1; i < line.length; i++) best = Math.min(best, segDist(x, z, line[i - 1][0], line[i - 1][1], line[i][0], line[i][1]));
+  return best;
+}
 function wallDist(x, z) {
   var best = 1e9;
-  MAP.walls.forEach(function (w) {
-    for (var i = 1; i < w.length; i++) best = Math.min(best, segDist(x, z, w[i - 1][0], w[i - 1][1], w[i][0], w[i][1]));
-  });
+  (MAP.walls || []).forEach(function (w) { best = Math.min(best, lineDist(w, x, z)); });
   return best;
+}
+/* koľko metrov je bod vnútri masívu (mínus = pred ním); okraj je nerovný */
+function mesaIn(x, z) {
+  var best = -1e9, wave = 4 * Math.sin(x * 0.061 + z * 0.027) + 2.5 * Math.sin(z * 0.113 - x * 0.048);
+  MAP.mesas.forEach(function (m) { best = Math.max(best, m.r + wave - lineDist(m.line, x, z)); });
+  return best;
+}
+function mesaRise(x, z) {
+  if (!MAP.mesas || (G && G.mesaNear && !G.mesaNear[deckKey(x, z)])) return 0;
+  return MESA_H * clamp(mesaIn(x, z) / FAULT_RUN + 0.5, 0, 1);
 }
 /* stena sa do terénu nepočíta, kým sa kreslí zem pod ňou */
 function wallRise(x, z) {
@@ -52,25 +70,32 @@ function wallArc(x, z, r, open, gap) {
 /* Pred stavbou sveta: prechody sú pri každom spustení misie trochu inde. */
 function placeCliffs() {
   if (!MAP.faults) return;
-  MAP.faults.forEach(function (f) { f.at = f.pass + (Math.random() - 0.5) * 50; });
+  MAP.faults.forEach(function (f) { f.at = f.pass.map(function (x) { return x + (Math.random() - 0.5) * 50; }); });
+  if (!MAP.mesas) return;
+  var near = {};
+  eachCliffCell(function (x, z, key) { if (mesaIn(x, z) > -FAULT_RUN / 2 - DECK_CELL) near[key] = true; });
+  G.mesaNear = near; /* mimo týchto políčok netreba nič počítať */
+}
+function eachCliffCell(fn) {
+  for (var i = Math.floor(-MAP.w / 2 / DECK_CELL); i <= MAP.w / 2 / DECK_CELL; i++)
+    for (var j = Math.floor(-MAP.d / 2 / DECK_CELL); j <= MAP.d / 2 / DECK_CELL; j++)
+      fn((i + 0.5) * DECK_CELL, (j + 0.5) * DECK_CELL, i * 1000 + j);
 }
 /* Po stavbe zeme: políčka, kde sa treba na hrany pozerať. */
 function markCliffs() {
   if (!MAP.faults) return;
   G.decks = {}; G.deckNear = {};
   var pad = DECK_CELL + 4;
-  for (var i = Math.floor(-MAP.w / 2 / DECK_CELL); i <= MAP.w / 2 / DECK_CELL; i++)
-    for (var j = Math.floor(-MAP.d / 2 / DECK_CELL); j <= MAP.d / 2 / DECK_CELL; j++) {
-      var x = (i + 0.5) * DECK_CELL, z = (j + 0.5) * DECK_CELL;
-      if (wallDist(x, z) < WALL_HALF + pad || MAP.faults.some(function (f) {
-        var run = faultRun(f, x);
-        return run < PASS_RUN * 0.6 && Math.abs(z - faultLine(f, x)) < run / 2 + pad;
-      })) G.deckNear[i * 1000 + j] = true;
-    }
+  eachCliffCell(function (x, z, key) {
+    if (wallDist(x, z) < WALL_HALF + pad || (MAP.mesas && Math.abs(mesaIn(x, z)) < FAULT_RUN / 2 + pad) || MAP.faults.some(function (f) {
+      var run = faultRun(f, x);
+      return run < PASS_RUN * 0.6 && Math.abs(z - faultLine(f, x)) < run / 2 + pad;
+    })) G.deckNear[key] = true;
+  });
   raiseCliffs();
 }
 /* je v okruhu r nejaká hrana alebo je bod na stene? tam sa nič nesadí ani nestavia */
-function rough(x, z, r) { return !!MAP.faults && (deckEdges(x, z, r) > 0 || wallRise(x, z) > 0); }
+function rough(x, z, r) { return !!MAP.faults && (deckEdges(x, z, r) > 0 || wallRise(x, z) > 0 || mesaRise(x, z) > 1); }
 
 /* ---------- balvany ---------- */
 /* Je ich vyše štyristo; všetky z jedného políčka sú jedna sieť. */
@@ -82,6 +107,7 @@ function raiseCliffs() {
     if (!rockModelsReady) { greyBoulder(x, z, y0, y1, r); return; }
     var key = keys[Math.floor(Math.random() * keys.length)], size = ROCKS[key], tall = (y1 - y0) / (size[1] + ROCK_BASE);
     var spot = Math.floor(x / CLIFF_LUMP) + ":" + Math.floor(z / CLIFF_LUMP), wide = r / size[0], a = Math.random() * 6.3;
+    var tint = ROCK_LOOKS[biomeAt(x, z, terrainH(x, z) - mesaRise(x, z))];
     propShapes[key].forEach(function (part) {
       var lump = lumps[spot] || (lumps[spot] = { mat: part.mat, p: [], n: [], c: [], u: [], i: [] });
       var vd = part.vd, first = lump.p.length / 3, c = Math.cos(a), s = Math.sin(a), k;
@@ -91,7 +117,10 @@ function raiseCliffs() {
         var nx = vd.normals[k] / wide, ny = vd.normals[k + 1] / tall, nz = vd.normals[k + 2] / wide, l = Math.hypot(nx, ny, nz) || 1;
         lump.n.push((nx * c + nz * s) / l, ny / l, (nz * c - nx * s) / l);
       }
-      for (k = 0; k < vd.colors.length; k++) lump.c.push(vd.colors[k]);
+      for (k = 0; k < vd.colors.length; k++) {
+        var dye = tint && k % 4 < 3 ? tint(lump.n[first * 3 + Math.floor(k / 4) * 3 + 1])[k % 4] : 1;
+        lump.c.push(vd.colors[k] * dye);
+      }
       for (k = 0; k < vd.uvs.length; k++) lump.u.push(vd.uvs[k]);
       for (k = 0; k < vd.indices.length; k++) lump.i.push(first + vd.indices[k]);
     });
@@ -111,7 +140,13 @@ function raiseCliffs() {
       if (Math.random() < 0.5) boulder(x + 2, z - run / 2 + 0.6, low - 1.5, low + (high - low) * (0.25 + Math.random() * 0.35), 2.2 + Math.random());
     }
   });
-  MAP.walls.forEach(function (w) {
+  for (var mx = -MAP.w / 2 + 6; MAP.mesas && mx < MAP.w / 2 - 6; mx += 5.6) for (var mz = -MAP.d / 2 + 6; mz < MAP.d / 2 - 6; mz += 5.6) {
+    var bx = mx + Math.random() * 2 - 1, bz = mz + Math.random() * 2 - 1;
+    if (Math.abs(mesaIn(bx, bz) - 0.6) > 2.9) continue;
+    var foot = terrainH(bx, bz) - mesaRise(bx, bz);
+    boulder(bx, bz, foot - 2, foot + MESA_H * (0.85 + Math.random() * 0.3), 4.8 + Math.random() * 1.6);
+  }
+  (MAP.walls || []).forEach(function (w) {
     for (var i = 1; i < w.length; i++) {
       var a = w[i - 1], b = w[i], n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4.8));
       for (var k = i === 1 ? 0 : 1; k <= n; k++) {

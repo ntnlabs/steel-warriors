@@ -1037,6 +1037,7 @@ function enemyAlert(e, x, z) {
     return;
   }
   if (e.powerState === "boot" || e.state === "combat" || e.state === "raid") return;
+  if (e.den && e.state === "patrol") { denLook(e, x, z); return; }
   var spot = streetSpot(x, z);
   e.state = "alert"; e.knownX = spot[0]; e.knownZ = spot[1];
   e.searchT = 0; e.searchBase = null;
@@ -1065,6 +1066,7 @@ function trackLoseTime(e) {
     * (e.strat ? e.strat.trackMul : 1) * (e.pilotMul || 1);
 }
 function pickPatrol(e) {
+  if (e.den) { e.patrolX = e.den.x; e.patrolZ = e.den.z; e.patrolT = 99; return; } /* Goliáš sa vracia do brlohu */
   for (var att = 0; att < 8; att++) {
     var a = Math.random() * Math.PI * 2;
     var rMul = e.pilot && e.pilot.strat === "guardian" ? 0.5
@@ -1134,7 +1136,7 @@ function updateEnemies(dt) {
        senzor (+ reflektory), alert vizuálne potvrdenie, combat dosah
        zbraní. Kryt (budova/hrebeň) platí na každej vzdialenosti. */
     var losRange = e.state === "combat" ? Math.max(300, enemySensor(e) * 2 + 24)
-      : e.state === "alert" ? 360 : enemySensor(e) * 1.45 + 40;
+      : e.state === "alert" ? 360 : Math.max(denSight(e), enemySensor(e) * 1.45 + 40);
     var los = dist < losRange && !segmentBuilding(e.x, e.z, G.px, G.pz)
       && !segmentTerrain(e.x, e.z, G.px, G.pz); /* hrebeň kryje ako budova */
     var dark = playerDark();
@@ -1173,6 +1175,7 @@ function updateEnemies(dt) {
       var visualRange = e.state === "alert"
         ? (nightFactor() > 0.55 ? 140 : 285)
         : (nightFactor() > 0.55 ? 85 : 165);
+      visualRange = Math.max(visualRange, denSight(e));
       if (playerLightsOn() && nightFactor() > 0.3) visualRange = Math.max(visualRange, 300);
       if (recentShot) visualRange = Math.max(visualRange, e.state === "alert" ? 335 : 300);
       visualRange *= (1 - 0.25 * (G.crouchAmt || 0)) * weatherMul(e.def, "sight")
@@ -1308,20 +1311,22 @@ function updateEnemies(dt) {
          hráča ako doteraz (combat / alert majú prednosť) */
       var raidB = nearestCityBuilding(e);
       var rd = Math.hypot(raidB.x - e.x, raidB.z - e.z);
-      headTarget = Math.atan2(raidB.x - e.x, raidB.z - e.z);
-      if (rd > 44) mv = e.speed * 0.92 * slowMul;
+      aim = headTarget = Math.atan2(raidB.x - e.x, raidB.z - e.z);
+      if (rd > 44) { mv = e.speed * 0.92 * slowMul; headTarget = enemyHeadTo(e, raidB.x, raidB.z); }
       else strafe = 1.9 * slowMul * e.strafeDir;
       torsoTarget = e.torsoJam ? e.torsoJamAng
-        : clamp(((headTarget - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
+        : clamp(((aim - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
             -e.twist, e.twist);
       e.raidCd -= dt;
       if (rd <= 60 && e.raidCd <= 0 && G.elapsed > G.graceUntil && !G.over
-          && !segmentBuilding(e.x, e.z, raidB.x, raidB.z)) {
+          && !segmentBuilding(e.x, e.z, raidB.x, raidB.z, G.mission.id === "defense" ? raidB : null)
+          && !(MAP.faults && segmentTerrain(e.x, e.z, raidB.x, raidB.z))) {
         enemyRaidFire(e, raidB);
         e.raidCd = 2.8 + Math.random() * 1.4;
       }
     } else { /* patrol */
-      if (e.waitT > 0) {
+      if (e.den && Math.hypot(e.den.x - e.x, e.den.z - e.z) < 8) headTarget = denFace(e);
+      else if (e.waitT > 0) {
         e.waitT -= dt;
       } else {
         var pd = Math.hypot(e.patrolX - e.x, e.patrolZ - e.z);

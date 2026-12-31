@@ -298,18 +298,6 @@ function spawnCityEnemy() {
   }
   spawnEnemyAtRange();
 }
-function spawnWave(n) {
-  for (var i = 0; i < n; i++) {
-    var off = n === 1 ? 0 : -0.95 + (i / (n - 1)) * 1.9;
-    /* koridor: vlny vždy zo severného konca, nech sa hráč otočí kamkoľvek */
-    var p = MAP.waveDir != null
-      ? findSpawnPoint(0, 0.6, MAP.waveDir + off)
-      : findSpawnPoint(off, 0.6);
-    spawnEnemy(p[0], p[1], true);
-  }
-  G.wave++;
-  showMsg(T.enemies_vlna + G.wave, "");
-}
 /* OCHRAŇ MESTO: útočníci prichádzajú z lesov okolo mesta a idú po
    budovách, nie po hráčovi — kým ich hráč neprezradí zásahom, hlukom
    alebo kontaktom senzora. Spawn ďaleko od mesta aj od hráča. */

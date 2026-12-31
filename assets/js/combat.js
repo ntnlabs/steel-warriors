@@ -676,7 +676,7 @@ function projectileHit(p) {
   if (!hit && p.fromEnemy && projNear.building) {
     var bdE = pointInBuilding(pp.x, pp.y, pp.z, .25);
     if (bdE) {
-      if (G.mission.id === "protect") damageObject(bdE, p.dmg, pp, true, p.attacker);
+      if (G.mission.guard) damageObject(bdE, p.dmg, pp, true, p.attacker);
       sndNearImpact(pp, wKey);
       explodeFx(pp.x, pp.y, pp.z, .5, false); hit = true;
     }
@@ -1449,6 +1449,7 @@ function updateSpecial(dt) {
   if (sp.flags) { updateFlags(dt); return; }
   if (G.mission.id === "dubai") { updateDubai(dt); return; }
   if (G.mission.id === "derby") { updateDerby(dt); return; }
+  if (G.mission.id === "defense") { updateLine(dt); return; }
   var tx = sp.phase ? sp.homeX : sp.x, tz = sp.phase ? sp.homeZ : sp.z;
   if (Math.hypot(tx - G.px, tz - G.pz) > (sp.phase ? 28 : 11)) return;
   if (sp.phase === 0) {
@@ -1481,7 +1482,7 @@ function checkWin() {
     if (G.bldDestroyed) { G.loseReason = "house"; gameOver(false); }
     return;
   }
-  if (m.id === "protect") {
+  if (m.guard) {
     if (G.cityTotal && G.cityLost > G.cityTotal / 2) {
       G.loseReason = "city"; gameOver(false);
     } else if (G.kills >= m.enemies) gameOver(true);
@@ -1585,7 +1586,7 @@ function gameOver(won) {
   commitDriver(won);
   var secs = Math.round(G.elapsed); /* herný čas: pauza sa nepočíta */
   document.getElementById("endTitle").textContent = won ? T.combat_misia_splnena
-    : G.loseReason === "city" ? T.combat_mesto_padlo
+    : G.loseReason === "city" ? (G.mission.id === "defense" ? T.combat_osada_padla : T.combat_mesto_padlo)
     : G.loseReason === "house" ? T.combat_dom_spadol
     : G.loseReason === "convoy" ? T.combat_konvoj_strateny : T.combat_mech_zniceny;
   document.getElementById("endTitle").style.color = won ? "var(--amber)" : "var(--red)";
@@ -1596,7 +1597,7 @@ function gameOver(won) {
       : won && G.mission.id === "derby" ? T.combat_derby_koniec + G.special.houses + T.combat_derby_rekord + DRIVER.derby + "</b>."
       : won ? wonText(G.hp / G.hpMax)
       : G.loseReason === "city"
-        ? T.combat_nova_bana_padla_z_mesta_stoji_uz_len + (G.cityTotal - G.cityLost) +
+        ? (G.mission.id === "defense" ? T.combat_osada_stoji_len : T.combat_nova_bana_padla_z_mesta_stoji_uz_len) + (G.cityTotal - G.cityLost) +
           T.combat_z + G.cityTotal + T.combat_budov_utocnikov_treba_zastavit_skor_nez_sa_dostanu_k
       : G.loseReason === "house" ? T.combat_dom_spadol_popis
       : G.loseReason === "convoy"

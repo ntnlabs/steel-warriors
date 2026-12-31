@@ -194,19 +194,13 @@ function startGameInner() {
     });
   }
   else if (mission.id === "free") { spawnEnemyAtRange(); spawnEnemyAtRange(); G.spawnQueue = 1; G.spawnT = spawnDelay(); }
-  else if (mission.id === "defense") { G.toSpawn = mission.enemies; spawnWave(2); G.toSpawn -= 2; }
+  else if (mission.id === "defense") spawnLine();
   else if (mission.id === "protect") { G.toSpawn = mission.enemies; spawnRaidWave(2); G.toSpawn -= 2; }
   else if (mission.id === "city") {
     spawnCityEnemy(); spawnCityEnemy();
     G.spawnQueue = mission.enemies - 2; G.spawnT = spawnDelay();
   }
-  else if (mission.id === "boss") {
-    var bp = findSpawnPoint(0, 0.7);
-    spawnEnemy(bp[0], bp[1], false, { cls: "heavy", boss: true, name: T.boss_name });
-    G.spawned++;
-    spawnEnemyAtRange();
-    G.spawnQueue = mission.enemies - 2; G.spawnT = spawnDelay();
-  }
+  else if (mission.id === "boss") spawnGoliath();
   else if (mission.id === "centipede") spawnCentipede();
   else if (mission.id === "minefield") spawnMinefield();
   else if (mission.id === "flags") spawnFlags();
@@ -214,7 +208,7 @@ function startGameInner() {
   else if (mission.id === "derby") spawnDerby();
   else if (mission.id === "blackbox") {
     /* dvaja pri skrinke, jeden nad druhým svahom, jeden medzi zlomami */
-    [[160, 215], [70, 285], [MAP.faults[1].at + 25, 135], [70, 10]].forEach(function (p) {
+    [[160, 215], [70, 285], [MAP.faults[1].at[0] + 25, 135], [70, 10]].forEach(function (p) {
       p = cellAt(freeCell(p[0], p[1]));
       spawnEnemy(p[0], p[1], false); G.spawned++;
     });

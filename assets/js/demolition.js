@@ -9,13 +9,15 @@
    ============================================================ */
 "use strict";
 var DERBY_TIME = 180;
-var DERBY_MECHS = 3;      /* koľko nepriateľov je naraz na mape */
-var DERBY_WAIT = [6, 16]; /* po koľkých sekundách príde ďalší */
+var DERBY_MECHS = 2;       /* koľko nepriateľov je naraz na mape */
+var DERBY_WAIT = [10, 20]; /* po koľkých sekundách príde náhrada */
+var DERBY_HARD = 70;       /* posledné sekundy, keď už chodia aj stredné mechy, dovtedy len ľahké */
 var DERBY_KEGS = 12;      /* žlté sudy navyše */
 
 function derbyEnemy() {
+  var hard = G.special && G.special.left < DERBY_HARD;
   var p = findSpawnPoint(0, Math.PI);
-  spawnEnemy(p[0], p[1], false, { hunt: true });
+  spawnEnemy(p[0], p[1], false, { hunt: true, cls: hard ? "medium" : "light" });
   G.spawned++;
 }
 function spawnDerby() {

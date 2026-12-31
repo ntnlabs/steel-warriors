@@ -788,7 +788,7 @@ function buildBuildings() {
   }
   if (MAP.plan) buildDubai(building);
   else if (MAP.city) {
-    var skip = G.mission.id === "minefield" ? 0 : G.mission.id === "protect" ? .06 : .14, hall = convoyHall(), size;
+    var skip = G.mission.id === "minefield" ? 0 : G.mission.guard ? .06 : .14, hall = convoyHall(), size;
     for (var bx = 0; bx < MAP.city.cols; bx++) for (var bz = 0; bz < MAP.city.rows; bz++) {
       if (hall && hall.col === bx && hall.row === bz) {
         size = HOUSES[GATE_HALL.model];
@@ -898,7 +898,7 @@ function spawnWorldProps() {
     var spots = (MAP.farms || []).map(function (f) { return [f[0] + 7.5, f[1] - 5]; });
     if (MAP.lake) spots.push([lx - 3, lz + 2]);
     spots.sort(function () { return Math.random() - 0.5; });
-    if (MAP.city && G.mission.id !== "protect") spots.unshift([MAP.city.x + 33.5, MAP.city.z + 27]);
+    if (MAP.city && !G.mission.guard) spots.unshift([MAP.city.x + 33.5, MAP.city.z + 27]);
     spots.filter(function (p) {
       return Math.hypot(p[0] - sx0, p[1] - sz0) > 50 && routeDist(p[0], p[1]) > 40
         && terrainH(p[0], p[1]) > 1 && !buildingBlock(p[0], p[1], 1);
@@ -1059,7 +1059,7 @@ function damageObject(d, dmg, point, byEnemy, attacker) {
       explodeFx(d.x, terrainH(d.x, d.z) + 3, d.z,
         Math.min(2.9, 1.7 + buildingBoomSize(d) / 55), true, buildingBoomSize(d));
       (d.type === "guard" ? fellGuard : collapseBuilding)(d);
-      if (d.city && G.mission.id === "protect") {
+      if (d.city && G.mission.guard) {
         G.cityLost++;
         var standing = G.cityTotal - G.cityLost;
         if (byEnemy) {
