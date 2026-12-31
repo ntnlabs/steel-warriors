@@ -185,7 +185,11 @@ function updateMissileHUD() {
   G.enemies.forEach(function (e) {
     if (e.dead) return;
     var dx = e.x - G.px, dz = e.z - G.pz, d = Math.hypot(dx, dz);
-    if (d < minR && d < nearD && (d < .01 || (dx * fx + dz * fz) / d > Math.cos(.55))) {
+    if (d < minR && d < nearD && (d < .01 || (dx * fx + dz * fz) / d > Math.cos(.55))
+        /* varovanie neprezradí, čo pilot nevie: nič spoza domu či hrebeňa,
+           mech bez kontaktu senzora len keď naň sám mieri krížom */
+        && (sensorContact(e) || Math.abs(dx * fz - dz * fx) < 2.5 * e.esc)
+        && !segmentBuilding(G.px, G.pz, e.x, e.z) && !segmentTerrain(G.px, G.pz, e.x, e.z)) {
       near = e; nearD = d;
     }
   });
