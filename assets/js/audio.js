@@ -1508,31 +1508,32 @@ function sndMechDown(pos, tons) {
     dark: bp.dark, wet: bp.wet, rate: bp.rate * jit(0.03), at: bp.at });
 }
 /* Kroky podľa mecha: LOCUST ľahký a mierny, JENNER o niečo ťažší,
-   WOLVERINE plný, BATTLEMASTER ťažký a dunivý (vlastný buffer +
-   sub-dunenie). Beh (runAmt 0..1) je tvrdší, ostrejší a hlasnejší
+   WOLVERINE plný, BATTLEMASTER ťažký a dunivý. Bez druhej, spomalenej
+   vrstvy: jej dopad prišiel o štvrť sekundy neskôr a znel ako ozvena. Beh (runAmt 0..1) je tvrdší, ostrejší a hlasnejší
    dopad s vrstvou štrku/čľapnutia navyše; kadenciu zrýchľuje
    samotná chôdza. Čupnutie kroky stlmí, poškodené nohy krívajú aj
    zvukom (striedanie silnejšej a slabšej nohy). */
 function stepProfile(def) {
   var table = {
-    locust:       { i: 0, gain: 0.52, rate: 1.16, dark: 6800, wet: 0.08, sub: 0 },
-    jenner:       { i: 1, gain: 0.74, rate: 1.05, dark: 7800, wet: 0.11, sub: 0.07 },
-    wolverine:    { i: 2, gain: 1.0,  rate: 0.93, dark: 8600, wet: 0.16, sub: 0.2 },
-    battlemaster: { i: 3, gain: 1.42, rate: 0.76, dark: 5200, wet: 0.24, sub: 0.36 }
+    locust:       { i: 0, gain: 0.52, rate: 1.16, dark: 6800, wet: 0.08 },
+    jenner:       { i: 1, gain: 0.74, rate: 1.05, dark: 7800, wet: 0.11 },
+    wolverine:    { i: 2, gain: 1.0,  rate: 0.93, dark: 8600, wet: 0.16 },
+    battlemaster: { i: 3, gain: 1.42, rate: 0.76, dark: 5200, wet: 0.24 }
   };
   if (def && table[def.id]) return table[def.id];
   var tons = (def && def.tons) || 55;
   return { i: tons <= 25 ? 0 : tons <= 45 ? 1 : tons <= 70 ? 2 : 3,
     gain: 0.45 + tons / 70, rate: 1.24 - tons / 180,
-    dark: 8200 - tons * 35, wet: 0.06 + tons / 400,
-    sub: clamp((tons - 30) / 90, 0, 0.55) };
+    dark: 8200 - tons * 35, wet: 0.06 + tons / 400 };
 }
+/* kroky sa ozývajú len medzi domami, v lese a na poli nie */
+function stepEcho(x, z) { return inCity(x, z, 12) ? 1 : 0; }
 var stepPanSide = 1;
 function sndStep(vol, inWater, runAmt) {
   if (!audio()) return;
   stepPanSide = -stepPanSide;
   var prof = stepProfile(playerDef);
-  var run = clamp(runAmt || 0, 0, 1);
+  var run = clamp(runAmt || 0, 0, 1), echo = stepEcho(G.px, G.pz);
   var crouch = (typeof G !== "undefined" && G) ? (G.crouchAmt || 0) : 0;
   var limp = (typeof G !== "undefined" && G) ? (G.legWear || 0) : 0;
   var legMul = limp > 0.3 && stepPanSide < 0 ? 1 - 0.3 * limp : 1;
@@ -1544,16 +1545,12 @@ function sndStep(vol, inWater, runAmt) {
     * (1 + 0.09 * run) * jit(0.03); /* pomalý krok = pomalší, hlbší dopad */
   playBuf(buf, { gain: gain, pan: stepPanSide * 0.1,
     dark: Math.min(12000, prof.dark * (1 + 0.4 * run) * (inWater ? 1.25 : 1)),
-    wet: prof.wet * (1 - 0.3 * run), rate: rate });
-  if (prof.sub > 0) /* dunenie zeme, hlavne BattleMaster */
-    playBuf(pick(SND.step), { gain: prof.sub * (0.4 + 0.6 * Math.min(1, vol))
-        * (1 + 0.3 * run) * legMul,
-      pan: stepPanSide * 0.08, dark: 2600, wet: prof.wet + 0.08, rate: 0.52 });
+    wet: prof.wet * (1 - 0.3 * run) * echo, rate: rate });
   if (run > 0.15) /* beh: ostrejší štrk / väčšie čľapnutie */
     playBuf(pick(inWater ? SND.stepWater : SND.crunch),
       { gain: (inWater ? 0.24 : 0.1) * run * prof.gain,
         pan: stepPanSide * 0.16, dark: inWater ? 9000 : 5200,
-        wet: 0.08, rate: inWater ? 1.3 : 1.45 });
+        wet: 0.08 * echo, rate: inWater ? 1.3 : 1.45 });
 }
 /* Kroky nepriateľa: rovnaké profily, ale priestorovo — ťažký mech
    počuť dunieť oveľa ďalej než skauta, za dosahom ticho. */
@@ -1577,11 +1574,8 @@ function sndEnemyStep(e, speed) {
     || pick(inWater ? SND.stepWater : SND.step);
   playBuf(buf, { gain: gain, pan: sp.pan,
     dark: Math.min(sp.dark, prof.dark * (1 + 0.3 * run)),
-    wet: Math.min(0.7, sp.wet + prof.wet * 0.5),
+    wet: Math.min(0.7, sp.wet + prof.wet * 0.5) * stepEcho(e.x, e.z),
     rate: prof.rate * (0.82 + 0.18 * Math.min(1, vol)) * (1 + 0.08 * run) * jit(0.03) });
-  if (prof.sub > 0)
-    playBuf(pick(SND.step), { gain: gain * prof.sub * 0.8, pan: sp.pan,
-      dark: 2400, wet: Math.min(0.7, sp.wet + 0.1), rate: 0.52 });
 }
 /* ---------- servá veže: analógová krivka, nie vypínač ----------
    Slučka hlbokého hydraulického vrčania beží stále; jej hlasitosť,

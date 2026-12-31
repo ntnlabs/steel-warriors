@@ -265,7 +265,9 @@ function insideProp(pr, at) {
   return Math.abs(l[0]) < pr.w / 2 && Math.abs(l[1]) < pr.d / 2 && at.y < pos.y + pr.h;
 }
 function tryFire(dt) {
-  G.loadout.forEach(function (w, i) { if (G.cds[i] > 0) G.cds[i] -= dt; });
+  /* záporný zvyšok = o koľko snímka prešla koniec prebíjania; započíta sa do
+     ďalšieho (fireWeapon), inak by kadencia závisela od počtu snímok */
+  G.loadout.forEach(function (w, i) { G.cds[i] = G.cds[i] > 0 ? G.cds[i] - dt : 0; });
   if (G.overheated || G.over || G.power !== "on") return; /* vypnutý/štartujúci mech nestrieľa */
   var alpha = G.alphaFire || G.keys["KeyG"];
   var f1 = G.firing || G.keys["Space"], f2 = G.firing2;
@@ -293,7 +295,7 @@ function fireWeapon(idx) {
     G.cds[idx] = jamDuration(w.cd); notifyPlayerJam(w.name); return; /* zaseknutie salvu neminie */
   }
   if (G.ammo[idx] != null) G.ammo[idx]--; /* jedna salva z podu, nie po rakete */
-  G.cds[idx] = w.cd * (integ <= 40 ? 1.5 : 1);
+  G.cds[idx] = w.cd * (integ <= 40 ? 1.5 : 1) + Math.min(0, G.cds[idx]);
   var dmg = w.dmg * (1 + G.upg[idx] * .3) * (integ <= 40 ? .65 : 1);
   G.heat += w.heat;
   if (G.heat >= 80) G.hot[idx] = true; /* od 80 % je strielajuca zbran v ohrozeni teplom */
