@@ -183,6 +183,11 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 .ps-nums span{color:var(--muted);font-size:10px;letter-spacing:1px;text-align:left;min-width:62px}
 .ps-nums b{display:block;color:var(--text);font-size:17px;letter-spacing:0;line-height:1.2}
 .ps-nums .hot b{color:var(--amber)}
+.ps-log{max-height:400px;overflow-y:auto}
+.ps-log .ps-nums span:nth-child(2){min-width:106px}
+.ps-end{flex:0 0 180px;font-size:13px;letter-spacing:1px;color:var(--muted)}
+.ps-end.won{color:var(--green)}
+.ps-end.lost{color:var(--red)}
 .ps-note{padding:9px 14px;font-size:11px;line-height:1.6;color:var(--muted);border-top:1px dashed var(--line2)}
 
 /* ---------- HRA ---------- */

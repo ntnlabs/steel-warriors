@@ -155,10 +155,11 @@ V testovacej verzii počasie vydrží len 1 až 3 minúty (v ostrej 3 až 7) a f
 ## Peniaze a uloženie profilu
 
 Misia vynesie kredit za každý bod a pri splnení aj zmluvnú odmenu: `pay`
-pri misiách a obtiažnostiach duelu v `js/data.js`. Ceny vylepšení sú
+pri misiách a obtiažnostiach duelu v `js/data.js`. Civilná budova stojí
+50 kreditov (`fine` v `js/data.js`), auto `CAR_FINE` v `js/cars.js`. Ceny vylepšení sú
 v `MK_PRICE` v `js/profile.js`.
 
-Profil, štatistiky pilotov a výzbroj mechov sú v `localStorage`
+Profil, história misií, štatistiky pilotov a výzbroj mechov sú v `localStorage`
 prehliadača (`sl89-profil`), nič sa nikam neposiela. Prežijú Ctrl-F5
 aj zatvorenie prehliadača, nie však vymazanie údajov stránky. Zmaže ich
 aj tlačidlo NOVÝ PROFIL v hangári.

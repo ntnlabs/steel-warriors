@@ -278,7 +278,6 @@ function blankPilotStats() {
 var PILOT_STATS = {};
 PILOTS.forEach(function (pl) { PILOT_STATS[pl.name] = blankPilotStats(); });
 var pilotMissionSeq = 0;
-var pilotStatsOpen = false;
 function pilotStatsOf(name) {
   if (!PILOT_STATS[name]) PILOT_STATS[name] = blankPilotStats();
   return PILOT_STATS[name];
@@ -357,8 +356,6 @@ function pilotStatNums(st) {
     + "<span><b>" + st.overheats + T.pilots_prehriati;
 }
 function renderPilotStats() {
-  var el = document.getElementById("pilotStatsPanel");
-  if (!el) return;
   var played = PILOTS.filter(function (pl) {
     return PILOT_STATS[pl.name].missions > 0;
   });
@@ -377,12 +374,7 @@ function renderPilotStats() {
       + (lk ? T.pilots_zabil + DRIVER.name + " <b>" + lk.name + " (" + lk.v + "×)</b>" : "")
       + (ld ? T.pilots_najvacsia_hrozba + ld.name + " (" + Math.round(ld.v) + T.pilots_dmg : "")
     : T.pilots_20_pilotov_caka_na_prvu_misiu_statistiky_sa_zacnu_pi;
-  var html = "<button type='button' class='ps-toggle' id='pilotStatsToggle' aria-expanded='"
-    + (pilotStatsOpen ? "true" : "false") + "'>"
-    + T.pilots_piloti_zivotne_statistiky
-    + "<span class='ps-sum'>" + sum + "</span>"
-    + "<span class='ps-arrow'>" + (pilotStatsOpen ? T.input_zbalit : T.input_rozbalit) + "</span></button>";
-  if (pilotStatsOpen) {
+  foldPanel("pilotStatsPanel", T.pilots_piloti_zivotne_statistiky, sum, function () {
     var rows = PILOTS.map(function (pl, i) {
       return { pl: pl, st: PILOT_STATS[pl.name], i: i };
     }).sort(function (a, b) {
@@ -396,18 +388,10 @@ function renderPilotStats() {
         + (st.bestStreak > 1 ? T.pilots_najlepsia_seria + st.bestStreak + T.pilots_vyhier : "")
         + "</span></div><div class='ps-nums'>" + pilotStatNums(st) + "</div></div>";
     }).join("");
-    html += "<div class='ps-rows'>" + rows + "</div>"
+    return "<div class='ps-rows'>" + rows + "</div>"
       + T.pilots_vyhra_pilota_tvoja_prehra_aj_pad_mesta_ci_konvoja_od
       + "</div>";
-  }
-  el.innerHTML = html;
-  var btn = document.getElementById("pilotStatsToggle");
-  if (btn) btn.onclick = function () {
-    pilotStatsOpen = !pilotStatsOpen;
-    renderPilotStats();
-    var b2 = document.getElementById("pilotStatsToggle");
-    if (b2 && b2.focus) { try { b2.focus({ preventScroll: true }); } catch (err) { b2.focus(); } }
-  };
+  });
 }
 /* Koniec misie v štýle Worms: ocenenia boja + piloti tejto misie
    s ich životnými číslami po zapísaní výsledku. */

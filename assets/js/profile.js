@@ -7,18 +7,21 @@
 "use strict";
 /* ---------- PENIAZE ----------
    Zárobok z misie = kredit za každý bod + zmluvná odmena (pay v MISSIONS,
-   pri dueli v DIFFS), ak je misia splnená. Vylepšenie patrí konkrétnej
+   pri dueli v DIFFS), ak je misia splnená, − pokuta za autá. Kto narobil
+   viac škody než osohu, dopláca, na účte však nejde pod nulu. Vylepšenie patrí konkrétnej
    zbrani na konkrétnom mounte a dá sa predať za plnú cenu. */
 var MK_PRICE = { /* [Mk II, Mk III] */
   mg: [600, 1200], laser: [800, 1600], srm: [1000, 2000],
   lrm: [1200, 2400], ac10: [1400, 2800], ppc: [1600, 3200]
 };
 function money(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, T.thousand) + " CR"; }
+function signedMoney(n) { return (n < 0 ? "−" : "+") + money(Math.abs(n)); }
 function missionPay(mi) { return mi.duel ? DIFFS[duelDiff].pay : mi.pay || 0; }
 function payDriver(won) {
   G.contract = won ? missionPay(G.mission) : 0;
-  G.pay = G.mission.duel && DIFFS[duelDiff].dummy ? 0 : Math.max(0, G.score) + G.contract; /* cvičný cieľ neplatí */
-  DRIVER.credits += G.pay;
+  G.pay = G.score + G.contract - G.carFines;
+  if (G.mission.duel && DIFFS[duelDiff].dummy) G.pay = G.fines = G.carFines = 0; /* cvičný cieľ neplatí */
+  DRIVER.credits = Math.max(0, DRIVER.credits + G.pay);
 }
 /* Zmena levelu zbrane o +1 / −1; false = hráč na to nemá. */
 function tradeMk(st, slot, dir) {
@@ -44,7 +47,8 @@ function saveProfile() {
    návštevami sa mohli zmeniť mechy, zbrane aj limity. */
 function mergeSaved(to, from) {
   Object.keys(to).forEach(function (k) {
-    if (k !== "name" && from && from[k] != null && typeof from[k] === typeof to[k]) to[k] = from[k];
+    if (k !== "name" && from && from[k] != null && typeof from[k] === typeof to[k]
+      && Array.isArray(from[k]) === Array.isArray(to[k])) to[k] = from[k];
   });
 }
 function loadProfile() {

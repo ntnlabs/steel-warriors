@@ -45,8 +45,8 @@ window.STEEL_LEGION = (function () {
     laser: { name: "Medium Laser", type: "ENERGIA",   dmg: 13, heat: 4,   cd: 0.55, range: 320, weight: 2, energy: 3, mag: 0,   desc: "Okamžitý lúč. Spoľahlivý ako východ slnka." },
     ppc:   { name: "PPC Kanón",    type: "ENERGIA",   dmg: 30, heat: 11,  cd: 1.6,  range: 520, weight: 7, energy: 7, mag: 0,   desc: "Časticová búrka v trubici. Veľa tepla, veľa rešpektu." },
     ac10:  { name: "AC/10 Autokanón", type: "BALISTIKA", dmg: 7, heat: 3,  cd: 0.22, range: 420, weight: 6, energy: 2, mag: 240, desc: "Rýchlopalné staré železo. Drž spúšť a sype tatatata." },
-    lrm:   { name: "LRM-10 Rakety", type: "RAKETY",   dmg: 7,  heat: 5,   cd: 2.2,  range: 600, weight: 5, energy: 2, mag: 0, minRange: 45, desc: "Šesť rakiet dlhého dosahu po vysokom oblúku, bez navádzania." },
-    srm:   { name: "SRM-4 Rakety",  type: "RAKETY",   dmg: 11, heat: 4,   cd: 1.3,  range: 200, weight: 3.5, energy: 2, mag: 0, minRange: 18, desc: "Krátky dosah, plochá dráha a rozptyl okolo mieridla." },
+    lrm:   { name: "LRM-10 Rakety", type: "RAKETY",   dmg: 8.05, heat: 5,   cd: 2.2,  range: 600, weight: 5, energy: 2, mag: 0, minRange: 45, desc: "Šesť rakiet dlhého dosahu po vysokom oblúku, bez navádzania." },
+    srm:   { name: "SRM-4 Rakety",  type: "RAKETY",   dmg: 13.2, heat: 4,   cd: 1.3,  range: 200, weight: 3.5, energy: 2, mag: 0, minRange: 18, desc: "Krátky dosah, plochá dráha a rozptyl okolo mieridla." },
     mg:    { name: "Guľomet",       type: "BALISTIKA", dmg: 3, heat: 0.5, cd: 0.09, range: 150, weight: 1, energy: 1, mag: 600, desc: "Sype, kým držíš spúšť — zastaví ho až prehriatie." }
   };
 

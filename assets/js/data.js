@@ -561,14 +561,15 @@ var DIFFS=[
 /* ---------- PROFIL PILOTA (driver) a body ----------
    Body: ľahký mech 100, stredný 160, ťažký 240, GOLIÁŠ navyše +300,
    strom 5, zabitie z čupnutia +25 %, splnená misia
-   Budova je civilný cieľ: −50 bodov, okrem misie BOJ O NOVÚ BAŇU
-   (demolícia je rozkaz) a FREE ROAM, kde je +50. Vozidlo konvoja
+   Budova je civilný cieľ: −50 bodov aj kreditov, okrem misie BOJ O NOVÚ BAŇU
+   (demolícia je rozkaz), FREE ROAM a DEMOLITION DERBY, kde je +50. Vozidlo konvoja
    zničené hráčom −150, každé dovezené vozidlo +100.
    +250 a bonus za zostávajúci pancier (až +200).
    Profil sa ukladá v prehliadači (profile.js). Dátový tvar je zámerne
    jeden objekt, aby sa neskôr dal celý uložiť na server (rebríček,
    multiplayer) bez prepisovania hry. */
-var DRIVER={get name(){return TEST_BUILD?"NTN":T.pilot_guest},points:0,credits:0,kills:0,missions:0,wins:0,best:0,derby:0,byMission:{},byMech:{},won:{}};
+var DRIVER={get name(){return TEST_BUILD?"NTN":T.pilot_guest},points:0,credits:0,kills:0,missions:0,wins:0,best:0,derby:0,byMission:{},byMech:{},won:{},log:[]};
+var LOG_MAX=100; /* koľko posledných misií si história pamätá */
 /* Špeciálny mech sa odomkne po splnení oboch špeciálnych misií;
    do odomknutia sa v textoch hry nespomína — ani meno, ani nič. */
 function mechUnlocked(m){ return TEST_BUILD||mechEarned(m); }
@@ -582,11 +583,17 @@ function mechEarned(m){
 /* Meno mecha nepriateľa: špeciálny mech je tajomstvo, kým ho hráč
    nezíska. Každý výpis typu nepriateľa ide cez túto funkciu. */
 function enemyMechName(m){ return mechEarned(m)?m.name:T.data_neznamy_mech; }
-var RANKS=[[0,"rank_cadet"],[600,"rank_pilot"],[1800,"rank_veteran"],[4000,"rank_ace"],[8000,"rank_legend"]];
+var RANKS=[[0,"rank_cadet"],[2000,"rank_pilot"],[8000,"rank_veteran"],[25000,"rank_ace"],[60000,"rank_legend"]]; /* misia vynesie 1 000 až 2 000 */
 function driverRank(p){
   var cur=RANKS[0],next=null;
   for(var i=0;i<RANKS.length;i++){ if(p>=RANKS[i][0])cur=RANKS[i]; else {next=RANKS[i];break;} }
   return {name:T[cur[1]],from:cur[0],next:next?T[next[1]]:null,nextAt:next?next[0]:null};
+}
+/* škoda, ktorú hráč narobil civilom: dole idú body a s nimi aj kredity */
+function fine(n){
+  if(!G||G.committed)return;
+  G.fines+=n;
+  addScore(-n);
 }
 function addScore(n){
   if(!G||G.committed)return;
@@ -618,5 +625,9 @@ function commitDriver(won,aborted){
   DRIVER.byMission[mid]=Math.max(DRIVER.byMission[mid]||0,G.score);
   DRIVER.byMech[G.mech.id]=(DRIVER.byMech[G.mech.id]||0)+G.kills;
   payDriver(won);
+  /* zápis do histórie v hangári (renderMissionLog), najnovší prvý */
+  DRIVER.log.unshift({m:mid,t:Date.now(),r:aborted?"left":won?"won":"lost",why:G.loseReason,mech:G.mech.id,
+    diff:G.mission.duel?G.duelDiffIdx:null,score:G.score,pay:G.pay,kills:G.kills,houses:G.bldDestroyed,sec:Math.round(G.elapsed)});
+  DRIVER.log.length=Math.min(DRIVER.log.length,LOG_MAX);
   saveProfile();
 }

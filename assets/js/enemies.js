@@ -569,8 +569,8 @@ function damageConvoy(v, dmg, byPlayer, point, attacker) {
     } else v.mesh.rotation.z = 0.16;
     v.beams.forEach(function (b) { b.setEnabled(false); });
     if (byPlayer) {
-      addScore(-150);
-      showMsg(T.enemies_vozidlo_konvoja, "−150 · " + G.convoyAlive + " / 4");
+      fine(150);
+      showMsg(T.enemies_vozidlo_konvoja, "−" + money(150) + " · " + G.convoyAlive + " / 4");
       tone(196, .4, "sawtooth", .08, 98);
     } else {
       showMsg(T.enemies_vozidlo_konvoja_znicene, G.convoyAlive + " / 4");

@@ -1043,7 +1043,7 @@ function damageObject(d, dmg, point, byEnemy, attacker) {
     pilotStatsOf(attacker.pilot.name).objDmg += objCapped;
   }
   if (G.mission.id === "minefield" && d.type !== "tree") /* už poškodený dom stojí body, celý 50 */
-    addScore(-Math.round(Math.min(dmg, d.hp) / d.maxHp * 50));
+    fine(Math.round(Math.min(dmg, d.hp) / d.maxHp * 50));
   d.hp -= dmg;
   if (!byEnemy) showHitmarker();
   var px = point ? point.x : d.x, py = point ? point.y : terrainH(d.x, d.z) + 3,
@@ -1069,8 +1069,8 @@ function damageObject(d, dmg, point, byEnemy, attacker) {
           showMsg(T.world_budova_mesta_znicena, standing + " / " + G.cityTotal);
           tone(220, .3, "sawtooth", .07, 110);
         } else {
-          addScore(-50);
-          showMsg(T.world_budova_mesta, "−50 · " + standing + " / " + G.cityTotal);
+          fine(50);
+          showMsg(T.world_budova_mesta, "−" + money(50) + " · " + standing + " / " + G.cityTotal);
           tone(220, .3, "sawtooth", .07, 110);
         }
       } else if (!byEnemy && G.mission.id !== "minefield") {
@@ -1080,8 +1080,8 @@ function damageObject(d, dmg, point, byEnemy, attacker) {
         if (G.mission.id === "derby") G.special.houses++;
         if (G.mission.id === "derby" || G.mission.id === "city" || G.mission.id === "free" || d.type === "guard") addScore(50);
         else {
-          addScore(-50);
-          showMsg(T.world_civilna_budova, "−50");
+          fine(50);
+          showMsg(T.world_civilna_budova, "−" + money(50));
           tone(220, .3, "sawtooth", .07, 110);
         }
       }
@@ -1306,8 +1306,8 @@ function cleanupWorld() {
   effects.forEach(function (e) { disposeEffectMesh(e.mesh); }); effects = [];
   if (G && G.craters) { G.craters.forEach(disposeEffectMesh); G.craters = []; }
   tracers.forEach(function (t) { t.mesh.dispose(); }); tracers = [];
-  debrisBodies.forEach(function (d) { if (d.agg) d.agg.dispose(); d.mesh.dispose(); });
-  debrisBodies = [];
+  var bits = debrisBodies; debrisBodies = [];
+  bits.forEach(dropDebris);
   pendingBooms = []; pendingWeaponBooms = [];
   /* len meshe — fasády/stromy zdieľajú materiály a textúry s cache,
      dispose(false, true) by ich zabil pre ďalšiu misiu. Vlastné (_own)

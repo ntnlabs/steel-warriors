@@ -251,9 +251,71 @@ function copyPart(from, name, parent) {
   m.parent = parent;
   return m;
 }
+/* PLÁTY: pancier v modeli tvoria samostatné uzavreté tvary. Tie primerane
+   veľké sa raz vyrežú a odletujú pri zásahoch (effects.js plateFall). */
+var PLATE_PIVOTS = { head: ["head"], torso: ["torso"], armL: ["shoulder_L"], armR: ["shoulder_R"],
+  legL: ["hip_L", "knee_L"], legR: ["hip_R", "knee_R"] };
+function shellsOf(mesh) {
+  var pos = mesh.getVerticesData("position"), nrm = mesh.getVerticesData("normal"), uv = mesh.getVerticesData("uv");
+  var idx = mesh.getIndices(), up = [], seen = {}, i, out = {};
+  function top(a) { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }
+  for (i = 0; i < pos.length / 3; i++) { /* na hranách sú vrcholy zdvojené */
+    var key = Math.round(pos[i * 3] * 1000) + "," + Math.round(pos[i * 3 + 1] * 1000) + "," + Math.round(pos[i * 3 + 2] * 1000);
+    up[i] = seen[key] == null ? (seen[key] = i) : seen[key];
+  }
+  for (i = 0; i < idx.length; i += 3) { up[top(idx[i + 1])] = top(idx[i]); up[top(idx[i + 2])] = top(idx[i]); }
+  for (i = 0; i < idx.length; i += 3) (out[top(idx[i])] = out[top(idx[i])] || []).push(idx[i], idx[i + 1], idx[i + 2]);
+  return Object.keys(out).map(function (k) {
+    var map = {}, vd = new B.VertexData(), n = 0, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9], c;
+    vd.positions = []; vd.normals = []; vd.uvs = uv ? [] : null;
+    vd.indices = out[k].map(function (v) {
+      if (map[v] != null) return map[v];
+      for (c = 0; c < 3; c++) {
+        vd.positions.push(pos[v * 3 + c]); vd.normals.push(nrm[v * 3 + c]);
+        lo[c] = Math.min(lo[c], pos[v * 3 + c]); hi[c] = Math.max(hi[c], pos[v * 3 + c]);
+      }
+      if (uv) vd.uvs.push(uv[v * 2], uv[v * 2 + 1]);
+      return map[v] = n++;
+    });
+    for (i = 0; i < vd.positions.length; i++) vd.positions[i] -= (lo[i % 3] + hi[i % 3]) / 2;
+    vd.big = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]);
+    return vd;
+  });
+}
+function platesOf(model, part) {
+  if (!model.plates) model.plates = {};
+  if (model.plates[part]) return model.plates[part];
+  var all = [];
+  PLATE_PIVOTS[part].forEach(function (piv) {
+    (model.parts[piv] || []).forEach(function (p) {
+      if (MODEL_MATS[p.num] !== "armor" && MODEL_MATS[p.num] !== "armorDark") return;
+      shellsOf(p.mesh).forEach(function (vd) { if (vd.big > 0.45 && vd.big < 1.7) all.push({ vd: vd, num: p.num, mat: p.mesh.material }); });
+    });
+  });
+  all.sort(function (a, b) { return b.vd.big - a.vd.big; });
+  return model.plates[part] = all.slice(0, 5).map(function (a) {
+    var m = new B.Mesh("plate", scene);
+    a.vd.applyToMesh(m);
+    m.material = a.mat; m.setEnabled(false);
+    return { mesh: m, num: a.num };
+  });
+}
+/* jeden náhodný plát danej časti mecha, alebo nič */
+function armorPlate(ref, part) {
+  var model = mechModels[ref.def.id], list = model ? platesOf(model, part) : [];
+  if (!list.length && model) list = platesOf(model, "torso");
+  if (!list.length) return null;
+  var p = list[Math.floor(Math.random() * list.length)], m = copyPart(p.mesh, "fallenPlate", null);
+  m.material = modelPartMat(p, ref.refs.mats, ref.refs.baseMats);
+  m.scaling.setAll(ref.def.scale);
+  return m;
+}
 /* Čo sa inak chystá až pri prvom mechovi svojho typu, sa pripraví vopred. */
 function warmMechs() {
   MECHS.forEach(matsFor);
+  Object.keys(mechModels).forEach(function (id) {
+    Object.keys(PLATE_PIVOTS).forEach(function (part) { platesOf(mechModels[id], part); });
+  });
   [mechModels, weaponModels].forEach(function (all) {
     Object.keys(all).forEach(function (id) {
       var parts = all[id].parts;

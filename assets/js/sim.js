@@ -555,7 +555,7 @@ function updatePlayer(dt) {
       else { G.px = d.x + dx / dd * rr; G.pz = d.z + dz / dd * rr; }
     }
   });
-  if (pace > 0.5) stompCars(G.px, G.pz, 1.4 * mechDef.scale);
+  if (pace > 0.5) stompCars(G.px, G.pz, 1.4 * mechDef.scale, true);
   groundH = terrainH(G.px, G.pz);
   inWater = isWater(G.px, G.pz); G.inWater = inWater;
   skidSpray(G, G.px, G.pz, dt);
@@ -675,7 +675,7 @@ function updatePlayer(dt) {
    doteraz, ale rozdelený podľa zbrane: PPC jedna ťažká rana,
    AC/10 dávka troch, guľomet šiestich, SRM/LRM salva rakiet —
    každá strela nesie svoj diel, nie celú salvu naraz. */
-var ENEMY_DMG_MUL = { laser: 1, ppc: 1.65, ac10: 0.55, mg: 0.32, srm: 0.55, lrm: 0.42 };
+var ENEMY_DMG_MUL = { laser: 1, ppc: 1.65, ac10: 0.55, mg: 0.32, srm: 0.66, lrm: 0.483 };
 function enemyWeaponDmg(e, wp, legacyBase) {
   var lvl = wp.level != null ? wp.level : (e.weaponLevel || 0);
   var wMul = wp.int <= 40 ? 0.65 : 1;

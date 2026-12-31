@@ -974,8 +974,8 @@ function matsFor(def) {
    zbieleli alebo úplne zmizli (len nadpis — "cloak device") a hráčovi
    zbieleli zdieľané časti. Preto sa všade dispose-uje len mesh:
    dispose(false, false). Klonované materiály mecha uprace zvlášť
-   disposeMechMats() — len materiál, textúry zostávajú, a trosky, ktoré
-   ho ešte nesú, najprv dostanú zdieľaný originál. Rovnako ParticleSystem:
+   disposeMechMats() — len materiál, textúry zostávajú, a až keď zmizne
+   posledná troska, ktorá ho nesie. Rovnako ParticleSystem:
    dispose() predvolene ničí aj particleTexture, takže zdieľaný
    sparkTex by umrel po prvom výbuchu — volať dispose(false). */
 var cloneMatSeq = 0;
@@ -1169,19 +1169,14 @@ function buildWeapon(kind, mount, side, mats, big, metal, base) {
 }
 
 /* Zničí materiály, ktoré buildMech naklonoval pre jedného mecha (aj sklo
-   a šošovky lámp). Textúry sú zdieľané, tých sa nedotýka. Pláty a črepy
-   zo zničeného mecha ležia na zemi ešte pár sekúnd s jeho klonom —
-   dostanú preto zdieľaný materiál tej istej definície. */
+   a šošovky lámp). Textúry sú zdieľané, tých sa nedotýka. Kým na zemi
+   ležia jeho diely, počká: zavolá ho posledný z nich (freeOrphan). */
 function disposeMechMats(refs) {
   if (!refs || refs.matsDisposed) return;
+  if (debrisBodies.concat(effects).some(function (d) { return d.refs === refs; })) { refs.orphan = true; return; }
   refs.matsDisposed = true;
   var base = refs.baseMats;
   var own = Object.keys(refs.mats).filter(function (k) { return refs.mats[k] !== base[k]; });
-  debrisBodies.concat(effects).forEach(function (d) {
-    own.forEach(function (k) {
-      if (d.mesh.material === refs.mats[k]) d.mesh.material = base[k];
-    });
-  });
   own.forEach(function (k) { refs.mats[k].dispose(); });
   refs.lamps.forEach(function (l) { if (l.lensMat) l.lensMat.dispose(); });
 }

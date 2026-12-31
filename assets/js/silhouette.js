@@ -36,7 +36,7 @@ var shadeFill = shadeMat("shadeFill", 2, "gl_Position = viewProjection * world *
 shadeFill.onBindObservable.add(function (m) { shadeFill.getEffect().setDirectColor4("tint", m.shadeOf.shade.tint); });
 function shadeMesh(m, mat) {
   m.material = mat; m.alphaIndex = mat.order; m.renderingGroupId = 1;
-  m.isShade = true; m.isPickable = false; m.layerMask = 0x0FFFFFFF;
+  m.isShade = m.noGlow = true; m.isPickable = false; m.layerMask = 0x0FFFFFFF;
   m.setEnabled(false);
   return m;
 }

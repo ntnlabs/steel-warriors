@@ -90,7 +90,7 @@ function glowList(layer, list, count) {
   for (i = 0; i < count; i++) {
     m = list[i];
     if (deep.on && B.Vector3.Distance(m.getBoundingInfo().boundingSphere.centerWorld, camera.position) > 34) continue; /* cez vodu ďaleké neóny nevidno */
-    if (!(m.outlined && m.ofMech) && !m.nearTree && !m.isShade) out.push(m);
+    if (!(m.outlined && m.ofMech) && !m.nearTree && !m.noGlow) out.push(m);
   }
   Object.keys(forest.batches).forEach(function (id) {
     var b = forest.batches[id];

@@ -21,13 +21,10 @@ function boomMat(name, col, alpha) { return quietMats(function () {
 /* Úlomky výbuchov majú vlastné shadery. Od každého druhu je na mape od začiatku
    jeden skrytý, nech sa preložia pri načítaní misie, nie pri prvom výbuchu. */
 function warmDebris() {
-  var seat = node(worldRoot, "warmDebris", 0, 0, 0), bits = [B.MeshBuilder.CreateBox("wpnShard", { size: 0.1 }, scene)];
-  bits[0].material = MECH.gunmetal;
-  if (propModelsReady) {
-    bits.push(propChunk("crate", 0.1, 0.1, 0.1));
-    hangProp("shard_01", seat, BOOMS.barrelBoom.dye).forEach(function (m) { shadows.addShadowCaster(m); });
-  }
-  bits.forEach(function (m) { m.parent = seat; reg(m, true, true, false); });
+  if (!propModelsReady) return;
+  var seat = node(worldRoot, "warmDebris", 0, 0, 0), bit = propChunk("crate", 0.1, 0.1, 0.1);
+  bit.parent = seat; reg(bit, true, true, false);
+  hangProp("shard_01", seat, BOOMS.barrelBoom.dye).forEach(function (m) { shadows.addShadowCaster(m); });
   seat.setEnabled(false);
 }
 function addEffect(mesh, kind, life, vel, spin) {
@@ -87,16 +84,18 @@ function updateEffects(dt) {
       }
     }
     if (e.ttl <= 0) {
-      disposeEffectMesh(e.mesh);
       effects.splice(i, 1);
+      disposeEffectMesh(e.mesh);
+      freeOrphan(e.refs);
     }
   }
   for (var j = debrisBodies.length - 1; j >= 0; j--) {
-    debrisBodies[j].ttl -= dt;
-    if (debrisBodies[j].ttl <= 0) {
-      if (debrisBodies[j].agg) debrisBodies[j].agg.dispose();
-      debrisBodies[j].mesh.dispose();
-      debrisBodies.splice(j, 1);
+    var d = debrisBodies[j];
+    d.ttl -= dt;
+    if (d.ttl <= 0) dropDebris(debrisBodies.splice(j, 1)[0]);
+    else if (d.deep && d.ttl < WRECK_SINK) { /* diel mecha nezmizne, zapadne do zeme */
+      if (d.agg) { d.agg.dispose(); d.agg = null; }
+      d.mesh.position.y -= d.deep / WRECK_SINK * dt;
     }
   }
   var now = performance.now();
@@ -236,22 +235,104 @@ function ensureEmitters(ref, part) {
   if (!slot.fire) slot.fire = makeEmitter(anchor, true);
   return slot;
 }
+/* ---------- DIELY MECHA ----------
+   Čo z mecha odletí, je vždy jeho vlastný diel: plát vyrezaný z panciera,
+   vybuchnutá zbraň a po zničení celý mech vrátane zbraní, ktoré ešte mal.
+   Diely ležia WRECK_TIME sekúnd a potom zapadnú do zeme. Nesú materiály
+   svojho mecha (tie, čo stmavli zásahmi), preto sa zničia až po nich. */
+var WRECK_TIME = 30, WRECK_SINK = 3, WRECK_MOST = 40;
+function dropDebris(d) {
+  if (d.agg) d.agg.dispose();
+  d.mesh.dispose();
+  freeOrphan(d.refs);
+}
+function freeOrphan(refs) { if (refs && refs.orphan) disposeMechMats(refs); }
+/* kváder okolo uzla v jeho vlastných osiach, v metroch */
+function nodeBox(at) {
+  var inv = B.Matrix.Invert(at.computeWorldMatrix(true)), k = at.absoluteScaling.x;
+  var lo = new B.Vector3(1e9, 1e9, 1e9), hi = lo.scale(-1);
+  at.getChildMeshes(false).concat(at.geometry ? [at] : []).forEach(function (m) {
+    if (!m.getTotalVertices() || m.name === "dmgAnchor") return;
+    m.computeWorldMatrix(true);
+    m.getBoundingInfo().boundingBox.vectorsWorld.forEach(function (v) {
+      v = B.Vector3.TransformCoordinates(v, inv).scale(k);
+      lo.minimizeInPlace(v); hi.maximizeInPlace(v);
+    });
+  });
+  return hi.x < lo.x ? null : { mid: lo.add(hi).scale(0.5), size: hi.subtract(lo) };
+}
+/* uvoľní diel do sveta s telesom vo fyzike; bez fyziky ho niet čo niesť */
+function tossPart(at, refs, vel, spin) {
+  at.getChildMeshes().forEach(function (m) {
+    if (m.isShade || m.name === "beam" || /^flash/.test(m.name)) { m.dispose(); return; }
+    m.ofMech = null; m.noGlow = true; m.isPickable = false; m.metadata = { shootable: false };
+  });
+  var b = nodeBox(at);
+  if (!b || !physicsReady) { at.dispose(); return; }
+  at.setParent(null);
+  var pos = at.getAbsolutePosition();
+  if (buildingBlock(pos.x + vel.x, pos.z + vel.z, 1.5)) { vel.x *= -0.6; vel.z *= -0.6; } /* domy telesá nemajú */
+  var body = new B.PhysicsBody(at, B.PhysicsMotionType.DYNAMIC, false, scene);
+  var shape = new B.PhysicsShapeBox(b.mid, B.Quaternion.Identity(), b.size.scale(0.86), scene);
+  shape.material = { friction: 0.9, restitution: 0.06 };
+  shape.filterMembershipMask = 2; shape.filterCollideMask = ~2; /* na začiatku sú v sebe, navzájom by sa vystrelili */
+  body.shape = shape;
+  body.setMassProperties({ mass: 12 + 60 * b.size.x * b.size.y * b.size.z });
+  body.setLinearVelocity(vel); body.setAngularVelocity(spin);
+  debrisBodies.push({ mesh: at, refs: refs, ttl: WRECK_TIME * (0.9 + Math.random() * 0.2),
+    deep: Math.max(b.size.x, b.size.y, b.size.z) + 0.3,
+    agg: { body: body, dispose: function () { body.dispose(); shape.dispose(); } } });
+  var parts = debrisBodies.filter(function (d) { return d.deep; });
+  for (var i = 0; i < parts.length - WRECK_MOST; i++) parts[i].ttl = Math.min(parts[i].ttl, WRECK_SINK); /* najstaršie */
+}
+function spinOf(k) { return new B.Vector3((Math.random() - 0.5) * k, (Math.random() - 0.5) * k, (Math.random() - 0.5) * k); }
+/* zničený mech: trup, panva, hlava, ruky, stehná, píšťaly s chodidlami a každá zbraň zvlášť */
+function breakApart(ref) {
+  var r = ref.refs, core = r.torso.getAbsolutePosition().clone(), guns = [];
+  r.pivot.computeWorldMatrix(true);
+  r.root.getDescendants().forEach(function (n) { n.computeWorldMatrix(true); });
+  Object.keys(ref.weaponState).forEach(function (k) { if (!ref.weaponState[k].destroyed) guns.push(ref.weaponState[k].node); });
+  Object.keys(r.mats).forEach(function (k) { /* vyhasnutý a ohorený */
+    var m = r.mats[k];
+    if (!m || m === r.baseMats[k]) return;
+    if (k === "glass") m.emissiveColor.set(0, 0, 0);
+    if (m.albedoColor) m.albedoColor.scaleToRef(0.6, m.albedoColor);
+  });
+  r.lamps.forEach(function (l) { if (l.lensMat) l.lensMat.emissiveColor.set(0, 0, 0); });
+  guns.concat(r.head, r.armL.shoulder, r.armR.shoulder, r.legL.knee, r.legR.knee, r.legL.hip, r.legR.hip, r.torso, r.pelvis)
+    .forEach(function (at) {
+      var p = at.getAbsolutePosition(), a = Math.atan2(p.x - core.x, p.z - core.z) + (Math.random() - 0.5) * 1.4;
+      var big = at === r.torso || at === r.pelvis, v = big ? 0.8 + Math.random() : 2 + Math.random() * 3;
+      if (guns.indexOf(at) >= 0) v += 1.5;
+      tossPart(at, r, new B.Vector3(Math.sin(a) * v, (big ? 1.5 : 2) + Math.random() * 2.2, Math.cos(a) * v), spinOf(big ? 2.5 : 7));
+    });
+}
+/* kópia vybuchnutej zbrane: na mechovi ostáva jej uzol, len prázdny */
+function tornWeapon(ws) {
+  var w = ws.node, inv = B.Matrix.Invert(w.computeWorldMatrix(true)), at = new B.TransformNode("tornWeapon", scene);
+  var casts = shadows.getShadowMap().renderList;
+  function place(n, world) {
+    n.rotationQuaternion = new B.Quaternion();
+    world.decompose(n.scaling, n.rotationQuaternion, n.position);
+  }
+  place(at, w.getWorldMatrix());
+  w.getChildMeshes().forEach(function (m) {
+    if (m.isShade || m.name === "beam" || /^flash/.test(m.name) || !m.geometry) return;
+    var c = copyPart(m, m.name, at);
+    place(c, m.computeWorldMatrix(true).multiply(inv));
+    c.material = m.material; c.isOutline = m.isOutline;
+    reg(c, casts.indexOf(m) >= 0, m.receiveShadows, false);
+  });
+  return at;
+}
 function plateFall(ref, part, hitPoint, dir) {
-  var plate = B.MeshBuilder.CreateBox("fallenPlate", { width: 0.75, height: 0.95, depth: 0.09 }, scene);
+  var plate = armorPlate(ref, part);
+  if (!plate) { sndClang(hitPoint, 0.8); return; }
   plate.position.copyFrom(hitPoint);
   plate.rotation.set(Math.random() * 2, Math.random() * 2, Math.random() * 2);
-  plate.material = ref.refs.mats.armorDark;
   reg(plate, true, true, false);
-  var vel = new B.Vector3(dir.x * 2.2 + (Math.random() - 0.5), 1.4, dir.z * 2.2 + (Math.random() - 0.5));
-  if (physicsReady) {
-    var agg = new B.PhysicsAggregate(plate, B.PhysicsShapeType.BOX,
-      { mass: 22, restitution: 0.05, friction: 0.95 }, scene);
-    agg.body.setLinearVelocity(vel);
-    agg.body.setAngularVelocity(new B.Vector3(3, 1, 2));
-    debrisBodies.push({ mesh: plate, agg: agg, ttl: 9 });
-  } else {
-    addEffect(plate, "debris", 9, vel, new B.Vector3(3, 1, 2));
-  }
+  tossPart(plate, ref.refs, new B.Vector3(dir.x * 2.2 + (Math.random() - 0.5), 1.4, dir.z * 2.2 + (Math.random() - 0.5)),
+    new B.Vector3(3, 1, 2));
   sndClang(hitPoint, 0.8);
 }
 /* ---------- pád mecha: výnimočný, a ani potom nie je koniec ----------
@@ -376,6 +457,7 @@ function explodeWeapon(ref, mount, dir) {
   var big = ws.weapon === "srm" || ws.weapon === "lrm" ? 1.25 : ammo ? 1 : 0.8;
   var pos = ws.muzzle.getAbsolutePosition().clone()
     .add(ws.node.getAbsolutePosition()).scale(0.5);
+  var torn = tornWeapon(ws);
   ws.node.setEnabled(false);
   /* ohnivá guľa + jadro + tlaková vlna, ako pri sude, len menšie */
   function ball(diam, col, alpha, life) {
@@ -390,30 +472,10 @@ function explodeWeapon(ref, mount, dir) {
     new B.Color4(1, 0.34, 0.08, 1), 8.5 * big, 0.85, 0.7, -4);
   burst(pos, 42, new B.Color4(0.34, 0.29, 0.24, 0.75),
     new B.Color4(0.15, 0.12, 0.1, 0.68), 4.2, 1.7, 1.9, 1.6, "standard");
-  /* kusy zbrane odletia ako fyzikálne trosky */
-  var shardMats = [MECH.gunmetal, ref.refs.mats.armorDark, ref.refs.mats.accent];
-  for (var i = 0; i < 8; i++) {
-    var shard = B.MeshBuilder.CreateBox("wpnShard",
-      { width: 0.24 + Math.random() * 0.5, height: 0.14 + Math.random() * 0.3,
-        depth: 0.3 + Math.random() * 0.7 }, scene);
-    shard.position.copyFrom(pos);
-    shard.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-    shard.material = shardMats[i % shardMats.length];
-    reg(shard, true, true, false);
-    var ang = Math.random() * Math.PI * 2, spd = (3 + Math.random() * 4.5) * big;
-    var vel = new B.Vector3(Math.cos(ang) * spd + (dir ? dir.x * 2.2 : 0),
-      2.4 + Math.random() * 3, Math.sin(ang) * spd + (dir ? dir.z * 2.2 : 0));
-    if (physicsReady) {
-      var agg = new B.PhysicsAggregate(shard, B.PhysicsShapeType.BOX,
-        { mass: 9, restitution: 0.1, friction: 0.85 }, scene);
-      agg.body.setLinearVelocity(vel);
-      agg.body.setAngularVelocity(new B.Vector3(
-        (Math.random() - 0.5) * 11, (Math.random() - 0.5) * 11, (Math.random() - 0.5) * 11));
-      debrisBodies.push({ mesh: shard, agg: agg, ttl: 8 });
-    } else {
-      addEffect(shard, "debris", 8, vel, new B.Vector3(6, 4, 5));
-    }
-  }
+  /* zbraň odletí celá, ako fyzikálna troska */
+  var ang = Math.random() * Math.PI * 2, spd = 2.5 + Math.random() * 2.5;
+  tossPart(torn, ref.refs, new B.Vector3(Math.cos(ang) * spd + (dir ? dir.x * 2.2 : 0), 3 + Math.random() * 2,
+    Math.sin(ang) * spd + (dir ? dir.z * 2.2 : 0)), spinOf(9));
   /* mount zostane horieť a dymiť, kým ho RESET neopraví */
   if (!ref.mountEmitters[mount]) {
     var anchor = B.MeshBuilder.CreateSphere("mountAnchor", { diameter: 0.1, segments: 6 }, scene);
@@ -544,7 +606,7 @@ function explode(prop, by) {
       fractureProp(p, dir, 2.2 + fall * 2.6);
       return;
     }
-    if (p.kind === "car") { if (p.hp <= 0) crushCar(p, true); return; }
+    if (p.kind === "car") { if (p.hp <= 0) crushCar(p, true, !by); return; }
     if (p.kind === "barrel") dentProp(p, dir);
     if (p.agg) {
       var imp = dir.scale(1250 * fall + 240);

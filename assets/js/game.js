@@ -119,7 +119,7 @@ function startGameInner() {
     convoy: [], convoyAlive: 4, convoyProgress: 0, ambushTriggered: false, convoyBonus: false,
     time: mission.startHour!=null?mission.startHour:startHour, timeSpeed: 1, timePaused: false,
     weather: startWeather(), /* jasno / opar / hmla / dážď, mení sa počas misie */
-    kills: 0, bldDestroyed: 0, treesDestroyed: 0, wave: 0, spawned: 0,
+    kills: 0, fines: 0, carFines: 0, bldDestroyed: 0, treesDestroyed: 0, wave: 0, spawned: 0,
     score: 0, committed: false, winBonus: 0, bossDown: false, /* body a profil pilota */
     boost: 0, turbo: 0, bonuses: [], /* bonusové krabice: zrýchlenie a tie, čo ešte stoja */
     cars: [], /* zaparkované autá, aj rozšliapnuté */

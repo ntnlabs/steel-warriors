@@ -32,6 +32,51 @@ function renderDriver(){
   if(dp)dp.textContent=DRIVER.points;
 }
 
+/* ---------- ROZBAĽOVACIE PANELY POD PROFILOM ----------
+   Lišta so zhrnutím; body() skladá obsah, len keď je panel otvorený. */
+var openPanels={};
+function foldPanel(id,title,sum,body){
+  var el=document.getElementById(id), open=!!openPanels[id];
+  if(!el)return;
+  el.innerHTML="<button type='button' class='ps-toggle' aria-expanded='"+open+"'>"+title
+    +"<span class='ps-sum'>"+sum+"</span>"
+    +"<span class='ps-arrow'>"+(open?T.input_zbalit:T.input_rozbalit)+"</span></button>"+(open?body():"");
+  el.firstChild.onclick=function(){
+    openPanels[id]=!open;
+    foldPanel(id,title,sum,body);
+    el.firstChild.focus({preventScroll:true});
+  };
+}
+/* História misií: čo, kedy, na čom a ako to dopadlo (DRIVER.log). */
+function renderMissionLog(){
+  function named(list,id){ return list.filter(function(x){return x.id===id;})[0]; }
+  function title(r){
+    var mi=named(MISSIONS,r.m), d=r.diff!=null&&DIFFS[r.diff];
+    return (mi?mi.name:r.m)+(d?" · "+d.name:"");
+  }
+  function when(r){
+    return new Date(r.t).toLocaleString(SL_LANG==="sk"?"sk-SK":"en-GB",
+      {day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  }
+  function result(r){ return r.r==="left"?T.log_odchod:endTitle(r.r==="won",r.why,r.m); }
+  var log=DRIVER.log, last=log[0];
+  foldPanel("missionLogPanel",T.log_nadpis,
+    last?T.log_posledna+title(last)+"</b> · "+result(last)+" · "+when(last):T.log_prazdna,
+    function(){
+      if(!last)return "<div class='ps-note'>"+T.log_prazdna+"</div>";
+      return "<div class='ps-rows ps-log'>"+log.map(function(r){
+        var mech=named(MECHS,r.mech);
+        return "<div class='ps-row'><div class='ps-id'><b>"+title(r)+"</b><span>"+when(r)+(mech?" · "+mech.name:"")+"</span></div>"
+          +"<div class='ps-end "+r.r+"'>"+result(r)+"</div>"
+          +"<div class='ps-nums'><span><b>"+String(r.score).replace("-","−")+T.log_body
+          +"<span><b>"+signedMoney(r.pay)+T.log_zarobok
+          +"<span><b>"+r.kills+T.log_mechy
+          +"<span><b>"+r.houses+T.log_budovy
+          +"<span><b>"+fmtPilotTime(r.sec)+T.log_cas+"</div></div>";
+      }).join("")+"</div>";
+    });
+}
+
 /* Na vylepšenie zbrane hráč nemá peniaze: tlačidlo na chvíľu sčervenie
    a zabzučí. V testovacej verzii je vylepšenie zadarmo. */
 function denyUpgrade(b){
@@ -92,6 +137,7 @@ function renderHangar(){
     Preto si pozíciu pamätáme a po prestavbe ju vrátime. */
  var _sy=window.scrollY||0;
  renderDriver();
+ renderMissionLog();
  renderPilotStats();
  var g=document.getElementById("mechGrid"); g.innerHTML="";
  MECHS.forEach(function(m,i){

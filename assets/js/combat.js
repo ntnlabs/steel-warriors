@@ -259,7 +259,7 @@ function propDamage(prop, dmg, dir, point, by) {
     fractureProp(prop, dir, 2.6);
     if (prop.kind === "block") sndWreck("hitNear", point, 14); else sndWreck("crunch", point, 9);
   }
-  if (prop.hp <= 0 && prop.kind === "car") crushCar(prop, true);
+  if (prop.hp <= 0 && prop.kind === "car") crushCar(prop, true, !by);
 }
 /* je bod strely v debne, sude alebo aute? */
 function insideProp(pr, at) {
@@ -1019,6 +1019,7 @@ function damageEnemy(e, dmg, point, forceZone, weaponKey, meta, ramFrom) {
     addCrater(e.x, e.z, 3.2 + boomSize / 28);
     var idx = G.enemies.indexOf(e);
     if (idx >= 0) G.enemies.splice(idx, 1);
+    breakApart(e.ref);
     disposeEnemy(e);
     checkWin(); updateObjective();
   }
@@ -1577,6 +1578,13 @@ function showEnd() {
   end.classList.remove("hidden");
   if (document.pointerLockElement) document.exitPointerLock();
 }
+/* ako misia dopadla: nadpis na konci aj v histórii v hangári */
+function endTitle(won, why, mission) {
+  return won ? T.combat_misia_splnena
+    : why === "city" ? (mission === "defense" ? T.combat_osada_padla : T.combat_mesto_padlo)
+    : why === "house" ? T.combat_dom_spadol
+    : why === "convoy" ? T.combat_konvoj_strateny : T.combat_mech_zniceny;
+}
 function gameOver(won) {
   if (G.over) return;
   G.over = true; G.firing = false; G.firing2 = false; G.alphaFire = false;
@@ -1588,10 +1596,10 @@ function gameOver(won) {
   }
   commitDriver(won);
   var secs = Math.round(G.elapsed); /* herný čas: pauza sa nepočíta */
-  document.getElementById("endTitle").textContent = won ? T.combat_misia_splnena
-    : G.loseReason === "city" ? (G.mission.id === "defense" ? T.combat_osada_padla : T.combat_mesto_padlo)
-    : G.loseReason === "house" ? T.combat_dom_spadol
-    : G.loseReason === "convoy" ? T.combat_konvoj_strateny : T.combat_mech_zniceny;
+  var payParts = [], fines = G.fines + G.carFines;
+  if (G.contract) payParts.push(T.combat_zmluva + money(G.contract));
+  if (fines) payParts.push(T.combat_pokuty + signedMoney(-fines));
+  document.getElementById("endTitle").textContent = endTitle(won, G.loseReason, G.mission.id);
   document.getElementById("endTitle").style.color = won ? "var(--amber)" : "var(--red)";
   document.getElementById("endStats").innerHTML =
     (won && G.mission.id === "convoy"
@@ -1612,7 +1620,7 @@ function gameOver(won) {
     T.combat_zostavajuci_pancier + Math.max(0, Math.round(G.hp / G.hpMax * 100)) + T.percent + "</b><br><br>" +
     T.combat_body_za_misiu + G.score + "</b>" +
     (G.winBonus ? T.combat_vratane_bonusu + G.winBonus + T.combat_za_splnenie_a_pancier : "") + "<br>" +
-    T.combat_odmena + money(G.pay) + "</b>" + (G.contract ? T.combat_zmluva + money(G.contract) + ")" : "") +
+    T.combat_odmena + signedMoney(G.pay) + "</b>" + (payParts.length ? " (" + payParts.join(" · ") + ")" : "") +
     T.combat_na_ucte + money(DRIVER.credits) + "</b><br>" +
     (G.justUnlocked ? T.combat_novy_mech_catapult_v_hangari_je_odomknuty : "") +
     T.combat_profil + DRIVER.name + ": <b>" + DRIVER.points + T.combat_bodov_hodnost +
