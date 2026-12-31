@@ -438,6 +438,9 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 .endpilots .ps-row{padding:7px 4px}
 .endpilots .ps-id{min-width:150px}
 @media (max-width:560px){.award-grid{grid-template-columns:1fr}.ps-id{min-width:130px;flex-basis:150px}.ps-nums{gap:6px 12px}}
+.brief{margin-top:20px;padding-top:16px;border-top:1px dashed var(--line2);text-align:left}
+.brief h3{margin:0;color:var(--amber);letter-spacing:2px;font-size:16px}
+.brief b{color:var(--green);font-size:14px;letter-spacing:1px}
 .overlay .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
 .btn{background:var(--amber);color:#1a1200;border:2px solid #ffe08a;font-weight:bold;letter-spacing:2px;padding:12px 18px;font-size:14px}
 .btn.ghost{background:transparent;color:var(--green);border-color:var(--line2)}

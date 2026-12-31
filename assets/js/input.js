@@ -435,7 +435,13 @@ document.querySelectorAll(".musicBtn").forEach(function(b){ b.onclick=function()
 }; });
 document.getElementById("pauseTimeBtn").onclick=function(){ toggleTimePause(); };
 function toggleTimePause(){ if(!G)return; G.timePaused=!G.timePaused; document.getElementById("pauseTimeBtn").textContent=G.timePaused?T.input_cas_2:T.input_cas_3; showMsg(G.timePaused?T.input_cas_4:T.input_cas_5,"",900); }
-function togglePause(on){ if(!G)return; G.paused=on; resetMouseLast(); document.getElementById("pauseOverlay").classList.toggle("hidden",!on); if(on&&document.pointerLockElement)document.exitPointerLock(); }
+/* pod tlačidlami pauzy: čo je úlohou misie a koľko z nej je hotové */
+function pauseBrief(){
+  var mi=G.mission;
+  document.getElementById("pauseBrief").innerHTML="<h3>"+mi.icon+" "+mi.name+"</h3><p>"
+    +(mi.duel?DIFFS[G.duelDiffIdx].name+": "+DIFFS[G.duelDiffIdx].desc+".":mi.desc)+"</p><b>"+mi.obj(G)+"</b>";
+}
+function togglePause(on){ if(!G)return; if(on)pauseBrief(); G.paused=on; resetMouseLast(); document.getElementById("pauseOverlay").classList.toggle("hidden",!on); if(on&&document.pointerLockElement)document.exitPointerLock(); }
 /* dotyk */
 document.getElementById("fireBtn").addEventListener("touchstart",function(e){e.preventDefault(); if(G)G.firing=true;},{passive:false});
 document.getElementById("fireBtn").addEventListener("touchend",function(){ if(G)G.firing=false; });
