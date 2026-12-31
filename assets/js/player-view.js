@@ -9,7 +9,8 @@ var G = null;
 var BUILD_CTX = null; /* aktuálna časť tela pre značkovanie zásahov */
 var BUILD_LITE = false; /* nepriatelia bez skrutiek/káblov, šetrí draw cally */
 var IS_MOBILE = (typeof matchMedia !== "undefined" && matchMedia("(pointer:coarse)").matches) || innerWidth < 760;
-var PITCH_MIN = -0.42, PITCH_MAX = 0.55;
+/* sklon trupu dole 30°, hore 35°: rovnako všetky mechy, tvoje aj nepriateľské */
+var PITCH_MIN = -Math.PI / 6, PITCH_MAX = 35 * Math.PI / 180;
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 var WEAPON_HP = { mg: 25, laser: 32, srm: 38, lrm: 38, ac10: 50, ppc: 55 };
 var playerDef = MECHS[2] || MECHS[0];

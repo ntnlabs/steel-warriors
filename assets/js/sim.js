@@ -396,6 +396,7 @@ function emitterRates(ref, part, pct) {
 }
 
 /* ---------- hráč: pohyb, veža, teplo ---------- */
+var SIDE_PACE = 0.5; /* úkrok: najviac polovica rýchlosti chôdze, ty aj nepriatelia */
 /* ŠMYK NA MOKREJ ZEMI: spoločný pre hráča aj nepriateľov. Za sucha ide mech presne
    tam, kam kráčajú nohy (vx, vz v m/s). Na mokrej zemi vie za sekundu zmeniť
    pohyb najviac o grip m/s: pri rozbehu nohy prešmykujú, v zákrute ho vynáša
@@ -528,7 +529,7 @@ function updatePlayer(dt) {
     * wreckSpeedMul(G.px, G.pz);
   if (inWater) legPace *= waterSpeedMul(G.px, G.pz, mechDef.scale);
   var fx = Math.sin(G.heading), fz = Math.cos(G.heading);
-  var targetSpeed = fwd * run * legPace, targetSide = side * 0.5 * legPace; /* bokom ide polovičnou rýchlosťou chôdze */
+  var targetSpeed = fwd * run * legPace, targetSide = side * SIDE_PACE * legPace;
   if (fwd) targetSpeed *= slopeSpeedMul(G.px, G.pz, fx * Math.sign(fwd), fz * Math.sign(fwd));
   if (side) targetSide *= slopeSpeedMul(G.px, G.pz, fz * Math.sign(side), -fx * Math.sign(side));
   G.speed += (targetSpeed - G.speed) * Math.min(1, dt * 2.2);
@@ -911,7 +912,7 @@ function enemyFire(e, dist) {
   var keg = pickKeg(e, wp), aim = keg || pickEnemyAim(e);
   var shotYaw = Math.atan2(aim.x - from.x, aim.z - from.z) + barrelYaw - wantYaw;
   var bf = { x: Math.sin(shotYaw), z: Math.cos(shotYaw) };
-  var slope = clamp((aim.y - from.y) / Math.max(1, Math.hypot(aim.x - from.x, aim.z - from.z)), -0.6, 0.6);
+  var slope = clamp((aim.y - from.y) / Math.max(1, Math.hypot(aim.x - from.x, aim.z - from.z)), Math.tan(PITCH_MIN), Math.tan(PITCH_MAX));
   var blind = nightBlindMul(e);
   var spr = clamp(7 / Math.max(40, dist), 0.02, 0.06) * (e.ai ? e.ai.spreadMul : 1)
     * (e.strat ? e.strat.spreadMul : 1) / (e.pilotMul || 1)
@@ -1229,12 +1230,12 @@ function updateEnemies(dt) {
       }
     }
     if (G.sunk && !e.sunk) waitAshore(e);
-    var slowMul = Math.max(0.35, 1 - e.legWear)
+    var legMul = Math.max(0.35, 1 - e.legWear)
       * waterSpeedMul(e.x, e.z, e.esc) /* voda spomaľuje podľa veľkosti aj nepriateľa */
       * wreckSpeedMul(e.x, e.z) * (1 + e.boost)
-      * slopeSpeedMul(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading))
       * loadoutSpeedMul(e.weapons.map(function (w) { return w.key; }), e.def,
           e.weapons.map(function (w) { return w.int > 0; })); /* náklad -10/+30 % symetricky */
+    var slowMul = legMul * slopeSpeedMul(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading));
     var mv = 0, strafe = 0, headTarget = e.heading, torsoTarget, aim, around = false;
     e.strafeT -= dt;
     if (e.strafeT <= 0) {
@@ -1376,6 +1377,11 @@ function updateEnemies(dt) {
     if (G.decks && (!MAP.faults || G.deckNear[deckKey(e.x, e.z)]) && (!tracked || around) && Math.abs(dh) > 0.7) mv *= 0.25; /* v úzkych uliciach sa najprv otočí */
     var efx = Math.sin(e.heading), efz = Math.cos(e.heading);
     var erx = Math.cos(e.heading), erz = -Math.sin(e.heading);
+    if (strafe) { /* pilot rozhodne, či a ako rýchlo uskočí; strop má podľa mecha ako ty */
+      var sideMax = SIDE_PACE * e.def.speed * 0.25 * legMul
+        * slopeSpeedMul(e.x, e.z, erx * Math.sign(strafe), erz * Math.sign(strafe));
+      strafe = clamp(strafe, -sideMax, sideMax);
+    }
     moveOnGround(e, e.def, efx * mv + erx * strafe, efz * mv + erz * strafe, dt);
     var ox = e.x, oz = e.z;
     e.x = clamp(e.x + e.velX * dt, -MAP.w / 2 + 16, MAP.w / 2 - 16);
