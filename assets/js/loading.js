@@ -1,6 +1,6 @@
 /* ============================================================
    STEEL LEGION '89 — js/loading.js
-   Sťahovanie modelov a úvodná obrazovka s pásikom.
+   Sťahovanie modelov a úvodná obrazovka s pásikom a hudbou (tú hrá audio.js).
    Klasický skript (globálny rozsah), poradie načítania určuje
    index.html. Texty pre hráča sú v assets/i18n/sk.js (T.*).
 
@@ -9,7 +9,7 @@
    ako bezstratový .webp. Každý súbor sa stiahne práve raz.
    ============================================================ */
 "use strict";
-var LOAD_SIZE = 14465108;    /* bajty, ktoré sa stiahnu pred hangárom; nové číslo napíše testovacia verzia do konzoly */
+var LOAD_SIZE = 15281944;    /* bajty, ktoré sa stiahnu pred hangárom; nové číslo napíše testovacia verzia do konzoly */
 var LOAD_STALL = 200;        /* desatiny sekundy bez jediného bajtu: spojenie je mŕtve, hrá sa s tým, čo prišlo */
 var loading = { got: 0, idle: 0, stop: new AbortController(), pictures: {} };
 loading.done = new Promise(function (ok) { loading.finish = ok; });
@@ -72,7 +72,7 @@ loading.timer = setInterval(function () {
 }, 100);
 function endLoading() {
   clearInterval(loading.timer);
-  if (TEST_BUILD && loading.got && loading.got !== LOAD_SIZE && window.console) console.warn("LOAD_SIZE má byť " + loading.got);
+  if (TEST_BUILD && testParam("stary") === null && loading.got !== LOAD_SIZE && window.console) console.warn("LOAD_SIZE má byť " + loading.got);
   loading.got = Math.max(loading.got, LOAD_SIZE); drawProgress();
   Object.keys(loading.pictures).forEach(function (k) {
     loading.pictures[k].then(URL.revokeObjectURL, function () {});
@@ -80,5 +80,5 @@ function endLoading() {
   var s = document.getElementById("splash");
   s.classList.add("gone");
   setTimeout(function () { s.remove(); }, 700);
-  loading.finish();
+  loading.over = true; loading.finish(); syncMusic();
 }

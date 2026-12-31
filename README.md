@@ -79,10 +79,10 @@ assets/
                             bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.webp
   models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.webp
   sounds/                   zvuky <názov>_<variant>.flac ; zoznam a hlasitosti sú v js/audio.js
-  music/                    hudba v hangári (slučka s presahom, dĺžka je v js/audio.js)
+  music/                    hudba k úvodnej obrazovke a do hangára (slučky s presahom, dĺžky sú v js/audio.js)
   models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.webp
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód s vlastnými licenciami)
-  img/                      obrázky
+  img/                      obrázky (loading = úvodná obrazovka)
 ```
 
 Skripty sú klasické (globálny rozsah, žiadne moduly ani build krok)
@@ -187,6 +187,6 @@ v `assets/vendor/`, ten má vlastné licencie:
 Pri výmene verzie vymeň aj licenčné súbory.
 
 Zvuky v `assets/sounds/` vznikli z textových opisov generátorom OpenAI,
-hudba v `assets/music/` je skladba „SL Night Shift“; oboje pripravila Adriana
-(ChatGPT). Platí pre ne CC BY-SA 4.0 v rozsahu práv, ktoré k výstupu umelej
+hudba v `assets/music/` sú skladby „SL Night Shift“ a „SL Going Up“; všetko aj
+s obrázkom `assets/img/loading.webp` pripravila Adriana (ChatGPT). Platí pre ne CC BY-SA 4.0 v rozsahu práv, ktoré k výstupu umelej
 inteligencie vznikajú.

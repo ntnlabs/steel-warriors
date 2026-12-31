@@ -170,6 +170,7 @@ addEventListener("resize", function () {
 camera.position.set(0, 12, -158);
 camera.setTarget(new B.Vector3(0, 4, -110));
 renderHangar();
+audio(); /* kde prehliadač dovolí zvuk bez kliknutia, hudba hrá hneď; inde ju spustí prvé kliknutie */
 (function initPhysics() {
   var btn = document.getElementById("launchBtn");
   /* na modely sa čaká, kým sa sťahujú (loading.js); čo nepríde, to hra postaví z kociek */

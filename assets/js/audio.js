@@ -53,37 +53,46 @@ function syncSndBtn() {
     : T.audio_zvuk_este_nebezi + (sndErr ? " (" + sndErr + ")" : "") +
       T.audio_klikni_rozbehne_sa_a_zapipa_na_test;
 }
-/* HUDBA V HANGÁRI: MUSIC_LOOP je presná dĺžka slučky v sekundách; mp3 má na
-   oboch koncoch pol sekundy navyše (koniec slučky pred začiatkom a začiatok za
-   koncom), aby na spoji nebola medzera. Mimo hangára dohasne. */
-var MUSIC_LOOP = 3275851 / 48000, MUSIC_GAIN = 0.12, musicOn = true, music = { buf: null, src: null, wait: false };
+/* HUDBA: kým je úvodná obrazovka, hrá loading.mp3, v hangári hangar.mp3,
+   v misii nič. loop je presná dĺžka slučky v sekundách; mp3 má na oboch
+   koncoch pol sekundy navyše (koniec slučky pred začiatkom a začiatok za
+   koncom), aby na spoji nebola medzera. rise = ako rýchlo skladba nabehne. */
+var MUSIC = {
+  loading: { loop: 50, rise: 0.1, data: loadFile("assets/music/loading.mp3" + MODEL_VER) },
+  hangar: { loop: 3275851 / 48000, rise: 0.7 }
+};
+var MUSIC_GAIN = 0.12, musicOn = true, music = { now: null, src: null, g: null };
+MUSIC.loading.data.catch(function () {}); /* chybu ohlási syncMusic */
 function syncMusic() {
   var on = musicOn && !sndMuted, b = document.getElementById("musicBtn");
   b.classList.toggle("rtx-on", on); b.setAttribute("aria-pressed", on);
-  on = on && !document.hidden && !document.getElementById("menu").classList.contains("hidden");
-  if (!AC || on === !!music.src) return;
-  if (!music.buf) {
-    if (music.wait) return;
-    music.wait = true;
-    fetch("assets/music/hangar.mp3" + MODEL_VER)
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+  var name = !on || document.hidden || document.getElementById("menu").classList.contains("hidden") ? null
+    : loading.over ? "hangar" : "loading";
+  if (!AC || AC.state !== "running" || name === music.now) return;
+  var m = MUSIC[name];
+  if (m && !m.buf) { /* predošlá skladba hrá, kým sa táto nestiahne */
+    if (m.wait) return;
+    m.wait = true;
+    (m.data || fetch("assets/music/" + name + ".mp3" + MODEL_VER).then(function (r) { if (!r.ok) throw new Error(r.status); return r; }))
+      .then(function (r) { return r.arrayBuffer(); })
       .then(function (data) { return AC.decodeAudioData(data); })
-      .then(function (buf) { music.buf = buf; syncMusic(); })
-      .catch(function (e) { music.wait = false; sndErr = T.audio_zvuk_3 + "hangar.mp3: " + (e && e.message || e); });
+      .then(function (buf) { m.buf = buf; syncMusic(); })
+      .catch(function (e) { m.wait = false; sndErr = T.audio_zvuk_3 + name + ".mp3: " + (e && e.message || e); });
     return;
   }
   var t = AC.currentTime;
-  if (on) {
-    var src = music.src = AC.createBufferSource();
-    src.buffer = music.buf; src.loop = true; src.loopStart = 0.25; src.loopEnd = 0.25 + MUSIC_LOOP;
-    music.g = AC.createGain(); music.g.gain.setValueAtTime(0, t); music.g.gain.linearRampToValueAtTime(MUSIC_GAIN, t + 2);
-    src.connect(music.g); music.g.connect(masterGain);
-    src.start(0, 0.5);
-  } else {
+  if (music.src) {
     music.g.gain.cancelScheduledValues(t);
     music.g.gain.setTargetAtTime(0, t, 0.4);
     music.src.stop(t + 2.5); music.src = null;
   }
+  music.now = name;
+  if (!m) return;
+  var src = music.src = AC.createBufferSource();
+  src.buffer = m.buf; src.loop = true; src.loopStart = 0.25; src.loopEnd = 0.25 + m.loop;
+  music.g = AC.createGain(); music.g.gain.value = 0; music.g.gain.setTargetAtTime(MUSIC_GAIN, t, m.rise);
+  src.connect(music.g); music.g.connect(masterGain);
+  src.start(0, 0.5);
 }
 document.addEventListener("visibilitychange", syncMusic);
 function audio() {
@@ -140,7 +149,7 @@ function audio() {
       } catch (e1) { sndErr = T.audio_reverb + (e1 && e1.message || e1); }
       loading.done.then(loadSounds); /* modely majú na sieti prednosť */
       syncMusic();
-      if (AC.addEventListener) AC.addEventListener("statechange", syncSndBtn);
+      if (AC.addEventListener) AC.addEventListener("statechange", function () { syncSndBtn(); syncMusic(); });
     } catch (e) {
       /* kontext alebo master reťazec nešiel vytvoriť: nechaj AC null,
          ďalšie gesto to skúsi znova, a dôvod ukáž na tlačidle ZVUK */

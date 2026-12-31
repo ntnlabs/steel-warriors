@@ -392,8 +392,8 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 }
 /* overlay konca / pauzy */
 .overlay{position:absolute;inset:0;background:rgba(4,6,3,.86);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
-/* úvodná obrazovka: dole pásik sťahovania */
-#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:clamp(20px,5vw,64px);background:radial-gradient(ellipse 90% 60% at 50% 108%,rgba(255,140,20,.28),rgba(255,140,20,0)),linear-gradient(#04060a,#0c1219);transition:opacity .6s}
+/* úvodná obrazovka: obrázok má dole tmu pre logo a pásik; na výšku ostane v zábere nastupujúci pilot */
+#splash{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:flex-end;gap:14px;padding:clamp(20px,5vw,64px);background:linear-gradient(rgba(4,6,10,0) 60%,rgba(4,6,10,.7)),#04060a url(../img/loading.webp) 67% 15%/cover;transition:opacity .6s}
 #splash.gone{opacity:0;pointer-events:none}
 #splash .logo{font-size:clamp(30px,6vw,64px);text-shadow:0 2px 0 #4a3200,0 0 26px #000}
 #splash .logo small{font-size:clamp(11px,1.4vw,16px);text-shadow:0 0 8px #000}
