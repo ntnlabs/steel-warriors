@@ -44,10 +44,10 @@ function onDeck(x, z) { return !!(G.decks && deckH(x, z) > -90); }
 /* Koľko z ôsmich bodov po obvode mecha je za hranou plošiny. */
 function deckEdges(x, z, rad) {
   if (!G.deckNear[deckKey(x, z)]) return 0;
-  var h = terrainH(x, z), up = onDeck(x, z), n = 0;
+  var h = terrainH(x, z), up = !!MAP.faults || onDeck(x, z), step = MAP.faults ? CLIFF_STEP : DECK_STEP, n = 0;
   for (var i = 0; i < 8; i++) {
     var px = x + Math.sin(i * Math.PI / 4) * rad, pz = z + Math.cos(i * Math.PI / 4) * rad;
-    if ((up || onDeck(px, pz)) && Math.abs(terrainH(px, pz) - h) > DECK_STEP) n++;
+    if ((up || onDeck(px, pz)) && Math.abs(terrainH(px, pz) - h) > step) n++;
   }
   return n;
 }
@@ -55,6 +55,7 @@ function deckEdges(x, z, rad) {
    Kto už cez hranu trčí (náraz ho posunul), smie len dovnútra. */
 function keepLevel(ox, oz, x, z, rad) {
   if (!G.decks || (!G.deckNear[deckKey(x, z)] && !G.deckNear[deckKey(ox, oz)])) return [x, z];
+  if (MAP.faults) return keepOnCliff(ox, oz, x, z, rad);
   var limit = deckEdges(ox, oz, rad);
   if (deckEdges(x, z, rad) <= limit && Math.abs(terrainH(x, z) - terrainH(ox, oz)) < DECK_STEP * 1.5) return [x, z];
   if (deckEdges(x, oz, rad) <= limit && Math.abs(terrainH(x, oz) - terrainH(ox, oz)) < DECK_STEP * 1.5) return [x, oz];
@@ -66,12 +67,12 @@ function keepLevel(ox, oz, x, z, rad) {
 var HOP_G = 18, HOP_UP = 3.5;
 /* ako ďaleko v smere (dx, dz) je to miesto; 0 = niet kam */
 function hopSpot(x, z, dx, dz, rad) {
-  var h = terrainH(x, z), edge = 0;
-  for (var s = 0.5; s <= 13; s += 0.5) {
+  var h = terrainH(x, z), edge = 0, bump = MAP.faults ? 1.5 : 0.5; /* prírodná hrana je hrboľatá a širšia */
+  for (var s = 0.5; s <= (MAP.faults ? 20 : 13); s += 0.5) {
     var px = x + dx * s, pz = z + dz * s, t = terrainH(px, pz);
-    if (Math.abs(px) > MAP.w / 2 - 14 || t > h + 0.5 || buildingBlock(px, pz, rad)) return 0;
-    if (t < h - DECK_STEP) edge = edge || s;
-    else if (edge || s > rad + 2) return 0;
+    if (Math.abs(px) > MAP.w / 2 - 14 || t > h + bump || buildingBlock(px, pz, rad)) return 0;
+    if (t < h - (MAP.faults ? 4 : DECK_STEP)) edge = edge || s;
+    else if (edge || s > rad + (MAP.faults ? 6 : 2)) return 0;
     if (edge && !deckEdges(px, pz, rad)) return s;
   }
   return 0;

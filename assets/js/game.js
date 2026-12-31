@@ -172,7 +172,7 @@ function startGameInner() {
         var dd = Math.hypot(cx - G.px, cz - G.pz);
         if (dd > bestDist) { bestDist = dd; bestPos = [cx, cz]; }
         var th = terrainH(cx, cz);
-        if (dd >= 310 && th >= 1.05 && th <= 34 && lakeQ(cx, cz) > 1.05
+        if (dd >= 310 && th >= 1.05 && th <= 34 && lakeQ(cx, cz) > 1.05 && !rough(cx, cz, 4)
             && !buildingBlock(cx, cz, 2.6)) { bestPos = [cx, cz]; placed = true; }
       }
     }
@@ -211,6 +211,15 @@ function startGameInner() {
   else if (mission.id === "minefield") spawnMinefield();
   else if (mission.id === "flags") spawnFlags();
   else if (mission.id === "dubai") spawnDubai();
+  else if (mission.id === "derby") spawnDerby();
+  else if (mission.id === "blackbox") {
+    /* dvaja pri skrinke, jeden nad druhým svahom, jeden medzi zlomami */
+    [[160, 215], [70, 285], [MAP.faults[1].at + 25, 135], [70, 10]].forEach(function (p) {
+      p = cellAt(freeCell(p[0], p[1]));
+      spawnEnemy(p[0], p[1], false); G.spawned++;
+    });
+    G.spawnQueue = mission.enemies - 4; G.spawnT = spawnDelay();
+  }
   else if (mission.id === "carnage") {
     /* ty v strede úzkeho koridoru, na oboch dlhších koncoch
        skupina 6 Locustov — všetci lovia teba */

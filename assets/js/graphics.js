@@ -786,6 +786,7 @@ function terrainH(x,z){
     var dp=Math.hypot(x-pk.x,z-pk.z);
     if(dp<pk.r)h+=(pk.r-dp)/pk.r*pk.h;
   });
+  if(m.faults)h+=faultRise(x,z);                        // zlomy naprieč mapou (cliffs.js)
   if(m.start){ var ds=Math.hypot(x-m.start[0],z-m.start[1]);
     if(ds<38){ var ts=Math.min(1,Math.max(0,(38-ds)/20));
       h=h*(1-ts)+(h*.1+1.65*.9)*ts; } }                 // rovina štartu
@@ -803,7 +804,7 @@ function terrainH(x,z){
       h=h*(1-t)+(m.city.flat!=null?m.city.flat:h*.08+1.35*.92)*t; } } // rovina mesta
   if(m.lake&&m.lake.river){ var bank=Math.min(1,(m.lake.rz+1.5-Math.abs(z-m.lake.z))/3.5);
     if(bank>0)h=h*(1-bank)-(2.2+(m.lake.deep?riverBed(z):0))*bank; } // koryto rieky medzi nábrežiami
-  return h;
+  return m.walls?h+wallRise(x,z):h;
 }
 /* Hladina jazera a brodenie: dno jazera je asi 6 m pod hladinou, takže
    nohy na dne by mech (aj kokpit skauta) ponorili celý. Mech preto brodí
@@ -947,7 +948,7 @@ function segmentTerrain(x1,z1,x2,z2){
   var dist=Math.hypot(x2-x1,z2-z1);
   if(dist<14)return false;
   var y1=terrainH(x1,z1)+4.5, y2=terrainH(x2,z2)+4.5;
-  var steps=Math.min(28,Math.max(4,Math.round(dist/7)));
+  var steps=MAP.walls?Math.ceil(dist/3.5):Math.min(28,Math.max(4,Math.round(dist/7))); // skalná stena je úzka
   for(var i=1;i<steps;i++){
     var t=i/steps;
     if(terrainH(x1+(x2-x1)*t,z1+(z2-z1)*t)>y1+(y2-y1)*t-0.4)return true;

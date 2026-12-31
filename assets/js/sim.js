@@ -1073,6 +1073,7 @@ function pickPatrol(e) {
     var x = clamp(e.homeX + Math.sin(a) * r, -MAP.w / 2 + 22, MAP.w / 2 - 22);
     var z = clamp(e.homeZ + Math.cos(a) * r, -MAP.d / 2 + 22, MAP.d / 2 - 22);
     if (terrainH(x, z) < 1.05 || terrainH(x, z) > 38 || buildingBlock(x, z, 2.2)) continue;
+    if (MAP.faults && !cliffClear(e.homeX, e.homeZ, x, z)) continue; /* hliadka ostáva na svojej strane zlomu */
     e.patrolX = x; e.patrolZ = z; e.patrolT = 24; return;
   }
   e.patrolX = e.homeX; e.patrolZ = e.homeZ; e.patrolT = 24;
@@ -1351,7 +1352,7 @@ function updateEnemies(dt) {
       * (e.pilotMul || 1);
     var dHead = clamp(dh, -turnRate * dt, turnRate * dt);
     e.heading += dHead;
-    if (G.decks && (!tracked || around) && Math.abs(dh) > 0.7) mv *= 0.25; /* v úzkych uliciach sa najprv otočí */
+    if (G.decks && (!MAP.faults || G.deckNear[deckKey(e.x, e.z)]) && (!tracked || around) && Math.abs(dh) > 0.7) mv *= 0.25; /* v úzkych uliciach sa najprv otočí */
     var efx = Math.sin(e.heading), efz = Math.cos(e.heading);
     var erx = Math.cos(e.heading), erz = -Math.sin(e.heading);
     moveOnGround(e, e.def, efx * mv + erx * strafe, efz * mv + erz * strafe, dt);
@@ -1524,6 +1525,8 @@ function updateCamera(dt) {
   desired.y += lift;
   /* kamera sa neponorí do terénu, vody ani budovy za mechom; k mechovi
      celému pod hladinou ide za ním */
+  for (var cc = 0; MAP.faults && cc < 7 && rough(desired.x, desired.z, 1.5) && terrainH(desired.x, desired.z) + 1.6 > desired.y; cc++)
+    desired = pivot.add(desired.subtract(pivot).scale(0.8)); /* stena za chrbtom: kamera príde bližšie, nevylezie na ňu */
   if (!!G.sunk !== !!camSunk) { camSunk = G.sunk; G.camSnap = true; }
   if (G.sunk) desired = deepCam(pivot, desired);
   else {

@@ -198,7 +198,7 @@ function guaranteedSpawnPoint(bearing) {
       var dist = Math.hypot(x - G.px, z - G.pz);
       if (dist < 310) continue;
       var th = terrainH(x, z);
-      if (th < 1.05 || th > 34) continue;
+      if (th < 1.05 || th > 34 || rough(x, z, 4)) continue;
       var score = Math.min(dist, 620) * 0.35
         + Math.min(lastSpawnDist(x, z), 360) * 0.8;
       if (bearing != null)
@@ -228,7 +228,7 @@ function shiftSpawnPoint(x, z) {
     var a = Math.random() * Math.PI * 2, d = 180 + Math.random() * 220;
     var nx = clamp(x + Math.sin(a) * d, -bx, bx);
     var nz = clamp(z + Math.cos(a) * d, -bz, bz);
-    if (terrainH(nx, nz) < 1.05 || terrainH(nx, nz) > 34 || buildingBlock(nx, nz, 2.4)) continue;
+    if (terrainH(nx, nz) < 1.05 || terrainH(nx, nz) > 34 || buildingBlock(nx, nz, 2.4) || rough(nx, nz, 4)) continue;
     var pd = Math.hypot(nx - G.px, nz - G.pz), ld = lastSpawnDist(nx, nz);
     if (pd < 310) continue; /* garancia platí aj pre posunutý bod */
     var score = Math.min(pd, 520) + Math.min(ld, 360);
@@ -247,7 +247,7 @@ function findSpawnPoint(bearingOff, spread, absBearing) {
     var x = clamp(G.px + Math.sin(b) * d, -bx, bx);
     var z = clamp(G.pz + Math.cos(b) * d, -bz, bz);
     var dist = Math.hypot(x - G.px, z - G.pz);
-    if (terrainH(x, z) < 1.05 || terrainH(x, z) > 34 || buildingBlock(x, z, 2.4)) continue;
+    if (terrainH(x, z) < 1.05 || terrainH(x, z) > 34 || buildingBlock(x, z, 2.4) || rough(x, z, 4)) continue;
     var nearEnemy = G.enemies.some(function (e) {
       return Math.hypot(e.x - x, e.z - z) < 20;
     });

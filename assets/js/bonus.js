@@ -60,7 +60,7 @@ function placeBonuses() {
     var s = spots[Math.floor(Math.random() * spots.length)], a = Math.random() * 6.3, r = s[2] + Math.random() * (s[3] - s[2]);
     var x = s[0] + Math.sin(a) * r, z = s[1] + Math.cos(a) * r, h = terrainH(x, z);
     if (city && city.narrow && !inCity(x, z, -10)) continue;
-    if (Math.abs(x) > MAP.w / 2 - 30 || Math.abs(z) > MAP.d / 2 - 30 || h < 1.1 || h > 20) continue;
+    if (Math.abs(x) > MAP.w / 2 - 30 || Math.abs(z) > MAP.d / 2 - 30 || h < 1.1 || h > (MAP.treeLine || 20) || rough(x, z, 5)) continue;
     if (!dryStreet(x, z) || routeDist(x, z) < 12 || buildingBlock(x, z, 3)) continue;
     if (Math.hypot(x - MAP.start[0], z - MAP.start[1]) < 90) continue;
     if (G.bonuses.some(function (b) { return Math.hypot(b.x - x, b.z - z) < 110; })) continue;

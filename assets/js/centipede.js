@@ -69,6 +69,12 @@ function enemyHeadTo(e, tx, tz) {
         : G.decks ? deckWay(e, tx, tz) : nextCrossing(e, tx - e.x, tz - e.z);
     }
     tx = e.way[0]; tz = e.way[1];
+  } else if (MAP.faults) {
+    if (!e.way || G.elapsed > e.wayT || Math.hypot(e.way[0] - e.x, e.way[1] - e.z) < 3) {
+      e.wayT = G.elapsed + 0.5;
+      e.way = cliffClear(e.x, e.z, tx, tz) ? [tx, tz] : cliffWay(e, tx, tz);
+    }
+    tx = e.way[0]; tz = e.way[1];
   }
   return Math.atan2(tx - e.x, tz - e.z);
 }

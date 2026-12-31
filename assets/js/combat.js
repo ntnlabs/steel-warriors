@@ -575,7 +575,7 @@ function projectileHit(p) {
     hit = true;
     if (p.fromEnemy) sndNearImpact(pp, wKey);
     if (pArmed) {
-      var low = ph - pp.y > 1.5 && onDeck(pp.x, pp.z); /* do boku plošiny, nie na jej vrch */
+      var low = ph - pp.y > 1.5 && (onDeck(pp.x, pp.z) || rough(pp.x, pp.z, 2)); /* do boku plošiny či steny, nie na jej vrch */
       explodeFx(pp.x, low ? pp.y : ph + .4, pp.z, p.kind === "missile" ? .8 : .6, false);
       addCrater(pp.x, pp.z, p.kind === "missile" ? 2.4 : 1.6);
       if (!p.fromEnemy) {
@@ -1430,9 +1430,14 @@ function makeBeacon(x, z, hex) {
   return m;
 }
 function setupSpecial() {
-  G.special = { phase: 0, x: 255, z: 285,
+  G.special = { phase: 0, x: MAP.box[0], z: MAP.box[1],
     homeX: MAP.start[0], homeZ: MAP.start[1], objT: 0 };
   G.special.beacon = makeBeacon(G.special.x, G.special.z);
+  if (!propModelsReady) return;
+  var at = node(worldRoot, "wreckAt", MAP.box[0] - 4, terrainH(MAP.box[0] - 4, MAP.box[1]), MAP.box[1]); /* vrak so záznamom */
+  at.rotation.y = 0.7;
+  hangProp("wreck", at, "", {}).forEach(function (m) { shadows.addShadowCaster(m); });
+  G.rocks.push({ x: at.position.x, z: at.position.z, r: 2.4 });
 }
 function updateSpecial(dt) {
   var sp = G && G.special;
@@ -1443,8 +1448,9 @@ function updateSpecial(dt) {
   if (G.mission.id === "minefield") { updateMinefield(); return; }
   if (sp.flags) { updateFlags(dt); return; }
   if (G.mission.id === "dubai") { updateDubai(dt); return; }
+  if (G.mission.id === "derby") { updateDerby(dt); return; }
   var tx = sp.phase ? sp.homeX : sp.x, tz = sp.phase ? sp.homeZ : sp.z;
-  if (Math.hypot(tx - G.px, tz - G.pz) > 28) return;
+  if (Math.hypot(tx - G.px, tz - G.pz) > (sp.phase ? 28 : 11)) return;
   if (sp.phase === 0) {
     sp.phase = 1;
     addScore(150);
@@ -1470,7 +1476,7 @@ function updateSpecial(dt) {
 }
 function checkWin() {
   var m = G.mission;
-  if (m.id === "free" || m.id === "centipede" || m.id === "flags" || m.id === "dubai" || G.over) return; /* nestačí všetko zničiť */
+  if (m.id === "free" || m.id === "centipede" || m.id === "flags" || m.id === "dubai" || m.id === "derby" || G.over) return; /* nestačí všetko zničiť */
   if (m.id === "minefield") {
     if (G.bldDestroyed) { G.loseReason = "house"; gameOver(false); }
     return;
@@ -1587,6 +1593,7 @@ function gameOver(won) {
     (won && G.mission.id === "convoy"
         ? T.combat_konvoj_je_v_mestecku + G.convoyAlive + T.combat_4_vozidiel_dovezenych +
           G.convoyAlive * 100 + T.combat_bodov_zaloha_pri_ceste_to_skusala_nevyslo_jej_to
+      : won && G.mission.id === "derby" ? T.combat_derby_koniec + G.special.houses + T.combat_derby_rekord + DRIVER.derby + "</b>."
       : won ? wonText(G.hp / G.hpMax)
       : G.loseReason === "city"
         ? T.combat_nova_bana_padla_z_mesta_stoji_uz_len + (G.cityTotal - G.cityLost) +

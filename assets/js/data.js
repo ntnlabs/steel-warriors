@@ -436,19 +436,16 @@ var MAPS={
    route:[[-60,-552],[-39,-282],[21,-66],[45,168],[-18,387],[0,543]],
    forests:[[-192,-357,117],[189,-222,123],[-177,42,129],[198,294,120],[-213,438,105],[144,-477,99]],
    farms:[[-138,-126],[156,81]],forest:1.85},
- blackbox:{name:T.data_lesy_pri_vraku,w:900,d:900,start:[-300,-360],heading:0.6,
-   lake:{x:-240,z:60,rx:120,rz:95},city:{x:300,z:-270,cols:5,rows:4},
-   peak:{x:-320,z:320,r:140,h:30},desert:null,
-   ridges:[{x1:-420,z1:-120,x2:-60,z2:420,h:26,w:100}],
-   /* hustý les všade — aj okolo vraku a pozdĺž cesty k nemu, nech sa
-      skrinka v tme hľadá ťažko; clear = malá čistinka priamo pri nej */
-   forests:[[-180,-180,125],[60,-60,135],[210,120,120],[-60,270,115],[330,300,95],[-330,-300,95],[120,-300,105],
-            [255,285,115],[120,210,110],[300,150,105],[-300,150,105],[180,-180,110],[-90,-330,95]],
-   /* veľa domov: mestečko 5×4, dedina okolo vraku a domy pozdĺž trasy */
-   farms:[[255,285],[205,248],[302,338],[212,332],[332,242],[168,298],
-          [-225,-242],[-108,-212],[-42,-78],[72,-18],[132,102],[192,192],
-          [-332,-178],[-120,240],[-58,152],[2,302],[88,338],[332,58],[238,-92],[28,-302],[-152,-332]],
-   forest:2.4,treeCap:720,treeCapMobile:520,clear:[255,285,8]},
+ /* dva zlomy naprieč (cliffs.js): hore sa dá raz vpravo, raz vľavo, dole hocikde; faults = {z, o koľko
+    je sever vyššie, kde sa dá vyjsť}, walls = skalné steny. Skrinka (box) leží na poli za stenou v tvare C */
+ blackbox:{name:T.data_lesy_pri_vraku,w:660,d:780,start:[-190,-330],heading:0.55,
+   lake:{x:25,z:-262,rx:70,rz:42},city:null,peak:null,desert:null,snowLine:99,rockLine:48,treeLine:44,ridges:[],
+   faults:[{z:-120,up:9,pass:170},{z:80,up:9,pass:-170}],
+   walls:[[[18,-72],[2,-28],[10,14],[28,34]],[[-62,150],[-44,190],[-52,232]],wallArc(105,235,33,Math.PI/2,0.52)],
+   box:[105,235],
+   forests:[[-120,-240,95],[190,-230,90],[-60,-60,80],[110,-20,85],[-190,20,85],[-110,190,80],[200,150,80],[10,270,85]],
+   farms:[[-95,-190],[130,-190],[215,-300],[75,-60],[-75,20],[-215,-40],[150,60],[-215,170],[-20,130],[215,235]],
+   forest:2.4,treeCap:620,treeCapMobile:420,clear:[105,235,24]},
  carnage:{name:T.data_uzky_koridor,w:420,d:1260,start:[0,0],heading:0,
    lake:{x:-130,z:200,rx:55,rz:80},city:null,peak:null,
    desert:{x:0,z:0,hw:210,hd:630},hot:true,
@@ -475,6 +472,10 @@ var MAPS={
  dubai:{name:T.data_dubaj_mapa,w:330,d:500,start:[0,-228],heading:0,plan:DUBAI_PLAN,
    lake:{x:0,z:0,rx:165,rz:30,river:true,deep:8.8},city:{x:0,z:0,cols:10,rows:17,narrow:true,flat:1.3},peak:null,
    desert:{x:0,z:0,hw:165,hd:250},hot:true,snowLine:99,rockLine:17,ridges:[],forests:[],farms:[],trees:22,bonuses:2},
+ /* mesto na zbúranie: ulice do štvorca, okolo voľno, aby posily prišli zo všetkých strán */
+ derby:{name:T.data_derby_mapa,w:560,d:560,start:[0,-146],heading:0,
+   lake:null,city:{x:0,z:0,cols:10,rows:10,narrow:true},peak:null,desert:null,snowLine:99,rockLine:17,
+   ridges:[],forests:[[-215,-60,55],[215,60,55],[-60,215,55],[90,-215,55]],farms:[],forest:1.8,treeCap:420,bonuses:3},
  free:{name:T.data_velke_udolie,w:1080,d:1080,start:[0,-450],heading:0,
    lake:{x:-323,z:-300,rx:147,rz:123},city:{x:293,z:293,cols:4,rows:4},
    peak:{x:-360,z:360,r:165,h:34},desert:{x:360,z:-360,hw:210,hd:210},ridges:[],
@@ -524,6 +525,7 @@ var MISSIONS=[
  {id:"minefield",name:T.data_minove_pole,icon:"✹",enemies:0,desc:T.data_minove_pole_popis,obj:function(g){return T.data_koniec_mesta+Math.max(0,Math.round(cityEnd()-g.pz))+" m"}},
  {id:"flags",name:T.data_flags,icon:"⚐",enemies:9,desc:T.data_flags_popis,obj:function(g){return flagsText()+" · "+T.data_mechy+g.kills}},
  {id:"dubai",name:T.data_dubaj,icon:"◭",enemies:7,startHour:22,desc:T.data_dubaj_popis,obj:function(g){var sp=g.special||{};return (sp.phase?T.data_dubaj_spat:T.data_dubaj_jadro)+Math.round(Math.hypot((sp.phase?sp.homeX:sp.x||0)-g.px,(sp.phase?sp.homeZ:sp.z||0)-g.pz))+" m"}},
+ {id:"derby",name:T.data_derby,icon:"✺",enemies:0,desc:T.data_derby_popis,obj:function(){return derbyText()}},
  {id:"blackbox",name:T.data_cierna_skrinka,icon:"✦",enemies:5,special:true,startHour:22.5,desc:T.data_specialna_misia_v_lesoch_na_severovychode_lezi_vrak,obj:function(g){var sp=g.special||{};var tx=sp.phase?sp.homeX:sp.x,tz=sp.phase?sp.homeZ:sp.z;var d=Math.round(Math.hypot((tx||0)-g.px,(tz||0)-g.pz));return sp.phase>=2?T.data_skrinka_doma:sp.phase?T.data_navrat_so_skrinkou+d+" m":T.data_cierna_skrinka_2+d+" m"}},
  {id:"carnage",name:T.data_carnage,icon:"☠",enemies:12,special:true,startHour:22.5,desc:T.data_specialna_misia_uzky_koridor_a_ty_presne_v_strede_na,obj:function(g){return T.data_raptory+g.kills+" / 12"}},
  {id:"duel",name:T.data_duel_1_1,icon:"⚔",enemies:1,duel:true,desc:T.data_jeden_proti_jednemu_vyber_si_mapu_protivnikoveho_mec,obj:function(g){return T.data_duel_1_1_2+(g.duelName||T.data_protivnik)+" · "+(g.duelDiffName||"")+(g.kills?T.data_dole:"")}},
