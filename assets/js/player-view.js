@@ -658,17 +658,10 @@ function setBeams(refs, on) {
    takže kužeľ nededí kývanie panvy pri chôdzi, sklon trupu ani svah.
    Ležiaci mech má lampy pevné v modeli.
    Rozbitá lampa visí nakrivo — vidíš ju aj bez HUD. */
-/* o koľko sa lampa na panve otáča s nohami do strany (úkrok) */
-function hipsYaw(refs, lamp) {
-  return lamp && lamp.hips && refs.gait ? refs.gait.yaw : 0;
-}
 /* Mech s kabínou v trupe má stred lámp priamo v kabíne: svetlo preto
    vychádza až pred nosom, inak by oslepilo palubovku aj vlastný trup. */
 function spotOut(sp, refs) {
   if (refs && refs.fixedCab) sp.position.addInPlace(sp.direction.scale(1.5));
-}
-function goYaw(refs) {
-  return refs && refs.lamps ? hipsYaw(refs, refs.lamps[0]) : 0;
 }
 /* o koľko je track lampa natočená voči veži, keď má svietiť do svetového
    smeru want. Točí sa najviac 3 rad/s a len po medze trackTo: za nimi jej
@@ -692,7 +685,7 @@ function stabilizeLamps(refs, aimPitch, track) {
     var tracking = l.role === "track" && track;
     var pitch = tracking ? track.pitch : (aimPitch || 0) * (l.aimFollow || 0) - (l.tilt || 0);
     var yaw = tracking ? torsoYaw + track.yawLocal
-      : l.role === "go" ? legYaw + hipsYaw(refs, l) + (l.yawOff || 0) : torsoYaw;
+      : l.role === "go" ? legYaw + (l.yawOff || 0) : torsoYaw;
     if (l.hips && !invHips) invHips = B.Matrix.Invert(refs.pelvis.computeWorldMatrix(true));
     var d = lying ? B.Axis.Z : worldDir(l.hips ? invHips : inv, new B.Vector3(
       Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)));
@@ -869,8 +862,8 @@ function updateLights() {
     sp.intensity = power * (0.3 + 0.7 * night) * flick * Math.pow(grp.frac, 0.7);
   }
   var goPower = playerRefs && playerRefs.lampLayout.goPower || 1;
-  aimSpot(playerSpotGo, "go", fan ? 2400 : 1700 * goPower, G.heading + goYaw(playerRefs), fan ? -1 : 0);
-  if (fan) aimSpot(playerSpotTrack, "go", 2400, G.heading + goYaw(playerRefs), 1);
+  aimSpot(playerSpotGo, "go", fan ? 2400 : 1700 * goPower, G.heading, fan ? -1 : 0);
+  if (fan) aimSpot(playerSpotTrack, "go", 2400, G.heading, 1);
   aimSpot(playerSpotAim, "aim", 9750, G.heading - G.torso);
   /* nepriatelia: kužele všetkým svietiacim, skutočné svetlo len
      dvom najbližším; mech s rozbitými lampami nesvieti vôbec */
@@ -922,7 +915,7 @@ function updateLights() {
     if (!grp) { sp.intensity = 0; return; }
     var pos = lampWorldPos(e.refs, grp.role);
     if (pos) sp.position.copyFrom(pos);
-    var eYaw = grp.role === "go" ? e.heading + goYaw(e.refs)
+    var eYaw = grp.role === "go" ? e.heading
       : grp.role === "track" ? eyaw + (e.refs.trackYaw || 0) : eyaw;
     var eBeamPitch = (e._aimPitch || 0) * grp.aimFollow - grp.tilt;
     sp.direction.set(Math.sin(eYaw) * Math.cos(eBeamPitch),
