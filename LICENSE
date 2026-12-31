@@ -4,6 +4,8 @@ Copyright (c) 2026 NTN
 
 This work is licensed under the Creative Commons
 Attribution-ShareAlike 4.0 International License.
+This does not apply to third-party code in assets/vendor/,
+which keeps its own licenses (see the files there).
 
 You are free to:
   Share - copy and redistribute the material in any medium or format

@@ -11,6 +11,25 @@ var pendingBooms = [];  /* reťazové výbuchy sudov s oneskorením */
 var pendingWeaponBooms = []; /* zbrane na zničenej časti vybuchujú postupne */
 var debrisBodies = [];  /* fyzikálne trosky s TTL */
 
+/* vlastný materiál ohnivej gule či tlakovej vlny */
+function boomMat(name, col, alpha) { return quietMats(function () {
+  var m = new B.StandardMaterial(name, scene);
+  m.emissiveColor = col; m.diffuseColor = new B.Color3(0, 0, 0);
+  m.alpha = alpha; m.disableLighting = true; m.backFaceCulling = false; m._own = true;
+  return m;
+}); }
+/* Úlomky výbuchov majú vlastné shadery. Od každého druhu je na mape od začiatku
+   jeden skrytý, nech sa preložia pri načítaní misie, nie pri prvom výbuchu. */
+function warmDebris() {
+  var seat = node(worldRoot, "warmDebris", 0, 0, 0), bits = [B.MeshBuilder.CreateBox("wpnShard", { size: 0.1 }, scene)];
+  bits[0].material = MECH.gunmetal;
+  if (propModelsReady) {
+    bits.push(propChunk("crate", 0.1, 0.1, 0.1));
+    hangProp("shard_01", seat, BOOMS.barrelBoom.dye).forEach(function (m) { shadows.addShadowCaster(m); });
+  }
+  bits.forEach(function (m) { m.parent = seat; reg(m, true, true, false); });
+  seat.setEnabled(false);
+}
 function addEffect(mesh, kind, life, vel, spin) {
   effects.push({ mesh: mesh, kind: kind, ttl: life, life: life, vel: vel || null, spin: spin || null });
 }
@@ -83,9 +102,9 @@ function updateEffects(dt) {
   var now = performance.now();
   for (var b = pendingBooms.length - 1; b >= 0; b--) {
     if (now >= pendingBooms[b].at) {
-      var prop = pendingBooms[b].prop;
-      pendingBooms.splice(b, 1);
-      if (props.indexOf(prop) >= 0) explode(prop);
+      var next = pendingBooms.splice(b, 1)[0];
+      if (next.run) next.run();
+      else if (props.indexOf(next.prop) >= 0) explode(next.prop, next.by);
     }
   }
   for (var wb = pendingWeaponBooms.length - 1; wb >= 0; wb--) {
@@ -116,19 +135,21 @@ function fractureProp(prop, dir, power) {
   var pos = prop.mesh.getAbsolutePosition().clone();
   var bb = prop.mesh.getBoundingInfo().boundingBox;
   var size = bb.maximumWorld.subtract(bb.minimumWorld);
-  var chunks = prop.kind === "crate" ? 6 : 5;
-  var mat = prop.mesh.material;
+  var planks = propModelsReady && prop.kind === "crate"; /* debna sa rozletí na dosky */
+  var chunks = planks ? 10 : prop.kind === "crate" ? 6 : 5;
   for (var i = 0; i < chunks; i++) {
     var cw = Math.max(0.22, size.x * (0.3 + Math.random() * 0.35));
     var ch = Math.max(0.16, size.y * (0.25 + Math.random() * 0.4));
     var cd = Math.max(0.22, size.z * (0.3 + Math.random() * 0.35));
-    var chunk = B.MeshBuilder.CreateBox("chunk", { width: cw, height: ch, depth: cd }, scene);
+    if (planks) { cw = 0.6 + Math.random() * 0.6; ch = 0.07; cd = 0.15 + Math.random() * 0.1; }
+    var chunk = propModelsReady ? propChunk(prop.kind, cw, ch, cd)
+      : B.MeshBuilder.CreateBox("chunk", { width: cw, height: ch, depth: cd }, scene);
     chunk.position.set(
       pos.x + (Math.random() - 0.5) * size.x * 0.6,
       pos.y + (Math.random() - 0.5) * size.y * 0.6,
       pos.z + (Math.random() - 0.5) * size.z * 0.6);
     chunk.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-    chunk.material = mat;
+    if (!propModelsReady) chunk.material = prop.mesh.material;
     reg(chunk, true, true, false);
     var vel = new B.Vector3(
       dir.x * power * (0.5 + Math.random() * 0.7) + (Math.random() - 0.5) * 2.4,
@@ -181,7 +202,7 @@ function makeEmitter(anchor, fire) {
   ps.minEmitBox = new B.Vector3(-0.22, -0.1, -0.22);
   ps.maxEmitBox = new B.Vector3(0.22, 0.15, 0.22);
   if (fire) {
-    ps.color1 = new B.Color4(1, 0.62, 0.18, 0.9);
+    ps.color1 = new B.Color4(1, 0.62, 0.18, 0.9); /* krytie riadi hazeFires */
     ps.color2 = new B.Color4(0.95, 0.3, 0.06, 0.85);
     ps.colorDead = new B.Color4(0.3, 0.08, 0.02, 0);
     ps.minSize = 0.45; ps.maxSize = 1.05;
@@ -202,6 +223,7 @@ function makeEmitter(anchor, fire) {
     ps.minEmitPower = 0.7; ps.maxEmitPower = 1.5;
     ps.gravity = new B.Vector3(0, 0.75, 0);
     ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD;
+    ps.applyFog = true;
   }
   ps.emitRate = 0;
   ps.start();
@@ -295,7 +317,7 @@ function groundSlam(ref) {
   });
   var distPlayer = B.Vector3.Distance(playerPosVec(), pos);
   shake = Math.min(0.5, shake + Math.max(0.05, 0.34 - distPlayer * 0.011));
-  sndGroundSlam(pos, ref.def && ref.def.tons);
+  sndWreck("slam", pos, ref.def && ref.def.tons || 55);
 }
 function updateFall(ref, dt) {
   var f = ref.fall, refs = ref.refs;
@@ -322,10 +344,14 @@ function updateFall(ref, dt) {
   refs.pivot.position.x = ref.x + f.dir.x * roll * 0.85 * ref.def.scale;
   refs.pivot.position.z = ref.z + f.dir.z * roll * 0.85 * ref.def.scale;
   /* končatiny sa lámu pod váhou — žiadna socha, žiadne vstávanie */
-  refs.torso.rotation.y = 0.16 * e * (f.dir.x >= 0 ? 1 : -1);
-  refs.torso.rotation.x = refs.hunch + 0.4 * e;
-  refs.head.rotation.x = 0.52 * e;
-  refs.head.rotation.z = 0.38 * e * (f.dir.x >= 0 ? -1 : 1);
+  /* pád z úkroku: panva sa počas pádu dotočí pod trup */
+  refs.pelvis.rotation.y = (refs.gait ? refs.gait.yaw : 0) * (1 - e);
+  refs.torso.rotation.y = 0.16 * e * (f.dir.x >= 0 ? 1 : -1) - refs.pelvis.rotation.y;
+  var lean = refs.gait && refs.gait.leanX != null ? 1 - e : 0; /* náklon z behu dobehne počas pádu */
+  refs.torso.rotation.x = refs.hunch + 0.4 * e + (lean && lean * refs.gait.leanX);
+  if (lean) refs.torso.rotation.z = lean * refs.gait.leanZ;
+  if (!refs.fixedCab) refs.head.rotation.x = 0.52 * e;
+  if (!refs.fixedCab) refs.head.rotation.z = 0.38 * e * (f.dir.x >= 0 ? -1 : 1);
   refs.armL.shoulder.rotation.x = refs.armL.baseShoulderX + 0.9 * e;
   refs.armR.shoulder.rotation.x = refs.armR.baseShoulderX + 0.62 * e;
   refs.armL.shoulder.rotation.z = 0.05 + 0.55 * e;
@@ -333,8 +359,8 @@ function updateFall(ref, dt) {
   var badLeg = ref.fallCause === "legL" ? refs.legL : ref.fallCause === "legR" ? refs.legR : null;
   [refs.legL, refs.legR].forEach(function (leg) {
     var crumple = leg === badLeg ? 1 : 0.62;
-    leg.hip.rotation.x = refs.baseHip - 0.42 * crumple * e;
-    leg.knee.rotation.x = refs.baseKnee + 0.95 * crumple * e;
+    leg.hip.rotation.x = refs.baseHip - refs.kneeDir * 0.42 * crumple * e;
+    leg.knee.rotation.x = refs.baseKnee + refs.kneeDir * 0.95 * crumple * e;
     leg.foot.rotation.x = -leg.hip.rotation.x - leg.knee.rotation.x + 0.02;
   });
   refs.pelvis.position.y = refs.pelvisY - 0.28 * e;
@@ -351,11 +377,8 @@ function explodeWeapon(ref, mount, dir) {
   ws.node.setEnabled(false);
   /* ohnivá guľa + jadro + tlaková vlna, ako pri sude, len menšie */
   function ball(diam, col, alpha, life) {
-    var m = new B.StandardMaterial("wpnBoomMat", scene);
-    m.emissiveColor = col; m.diffuseColor = new B.Color3(0, 0, 0);
-    m.alpha = alpha; m.disableLighting = true; m.backFaceCulling = false; m._own = true;
     var mesh = B.MeshBuilder.CreateSphere("wpnBoom", { diameter: diam, segments: 16 }, scene);
-    mesh.position.copyFrom(pos); mesh.material = m; mesh.isPickable = false;
+    mesh.position.copyFrom(pos); mesh.material = boomMat("wpnBoomMat", col, alpha); mesh.isPickable = false;
     addEffect(mesh, life > 0.45 ? "shock" : "fireball", life);
   }
   ball(1.25 * big, new B.Color3(1, 0.5, 0.14), 0.78, 0.42);
@@ -430,45 +453,54 @@ function cookOffPartWeapons(ref, part, dir) {
   });
 }
 /* ---------- výbuch suda: tlaková vlna, oheň, trosky, reťaz ---------- */
-function explode(prop) {
-  var pos = prop.mesh.getAbsolutePosition().clone();
+/* VÝBUŠNÉ SUDY. size = veľkosť efektov; mech dostane dmg + 4 pri sude,
+   lineárne k 4 na okraji r, potom nič — ty aj nepriateľ rovnako. push =
+   dosah na debny a ďalšie sudy (reťaz). Žltý sud navyše búra domy
+   (house HP pri stene, na dosah r nič) a kladie stromy. dye = lak suda. */
+var BOOMS = {
+  barrelBoom: { size: 1, r: 13, dmg: 42, push: 11, snd: 20, dye: "#b03222" },
+  barrelMega: { size: 2.5, r: 30, dmg: 150, push: 27, snd: 115, house: 210, dye: "#e0a80e" }
+};
+/* by = nepriateľ, ktorý sud odpálil: body, straty aj domy idú na neho */
+function explode(prop, by) {
+  var pos = prop.mesh.getAbsolutePosition().clone(), how = BOOMS[prop.kind], big = how.size;
   /* ohnivá guľa + tlaková vlna + dymový stĺp */
-  var fbMat = new B.StandardMaterial("fireballMat", scene);
-  fbMat.emissiveColor = new B.Color3(1, 0.5, 0.14); fbMat.diffuseColor = new B.Color3(0, 0, 0);
-  fbMat.alpha = 0.75; fbMat.disableLighting = true; fbMat.backFaceCulling = false; fbMat._own = true;
-  var fb = B.MeshBuilder.CreateSphere("fireball", { diameter: 2.3, segments: 16 }, scene);
-  fb.position.copyFrom(pos); fb.position.y += 0.4; fb.material = fbMat; fb.isPickable = false;
-  addEffect(fb, "fireball", 0.55);
-  var fb2 = B.MeshBuilder.CreateSphere("fireballCore", { diameter: 1.3, segments: 14 }, scene);
+  var fb = B.MeshBuilder.CreateSphere("fireball", { diameter: 2.3 * big, segments: 16 }, scene);
+  fb.position.copyFrom(pos); fb.position.y += 0.4; fb.material = boomMat("fireballMat", new B.Color3(1, 0.5, 0.14), 0.75); fb.isPickable = false;
+  addEffect(fb, "fireball", 0.3 + 0.25 * big);
+  var fb2 = B.MeshBuilder.CreateSphere("fireballCore", { diameter: 1.3 * big, segments: 14 }, scene);
   fb2.position.copyFrom(pos); fb2.position.y += 0.4;
-  var fb2Mat = fbMat.clone("fireballCoreMat");
-  fb2Mat.emissiveColor = new B.Color3(1, 0.82, 0.45); fb2Mat._own = true;
-  fb2.material = fb2Mat; fb2.isPickable = false;
-  addEffect(fb2, "fireball", 0.4);
-  var swMat = new B.StandardMaterial("shockMat", scene);
-  swMat.emissiveColor = new B.Color3(1, 0.72, 0.42); swMat.diffuseColor = new B.Color3(0, 0, 0);
-  swMat.alpha = 0.34; swMat.disableLighting = true; swMat.backFaceCulling = false; swMat._own = true;
-  var sw = B.MeshBuilder.CreateSphere("shockwave", { diameter: 2, segments: 20 }, scene);
+  fb2.material = boomMat("fireballCoreMat", new B.Color3(1, 0.82, 0.45), 0.75); fb2.isPickable = false;
+  addEffect(fb2, "fireball", 0.2 + 0.2 * big);
+  var sw = B.MeshBuilder.CreateSphere("shockwave", { diameter: 2 * big, segments: 20 }, scene);
   sw.position.copyFrom(pos); sw.position.y = Math.max(0.5, pos.y);
-  sw.material = swMat; sw.isPickable = false;
-  addEffect(sw, "shock", 0.5);
-  var scorchMat = new B.StandardMaterial("scorchMat", scene);
-  scorchMat.diffuseColor = new B.Color3(0.05, 0.04, 0.03); scorchMat.alpha = 0.5;
-  scorchMat.disableLighting = true; scorchMat._own = true;
-  var scorch = makeGroundDisc(pos.x, pos.z, 2.7, scorchMat);
+  sw.material = boomMat("shockMat", new B.Color3(1, 0.72, 0.42), 0.34); sw.isPickable = false;
+  addEffect(sw, "shock", 0.3 + 0.2 * big);
+  var scorchMat = quietMats(function () {
+    var m = new B.StandardMaterial("scorchMat", scene);
+    m.diffuseColor = new B.Color3(0.05, 0.04, 0.03); m.alpha = 0.5;
+    m.disableLighting = true; m._own = true;
+    return m;
+  });
+  var scorch = makeGroundDisc(pos.x, pos.z, 2.7 * big, scorchMat);
   scorch.isPickable = false;
   addEffect(scorch, "scorch", 26);
-  burst(pos, 90, new B.Color4(1, 0.72, 0.3, 1), new B.Color4(1, 0.34, 0.08, 1), 8, 1.3, 0.75, -2);
-  burst(pos, 55, new B.Color4(0.34, 0.29, 0.24, 0.72), new B.Color4(0.15, 0.12, 0.1, 0.65), 4.2, 2.4, 2.1, 1.7, "standard");
+  burst(pos, 90 * big, new B.Color4(1, 0.72, 0.3, 1), new B.Color4(1, 0.34, 0.08, 1), 8 * big, 1.3 * big, 0.75 * Math.sqrt(big), -2);
+  burst(pos, 55 * big, new B.Color4(0.34, 0.29, 0.24, 0.72), new B.Color4(0.15, 0.12, 0.1, 0.65), 4.2 * big, 2.4 * big, 2.1 * Math.sqrt(big), 1.7, "standard");
   /* kovové úlomky suda */
-  for (var i = 0; i < 7; i++) {
-    var shard = B.MeshBuilder.CreateBox("shard", { width: 0.42, height: 0.55, depth: 0.05 }, scene);
+  for (var i = 0; i < 7 * big; i++) {
+    var shard = B.MeshBuilder.CreateBox("shard", propModelsReady
+      ? { width: 0.6, height: 0.5, depth: 0.25 } : { width: 0.42, height: 0.55, depth: 0.05 }, scene);
     shard.position.copyFrom(pos);
     shard.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
-    shard.material = MAT.barrelRed;
+    shard.material = how.house ? MAT.barrelYellow : MAT.barrelRed;
+    if (propModelsReady) { /* kváder je len teleso pre fyziku */
+      shard.isVisible = false;
+      hangProp("shard_0" + (1 + i % 3), shard, how.dye).forEach(function (m) { shadows.addShadowCaster(m); });
+    }
     reg(shard, true, true, false);
-    var ang = Math.random() * Math.PI * 2, spd = 3.5 + Math.random() * 4;
-    var vel = new B.Vector3(Math.cos(ang) * spd, 2.6 + Math.random() * 2.6, Math.sin(ang) * spd);
+    var ang = Math.random() * Math.PI * 2, spd = (3.5 + Math.random() * 4) * Math.sqrt(big);
+    var vel = new B.Vector3(Math.cos(ang) * spd, (2.6 + Math.random() * 2.6) * Math.sqrt(big), Math.sin(ang) * spd);
     if (physicsReady) {
       var agg = new B.PhysicsAggregate(shard, B.PhysicsShapeType.BOX,
         { mass: 6, restitution: 0.12, friction: 0.8 }, scene);
@@ -479,37 +511,38 @@ function explode(prop) {
       addEffect(shard, "debris", 8, vel, new B.Vector3(6, 3, 5));
     }
   }
-  flash.position.copyFrom(pos); flash.intensity = 650;
-  sndExplosion(pos, 20);
+  flash.position.copyFrom(pos); flash.intensity = 650 * big;
+  sndExplosion(pos, how.snd);
   var distPlayer = Math.hypot(G ? G.px - pos.x : 999, G ? G.pz - pos.z : 999);
-  shake = Math.min(0.5, shake + Math.max(0.06, 0.42 - distPlayer * 0.012));
-  /* výbušný sud poškodzuje KAŽDÉHO blízkeho mecha — teba aj
-     nepriateľov, rovnakým vzorcom: asi 46 HP pri sude, lineárne
-     k nule na 13 m. Reťazové výbuchy sudov platia tiež. */
-  if (distPlayer < 13 && G && !G.over)
-    damagePlayer(42 * (1 - distPlayer / 13) + 4, pos.x, pos.z, "explosion", 0);
+  shake = Math.min(big > 1 ? 0.9 : 0.5, shake + Math.max(0.06, 0.42 * big - distPlayer * 0.012));
+  if (how.house) megaBlast(pos, how, by);
+  else if (G && G.mission.id === "minefield") shakeHouses(pos, how.r, MINE_HOUSE, by);
+  function hurt(d) { return how.dmg * (1 - d / how.r) + 4; }
+  if (distPlayer < how.r && G && !G.over)
+    damagePlayer(hurt(distPlayer), pos.x, pos.z, "explosion", 0, null, by);
   /* polovičná sila oproti pôvodnej verzii + deštrukcia okolia */
   props.slice().forEach(function (p) {
     if (p === prop) return;
     var pp = p.mesh.getAbsolutePosition();
     var dist = B.Vector3.Distance(pp, pos);
-    if (dist > 11) return;
+    if (dist > how.push) return;
     var dir = pp.subtract(pos); dir.y = 0;
     if (dir.length() < 0.01) dir.set(1, 0, 0);
     dir.normalize();
-    var fall = 1 - dist / 11;
-    if (p.kind === "barrelBoom" && !p.doomed) {
+    var fall = 1 - dist / how.push;
+    if (BOOMS[p.kind] && !p.doomed) {
       p.doomed = true;
-      pendingBooms.push({ prop: p, at: performance.now() + 130 + dist * 45 });
+      pendingBooms.push({ prop: p, by: by, at: performance.now() + 130 + dist * 45 });
       return;
     }
-    var dmg = 5.5 * fall + 0.6;
+    var dmg = (5.5 * fall + 0.6) * big;
     if (p.kind === "boulder") dmg = 0;
     p.hp -= dmg;
     if (p.hp <= 0 && (p.kind === "crate" || p.kind === "block")) {
       fractureProp(p, dir, 2.2 + fall * 2.6);
       return;
     }
+    if (p.kind === "car") { if (p.hp <= 0) crushCar(p, true); return; }
     if (p.kind === "barrel") dentProp(p, dir);
     if (p.agg) {
       var imp = dir.scale(1250 * fall + 240);
@@ -519,14 +552,56 @@ function explode(prop) {
   });
   if (G) G.enemies.slice().forEach(function (e) {
     var d = Math.hypot(e.x - pos.x, e.z - pos.z);
-    if (d < 13) damageEnemy(e, 42 * (1 - d / 13) + 4,
-      new B.Vector3(e.x, terrainH(e.x, e.z) + 3.4, e.z), "torso", null);
+    if (d < how.r) damageEnemy(e, hurt(d),
+      new B.Vector3(e.x, terrainH(e.x, e.z) + 3.4, e.z), "torso", null, null,
+      by && { x: pos.x, z: pos.z, enemy: by, boom: true });
   });
   if (G) (G.convoy || []).forEach(function (v) {
     var d = Math.hypot(v.x - pos.x, v.z - pos.z);
-    if (d < 13 && !v.dead) damageConvoy(v, 42 * (1 - d / 13) + 4, false, pos);
+    if (d < how.r && !v.dead) damageConvoy(v, hurt(d), false, pos, by);
   });
   removeProp(prop);
+}
+/* Vlna (90 m/s) ublíži domom: pri stene power, na dosah r nič. */
+function shakeHouses(pos, r, power, by) {
+  G.destructibles.forEach(function (d) {
+    if (d.dead || d.type === "tree") return;
+    var dist = Math.max(0, Math.hypot(d.x - pos.x, d.z - pos.z) - Math.min(d.w, d.d) / 2); /* k stene, nie k stredu */
+    if (dist < r) pendingBooms.push({ at: performance.now() + 60 + dist * 11,
+      run: function () { damageObject(d, power * (1 - dist / r), null, !!by, by); } });
+  });
+}
+/* Žltý sud: vlna od neho postupne (90 m/s) zvalí domy a stromy, po zemi
+   sa valí prach a nad miestom ostane stáť dymový hríb. */
+function megaBlast(pos, how, by) {
+  var now = performance.now();
+  function later(dist, run) { pendingBooms.push({ run: run, at: now + 60 + dist * 11 }); }
+  addCrater(pos.x, pos.z, 6);
+  shakeHouses(pos, how.r, how.house, by);
+  G.destructibles.forEach(function (d) {
+    if (d.dead || d.type !== "tree") return;
+    var dx = d.x - pos.x, dz = d.z - pos.z, dist = Math.hypot(dx, dz);
+    if (dist < how.r * 0.85) later(dist, function () { ramTree(d, dx, dz, !by); });
+  });
+  for (var a = 0; a < 14; a++) {
+    var s = Math.sin(a * 0.449), c = Math.cos(a * 0.449), q = 9 + (a % 2) * 7;
+    dustPuff(pos.x + s * q, pos.z + c * q, 120 + q * 14);
+  }
+  for (var u = 0; u < 11; u++) smokePuff(u);
+  function dustPuff(x, z, at) {
+    pendingBooms.push({ at: now + at, run: function () {
+      burst(new B.Vector3(x, terrainH(x, z) + 1.2, z), 22, new B.Color4(0.6, 0.55, 0.46, 0.7),
+        new B.Color4(0.42, 0.38, 0.32, 0.6), 5, 6.5, 2.6, 0.4, "dust");
+    } });
+  }
+  function smokePuff(n) { /* stĺp sa rozšíri do klobúka */
+    var cap = n > 7, grey = 0.2 + Math.random() * 0.14;
+    pendingBooms.push({ at: now + 150 + n * 110, run: function () {
+      burst(new B.Vector3(pos.x + (Math.random() - 0.5) * 3.4, pos.y + 2 + n * 1.9 + Math.random(), pos.z + (Math.random() - 0.5) * 3.4),
+        cap ? 26 : 14, new B.Color4(grey * 1.25, grey * 1.1, grey, 0.6), new B.Color4(grey * 0.7, grey * 0.62, grey * 0.56, 0.5),
+        cap ? 7 : 3.4, cap ? 10 : 7.5, cap ? 6.5 : 4 + n * 0.3, 1.1, "dust");
+    } });
+  }
 }
 
 var tracerMats = null;

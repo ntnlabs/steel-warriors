@@ -64,6 +64,8 @@ function cleanupGame() {
   dmgNums.forEach(function (n) { if (n.el.parentNode) n.el.parentNode.removeChild(n.el); });
   dmgNums = [];
   document.getElementById("hpBars").innerHTML = "";
+  document.getElementById("game").classList.remove("endcam");
+  document.getElementById("loadOverlay").classList.add("hidden");
   disposeRefSystems(playerRef);
   cleanupWorld();
 }
@@ -78,6 +80,7 @@ function toHangar() {
   document.getElementById("endOverlay").classList.add("hidden");
   if (document.pointerLockElement) document.exitPointerLock();
   renderHangar();
+  syncMusic();
 }
 
 function startGame() {
@@ -93,20 +96,21 @@ function startGameInner() {
   cleanupGame();
   document.getElementById("menu").classList.add("hidden");
   document.getElementById("game").classList.remove("hidden");
+  syncMusic();
   document.getElementById("endOverlay").classList.add("hidden");
   document.getElementById("pauseOverlay").classList.add("hidden");
   var mechDef = MECHS[selMech], mission = MISSIONS[selMission];
   MAP = mission.id === "duel" ? MAPS[duelMap] : (MAPS[mission.id] || MAPS.patrol); /* každá misia vlastná mapa, duel podľa voľby */
   if (document.activeElement && document.activeElement.blur)
     document.activeElement.blur(); /* medzerník má strieľať, nie klikať na fokusované tlačidlo */
-  G = { running: true, paused: false, over: false,
+  G = { running: true, paused: false, over: false, loading: true, /* loading: pozri holdStart */
     mech: mechDef, mission: mission,
     px: MAP.start[0], pz: MAP.start[1], heading: MAP.heading,
     torso: 0, torsoJam: null, legWear: 0, pitch: 0, pitchTouch: 0,
     recoil: 0, partDead: {},
     speed: 0, walk: 0,
     hp: mechDef.armor, hpMax: mechDef.armor, parts: { ct: 1, la: 1, ra: 1, ll: 1, rl: 1 },
-    heat: 0, overheated: false, selW: 0, cds: [], wInt: [], hot: [], ammo: [], ohT: 0, steamT: 0, heatWarnT: 0, /* ammo = zostávajúce raketové salvy podľa veľkosti mecha, null = bez munície */
+    heat: 0, overheated: false, selW: 0, cds: [], wInt: [], hot: [], ammo: [], ohT: 0, heatWarnT: 0, /* ammo = zostávajúce raketové salvy podľa veľkosti mecha, null = bez munície */
     power: "on", bootT: 0, droop: 0, /* power down/up: on | off | boot; droop = zvesenie trupu/rúk */
     bootFlareT: 0, flareId: 0, /* výboj signatúry pri štarte reaktora */
     salvo: { until: -1, power: 0, shots: 0 }, lastShotT: -99, /* salvy + čas posledného výstrelu (muzzle flash vidno ďalej než senzor) */
@@ -114,12 +118,15 @@ function startGameInner() {
     lights: false, /* reflektory (L): pri štarte misie vždy zhasnuté, aj v noci */
     convoy: [], convoyAlive: 4, convoyProgress: 0, ambushTriggered: false, convoyBonus: false,
     time: mission.startHour!=null?mission.startHour:startHour, timeSpeed: 1, timePaused: false,
+    weather: startWeather(), /* jasno / opar / hmla / dážď, mení sa počas misie */
     kills: 0, bldDestroyed: 0, treesDestroyed: 0, wave: 0, spawned: 0,
     score: 0, committed: false, winBonus: 0, bossDown: false, /* body a profil pilota */
+    boost: 0, turbo: 0, bonuses: [], /* bonusové krabice: zrýchlenie a tie, čo ešte stoja */
+    cars: [], /* zaparkované autá, aj rozšliapnuté */
     cityTotal: 0, cityLost: 0, loseReason: null, toSpawn: 0,
     elapsed: 0, graceUntil: 6, spawnQueue: 0, spawnT: 0,
     spawnPts: [], waveT: null, /* posledné spawn body + čakanie na ďalšiu vlnu */
-    enemies: [], destructibles: [], craters: [], anims: [], keys: {},
+    enemies: [], destructibles: [], rocks: [], craters: [], anims: [], keys: {},
     pilotRecs: [], killerName: null, pilotStatsFinalized: false, /* životné štatistiky pilotov tejto misie */
     firing: false, firing2: false, alphaFire: false, joy: { x: 0, y: 0 },
     torsoTouch: 0, camMode: startCam, fadeCur: 1, mfdT: 0, inWater: false,
@@ -165,7 +172,7 @@ function startGameInner() {
         var dd = Math.hypot(cx - G.px, cz - G.pz);
         if (dd > bestDist) { bestDist = dd; bestPos = [cx, cz]; }
         var th = terrainH(cx, cz);
-        if (dd >= 310 && th >= 1.05 && th <= 34 && lakeQ(cx, cz) > 1.05
+        if (dd >= 310 && th >= 1.05 && th <= 34 && lakeQ(cx, cz) > 1.05 && !rough(cx, cz, 4)
             && !buildingBlock(cx, cz, 2.6)) { bestPos = [cx, cz]; placed = true; }
       }
     }
@@ -187,18 +194,25 @@ function startGameInner() {
     });
   }
   else if (mission.id === "free") { spawnEnemyAtRange(); spawnEnemyAtRange(); G.spawnQueue = 1; G.spawnT = spawnDelay(); }
-  else if (mission.id === "defense") { G.toSpawn = mission.enemies; spawnWave(2); G.toSpawn -= 2; }
+  else if (mission.id === "defense") spawnLine();
   else if (mission.id === "protect") { G.toSpawn = mission.enemies; spawnRaidWave(2); G.toSpawn -= 2; }
   else if (mission.id === "city") {
     spawnCityEnemy(); spawnCityEnemy();
     G.spawnQueue = mission.enemies - 2; G.spawnT = spawnDelay();
   }
-  else if (mission.id === "boss") {
-    var bp = findSpawnPoint(0, 0.7);
-    spawnEnemy(bp[0], bp[1], false, { cls: "heavy", boss: true, name: T.boss_name });
-    G.spawned++;
-    spawnEnemyAtRange();
-    G.spawnQueue = mission.enemies - 2; G.spawnT = spawnDelay();
+  else if (mission.id === "boss") spawnGoliath();
+  else if (mission.id === "centipede") spawnCentipede();
+  else if (mission.id === "minefield") spawnMinefield();
+  else if (mission.id === "flags") spawnFlags();
+  else if (mission.id === "dubai") spawnDubai();
+  else if (mission.id === "derby") spawnDerby();
+  else if (mission.id === "blackbox") {
+    /* dvaja pri skrinke, jeden nad druhým svahom, jeden medzi zlomami */
+    [[160, 215], [70, 285], [MAP.faults[1].at[0] + 25, 135], [70, 10]].forEach(function (p) {
+      p = cellAt(freeCell(p[0], p[1]));
+      spawnEnemy(p[0], p[1], false); G.spawned++;
+    });
+    G.spawnQueue = mission.enemies - 4; G.spawnT = spawnDelay();
   }
   else if (mission.id === "carnage") {
     /* ty v strede úzkeho koridoru, na oboch dlhších koncoch
@@ -221,11 +235,9 @@ function startGameInner() {
     for (var k = 0; k < firstN; k++) spawnEnemyAtRange();
     G.spawnQueue = mission.enemies - firstN; G.spawnT = spawnDelay();
   }
-  setupSpecial();
+  if (mission.id === "blackbox") setupSpecial();
   buildArmorHUD(); buildWeapHUD(); updateObjective(); updateTorsoDial(true);
   syncPowerBtn(); syncCrouchBtn(); syncSndBtn(); syncLightsBtn();
-  var mmCap=document.querySelector("#minimapWrap .cap");
-  if(mmCap)mmCap.textContent=T.input_senzor+(mechDef.sensor||176)+" m";
   rocketLock.target = null; rocketLock.t = 0; rocketLock.locked = false;
   showMsg(mission.name, ""); /* cieľ je v paneli hore vľavo, netreba ho písať dvakrát */
   audio();

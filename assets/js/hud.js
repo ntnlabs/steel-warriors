@@ -57,12 +57,15 @@ function paintDoll(refs,parts){
     refs[k].forEach(function(el){ if(el._fc!==col){ el._fc=col; el.setAttribute("fill",col); } });
   }
 }
-var ownDollRefs=[], tgtDollRefs=null;
+var ownDollRefs=[], tgtDollRefs=null, targetDollRefs=null;
 function initDolls(){
   var armor=document.getElementById("armorDoll"), own=document.getElementById("mfdOwnDoll"), tgt=document.getElementById("mfdTgtDoll");
   if(armor&&!armor.innerHTML)armor.innerHTML=dollSVG(false);
   if(own&&!own.innerHTML)own.innerHTML=dollSVG(false);
   if(tgt&&!tgt.innerHTML)tgt.innerHTML=dollSVG(false,true); // cieľ stojí oproti tebe — strany zrkadlovo, ako ho vidíš
+  var target=document.getElementById("targetDoll");
+  if(!target.innerHTML)target.innerHTML=dollSVG(false,true);
+  targetDollRefs=dollRefs(target);
   ownDollRefs=[dollRefs(armor),dollRefs(own)];
   tgtDollRefs=dollRefs(tgt);
 }
@@ -90,7 +93,7 @@ function ownDollParts(){
    preto sú strany v ňom zrkadlovo: ľavá strana diagramu (kľúče
    la/wl/ll) nesie nepriateľovu pravú stranu, pravá jeho ľavú. Zásah
    do ruky/nohy na ľavej strane obrazovky tak červená vľavo na
-   displeji cieľa aj na mini diagrame nad nepriateľom. */
+   paneli cieľa. */
 function enemyDollParts(e){
   var p=e.parts||{head:1,ct:1,la:1,ra:1,ll:1,rl:1};
   /* integrita zbraní podľa strany — duel protivník ich má na oboch
@@ -105,10 +108,96 @@ function enemyDollParts(e){
   return {head:p.head,ct:p.ct,la:Math.min(p.ra,wl),ra:Math.min(p.la,wr),wl:wl,wr:wr,
     waist:e.torsoJam?.08:.92,ll:Math.min(p.rl,legCap),rl:Math.min(p.ll,legCap)};
 }
+/* Riadky častí sú rovnaké pre vlastného mecha (id s predponou "ar") aj
+   pre cieľ nad ním ("tg"). */
+function statRowsHTML(pre){
+  return [[T.part_torso,"ct"],[T.hud_l_ruka,"la"],[T.hud_p_ruka,"ra"],[T.hud_l_noha,"ll"],[T.hud_p_noha,"rl"],[T.playerview_svetla,"lamp"]].map(function(r){
+    return "<div class='arow'><span class='nm'>"+r[0]+"</span><span class='bar'><i id='"+pre+"_"+r[1]+"' style='width:100%'></i></span><span class='pct' id='"+pre+"p_"+r[1]+"'>100%</span></div>";}).join("");
+}
+function lampStats(refs){
+  var all=refs&&refs.lamps?refs.lamps.length:0;
+  return {all:all,alive:all?lampAliveCount(refs):0,hp:all?lampHpFrac(refs):0};
+}
+function paintStatRows(pre,parts,lamps){
+  function row(key,frac,txt,col){
+    var bar=document.getElementById(pre+"_"+key), pct=document.getElementById(pre+"p_"+key);
+    if(!bar||!pct)return;
+    bar.style.width=Math.round(frac*100)+"%"; bar.style.background=col;
+    if(pct.textContent!==txt)pct.textContent=txt;
+    pct.style.color=frac>0?col:"#ff5347"; /* zničená časť má v diagrame čiernu, číslo musí byť vidno */
+  }
+  ["ct","la","ra","ll","rl"].forEach(function(k){ row(k,parts[k],Math.round(parts[k]*100)+"%",partColor(parts[k])); });
+  /* reflektory: pruh = zdravie lámp, údaj = živé/celkom */
+  row("lamp",lamps.hp,lamps.alive+"/"+lamps.all,!lamps.alive?"#ff5347":lamps.hp<.6?"#ffb000":"#ffe9a0");
+}
 function buildArmorHUD(){
   initDolls();
-  var rows=[[T.part_torso,"ct"],[T.hud_l_ruka,"la"],[T.hud_p_ruka,"ra"],[T.hud_l_noha,"ll"],[T.hud_p_noha,"rl"],[T.playerview_svetla,"lamp"]];
-  document.getElementById("armorRows").innerHTML=rows.map(function(r){return "<div class='arow'><span class='nm'>"+r[0]+"</span><span class='bar'><i id='ar_"+r[1]+"' style='width:100%'></i></span><span class='pct' id='arp_"+r[1]+"'>100%</span></div>";}).join("");
+  document.getElementById("armorRows").innerHTML=statRowsHTML("ar");
+  document.getElementById("targetRows").innerHTML=statRowsHTML("tg");
+}
+/* CIEĽ = mech, na ktorého si naposledy zamieril; drží sa, kým nezamieriš
+   na iného. Kým si nezamieril na nikoho, je to najbližší kontakt.
+   G.targetView je to, čo o ňom vieš: bez kontaktu senzora ostáva
+   posledný známy stav (live: false). Spoločné pre panel cieľa aj
+   pravý displej v kokpite. */
+function pickTarget(){
+  var yaw=G.heading-G.torso, near=null, nd=1e9, aimed=null, bestOff=1e9;
+  var seen=G.enemies.filter(sensorContact);
+  seen.forEach(function(en){
+    var dx=en.x-G.px, dz=en.z-G.pz, d=Math.max(1,Math.hypot(dx,dz)), a=Math.atan2(dx,dz)-yaw;
+    var off=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)));
+    if(d<nd){ nd=d; near=en; }
+    if(off<.03+2.5/d&&off<bestOff){ bestOff=off; aimed=en; }
+  });
+  if(aimed)G.targetAimed=true;
+  if(aimed||!G.targetAimed)G.target=aimed||near;
+  var e=G.target, v=G.targetView;
+  if(!e){ G.targetView=null; return; }
+  if(seen.indexOf(e)>=0||(e.dead&&v&&v.e===e&&!v.dead))
+    G.targetView={ e:e, live:!e.dead, dead:e.dead, name:e.name, pilot:e.pilot?e.pilot.name:"", star:!!e.pilotMatch,
+      hp:e.dead?0:clamp(e.hp/e.maxHp,0,1), dist:e.dead?"":Math.round(Math.hypot(e.x-G.px,e.z-G.pz))+" m",
+      parts:Object.assign({},e.parts), doll:enemyDollParts(e), lamps:e.dead?v.lamps:lampStats(e.refs),
+      weapons:targetWeapons(e), state:e.dead?T.hud_ciel_zniceny:targetState(e) };
+  else if(v&&v.live){ v.live=false; v.dist=""; v.state=T.hud_ciel_bez_kontaktu; }
+}
+/* Zbrane cieľa po riadkoch tak, ako visia: plecia hore, ruky (boky
+   trupu) pod nimi; vľavo jeho pravá strana, ako v diagrame. Kde nič
+   nevisí, ostáva miesto prázdne. */
+function targetWeapons(e){
+  var names={laser:T.sim_las,ppc:"PPC",ac10:"AC",lrm:"LRM",srm:"SRM",mg:"MG"};
+  return [true,false].map(function(high){
+    return ["ra","la"].map(function(side){
+      var w=e.weapons.filter(function(w){ return w.side===side&&(w.mount.indexOf("shoulder")===0)===high; })[0];
+      return w?[names[w.key],w.int>0?Math.ceil(w.int)+"%":"✕",
+        w.int<40?"#ff7a5c":w.int<70?"#ffb000":undefined]:["",""];
+    });
+  }).filter(function(r){ return r[0][0]||r[1][0]; });
+}
+function targetState(e){
+  return e.overheated?T.sim_offline_teplo:e.fallen?T.input_padnuty:e.torsoJam?T.input_pas
+    :isRearArc(e.x,e.z,e.heading+(e.torsoAng||0),G.px,G.pz)?T.combat_chrbat+fmtMult(e.rear||1.4)
+    :(e.heat||0)>=70?T.input_teplo+Math.round(e.heat)+" %":"OK";
+}
+/* panel cieľa nad stavom vlastného mecha, v rovnakej podobe; zbrane
+   a stav má v kokpite pravý displej, tu sú len v pohľade zvonka */
+var tgtPanelT=0;
+function updateTargetPanel(dt){
+  tgtPanelT-=dt; if(tgtPanelT>0)return; tgtPanelT=.12;
+  pickTarget();
+  var v=G.targetView, box=document.getElementById("targetPanel");
+  box.hidden=!v;
+  document.getElementById("game").classList.toggle("has-target",!!v);
+  if(!v)return;
+  function txt(el,s){ if(el.textContent!==s)el.textContent=s; }
+  box.classList.toggle("lost",!v.live);
+  txt(box.querySelector("h4"),v.name+" · "+Math.ceil(v.hp*100)+" %");
+  txt(document.getElementById("targetInfo"),(v.star?"★ ":"")+[v.pilot,v.live?v.dist:v.state].filter(Boolean).join(" · "));
+  paintStatRows("tg",v.parts,v.lamps);
+  paintDoll(targetDollRefs,v.doll);
+  var html=[].concat.apply([],v.weapons).filter(function(w){ return w[0]; }).concat(!v.live||v.state==="OK"?[]:[["",v.state,"#ffb000"]]).map(function(w){
+    return "<span"+(w[2]?" style='color:"+w[2]+"'":"")+">"+(w[0]+" "+w[1]).trim()+"</span>";}).join("");
+  var we=document.getElementById("targetWeaps");
+  if(we._h!==html){ we._h=html; we.innerHTML=html; }
 }
 var WSHORT={laser:T.wshort_laser,ppc:"PPC",ac10:"AC/10",lrm:"LRM-10",srm:"SRM-4",mg:T.wshort_mg};
 /* Tvar hlavne v diagrame podľa zbrane na ruke danej strany: laser krátky a úzky,
@@ -123,12 +212,12 @@ function shapeDollBarrel(refs,key,left){
   });
 }
 function buildWeapHUD(){
-  ownDollRefs.forEach(function(refs){ shapeDollBarrel(refs,G.loadout[1],true); shapeDollBarrel(refs,G.loadout[0],false); });
+  ownDollRefs.forEach(function(refs){ shapeDollBarrel(refs,G.loadout[0],true); shapeDollBarrel(refs,G.loadout[1],false); });
   shapeDollBarrel(tgtDollRefs,"ac10",true); shapeDollBarrel(tgtDollRefs,"laser",false); // cieľ oproti tebe: vľavo jeho AC/10, vpravo laser
   document.getElementById("weapRows").innerHTML=G.loadout.map(function(w,i){
     var wd=WEAPONS[w];
-    if(!wd)return "<div class='wrow dead' id='wr_"+i+"'><span>"+(i+1)+" · "+slotMountLabel(i,G.mech)+"</span><span class='st' id='ws_"+i+T.hud_prazdny_span_class_cd_id_wc+i+"'>—</span></div>";
-    return "<div class='wrow' id='wr_"+i+"'><span><span class='grp g"+((G.groups[i]||0)+1)+"'>"+T.hud_sk+((G.groups[i]||0)+1)+"</span>"+(i+1)+" · "+slotSideLabel(i)+" "+wd.name+T.hud_mk+"I II III".split(" ")[G.upg[i]]+"</span><span class='st' id='ws_"+i+"'>OK</span><span class='cd' id='wc_"+i+"'>"+T.sim_ready+"</span></div>";
+    if(!wd)return "<div class='wrow dead' id='wr_"+i+"'><span>"+slotKey(G.mech.mounts[i])+" · "+G.mech.mounts[i].label+"</span><span class='st' id='ws_"+i+T.hud_prazdny_span_class_cd_id_wc+i+"'>—</span></div>";
+    return "<div class='wrow' id='wr_"+i+"'><span><span class='grp g"+((G.groups[i]||0)+1)+"'>"+T.hud_sk+((G.groups[i]||0)+1)+"</span>"+slotKey(G.mech.mounts[i])+" · "+slotSideLabel(i)+" "+wd.name+T.hud_mk+"I II III".split(" ")[G.upg[i]]+"</span><span class='st' id='ws_"+i+"'>OK</span><span class='cd' id='wc_"+i+"'>"+T.sim_ready+"</span></div>";
   }).join("");
   /* kompaktná mobilná verzia toho istého panela: skupina + integrita každej zbrane */
   document.getElementById("mobWeapRows").innerHTML=G.loadout.map(function(w,i){
@@ -142,7 +231,7 @@ function buildWeapHUD(){
   updateRocketAmmoHUD();
 }
 /* Počet zostávajúcich raketových sálv veľkým číslom v pravom hornom
-   rohu, v paneli nad minimapou — každý pod vlastný riadok, viditeľné
+   rohu, v paneli nad radarom — každý pod vlastný riadok, viditeľné
    vždy, aj na mobile a v kokpite. Mech bez rakiet panel nemá. */
 function updateRocketAmmoHUD(){
   var el=document.getElementById("rocketAmmo");

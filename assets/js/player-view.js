@@ -11,12 +11,11 @@ var BUILD_LITE = false; /* nepriatelia bez skrutiek/káblov, šetrí draw cally 
 var IS_MOBILE = (typeof matchMedia !== "undefined" && matchMedia("(pointer:coarse)").matches) || innerWidth < 760;
 var PITCH_MIN = -0.42, PITCH_MAX = 0.55;
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-var PART_LABELS = { head: T.part_head, torso: T.part_torso, armL: T.part_arm_l, armR: T.part_arm_r, legL: T.part_leg_l, legR: T.part_leg_r };
 var WEAPON_HP = { mg: 25, laser: 32, srm: 38, lrm: 38, ac10: 50, ppc: 55 };
 var playerDef = MECHS[2] || MECHS[0];
 var mech = { phase: 0, recoil: 0, head: null, antenna: null, muzzle: null, flashNode: null,
   elbowPrimary: null, primarySide: -1, primaryWeapon: null, weapons: [],
-  headWorldY: 7.3, basePelvisY: 3.35, thighLen: 1.52, shinLen: 1.4, hipX: 0.84,
+  topWorldY: 7.85, basePelvisY: 3.35, thighLen: 1.52, shinLen: 1.4, hipX: 0.84,
   baseHip: 0, baseKnee: 0.05, hunch: 0, inWater: false };
 var mechRoot = node(null, "mechRoot", 0, 0, 0);
 var pelvis = null, torso = null, legL = null, legR = null, armL = null, armR = null;
@@ -46,6 +45,7 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
   }
   mechRoot.getChildren().slice().forEach(function (ch) { ch.dispose(false, false); });
   disposeMechMats(playerRefs); /* klony a šošovky starého mecha */
+  mechRoot.rotationQuaternion = null; mechRoot.rotation.set(0, 0, 0); /* po páde vraku (startWreck) */
   var refs = buildMech(def, loadoutMapOf(def, loadoutArr), true);
   refs.root.parent = mechRoot;
   refs.root.position.set(0, 0, 0);
@@ -61,7 +61,7 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
   mech.muzzle = refs.muzzle; mech.flashNode = refs.flashNode;
   mech.elbowPrimary = refs.elbowPrimary; mech.primarySide = refs.primarySide;
   mech.primaryWeapon = refs.primaryWeapon;
-  mech.headWorldY = refs.headY * def.scale;
+  mech.topWorldY = refs.topY * def.scale;
   mech.basePelvisY = refs.pelvisY;
   mech.thighLen = refs.thighLen; mech.shinLen = refs.shinLen; mech.hipX = refs.hipX;
   mech.baseHip = refs.baseHip; mech.baseKnee = refs.baseKnee; mech.hunch = refs.hunch;
@@ -91,7 +91,7 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
       if (G && ws.idx != null) G.wInt[ws.idx] = 0;
       var side = sideOfPart(ws.part) || (ws.side < 0 ? "la" : "ra");
       showMsg(T.playerview_zbran_vybuchla, WEAPONS[ws.weapon].name);
-      tone(130, .4, "sawtooth", .09, 50); noiseBurst(.3, 500, .2);
+      tone(130, .4, "sawtooth", .09, 50); sndOwn("hitExtra", .6);
       if (!G) return;
       G.parts[side] = Math.max(0, G.parts[side] - cook / 150);
       G.hp -= cook * .6;
@@ -101,18 +101,28 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
   };
   if (typeof cockpit !== "undefined" && cockpit) attachCockpit();
   if (typeof layoutCockpit === "function") layoutCockpit();
+  /* vejár svieti aj do strán a nahor: vlastné ruky by tesne pri lampe
+     prepálil a v kabíne by rozsvietil strop */
+  [playerSpotGo, playerSpotTrack].forEach(function (sp) {
+    sp.excludedMeshes = refs.lampLayout.goFan ? refs.root.getChildMeshes() : [];
+  });
   return refs;
 }
 
 /* ---------- kamery: za mechom / v kokpite / taktický ---------- */
 var bloomOn = true;
-function toggleBloom() {
-  bloomOn = !bloomOn;
-  try { if (typeof pipe !== "undefined" && pipe) pipe.bloomEnabled = bloomOn; } catch (e) {}
+function applyBloom() {
+  /* Babylon pri tom celý obrazový reťazec postaví znova; materiálov mapy sa
+     to netýka, bez quietMats by ich však všetky prerátal a hra zamrzla */
+  try { if (typeof pipe !== "undefined" && pipe) quietMats(function () { pipe.bloomEnabled = bloomOn; }); } catch (e) {}
   try { glow.isEnabled = bloomOn; } catch (e) {}
   var b = document.getElementById("rtxBtn");
   b.textContent = bloomOn ? T.playerview_bloom_on : T.playerview_bloom_off;
   b.classList.toggle("rtx-on", bloomOn);
+}
+function toggleBloom() {
+  bloomOn = !bloomOn;
+  applyBloom();
   showMsg(T.playerview_bloom + (bloomOn ? T.playerview_on : T.playerview_off), "", 1200);
   sndClick();
 }
@@ -246,15 +256,25 @@ function cbox(name, w, h, d, x, y, z, mat, rx, ry, rz) {
 function attachCockpit() {
   if (!cockpit || !torso || !playerDef) return;
   cockpit.parent = torso;
-  cockpit.position.set(0, 3.12 * playerDef.build.torsoH + 0.2, 0.52);
+  cockpit.position.copyFrom(playerRefs.head.position).addInPlaceFromFloats(0, 0.2, 0.34); /* oči pilota v hlave */
+  cockpit.rotationQuaternion = null;
   cockpit.rotation.set(-playerDef.build.hunch, 0, 0);
   cockpit.scaling.set(1, 1, 1);
   cockpit.setEnabled(typeof G !== "undefined" && G && G.camMode === 2);
 }
 attachCockpit();
+/* Mech, ktorý sa v behu nakláňa (build.motion): kabína s pilotom ostáva
+   vodorovne, inak by mieridlo a rám kabíny ušli od seba. */
+function levelCockpit() {
+  if (!cockpit || !playerRefs || !playerRefs.motion) return;
+  var t = playerRefs.torso.rotation, g = playerRefs.gait;
+  cockpit.rotationQuaternion = B.Quaternion.FromEulerAngles(t.x, t.y, t.z).conjugate()
+    .multiply(B.Quaternion.FromEulerAngles(t.x - playerRefs.hunch - g.leanX, t.y, t.z - g.leanZ));
+}
 
 function makeScreen(name, x, y, z, ry) {
   var dt = new B.DynamicTexture(name + "Tex", { width: 512, height: 320 }, scene, true);
+  dt.update(); /* bez prvého nakreslenia sa scéna nikdy nehlási ako hotová (holdStart) */
   dt.anisotropicFilteringLevel = 8;
   var m = new B.StandardMaterial(name + "Mat", scene);
   m.emissiveTexture = dt; m.diffuseTexture = dt; m.diffuseColor = new B.Color3(1, 1, 1);
@@ -271,24 +291,36 @@ function makeScreen(name, x, y, z, ry) {
 var screenL = makeScreen("screenL", -0.115, -0.2, 0.54, 0.17);
 var screenR = makeScreen("screenR", 0.115, -0.2, 0.54, -0.17);
 
-function drawScreen(dt, title, lines, accent) {
+/* Text sa zmenší, kým sa zmestí; pod čitateľnú veľkosť už nie,
+   radšej sa skráti. Displej je na obrazovke malý: menej textu,
+   väčšie písmo. */
+function screenText(c, txt, x, y, maxW, size, align) {
+  var fit = function (s) { c.font = "bold " + s + "px 'Consolas', monospace"; return c.measureText(txt).width; };
+  while (fit(size) > maxW && size > 28) size -= 1;
+  while (c.measureText(txt).width > maxW && txt.length > 2) txt = txt.slice(0, -2) + "…";
+  c.textAlign = align; c.fillText(txt, x, y);
+  return c.measureText(txt).width;
+}
+/* lines: [popis, hodnota, farba] na celý riadok, alebo pole takých
+   dvojíc vedľa seba; corner = text vpravo hore (vzdialenosť cieľa) */
+function drawScreen(dt, title, lines, accent, corner) {
   var c = dt.getContext();
   c.fillStyle = "#08120e"; c.fillRect(0, 0, 512, 320);
   c.strokeStyle = accent; c.lineWidth = 4; c.strokeRect(7, 7, 498, 306);
   c.fillStyle = accent; c.font = "bold 36px 'Segoe UI', Arial"; c.textBaseline = "top"; c.textAlign = "left";
   c.fillText(title, 24, 16);
+  if (corner) { c.textAlign = "right"; c.fillText(corner, 488, 16); }
   c.fillRect(24, 62, 464, 3);
+  var step = Math.min(52, 238 / lines.length);
   lines.forEach(function (ln, i) {
-    /* shrink the row font until label + value fit inside the bezel */
-    var size = 37;
-    c.font = size + "px 'Consolas', monospace";
-    while (size > 21 && c.measureText(ln[0]).width + c.measureText(ln[1]).width > 432) {
-      size -= 2;
-      c.font = size + "px 'Consolas', monospace";
-    }
-    c.fillStyle = ln[2] || "#b8f0d8";
-    c.fillText(ln[0], 24, 76 + i * 52);
-    c.textAlign = "right"; c.fillText(ln[1], 488, 76 + i * 52); c.textAlign = "left";
+    var cells = Array.isArray(ln[0]) ? ln : [ln], gap = 28;
+    var w = (464 - gap * (cells.length - 1)) / cells.length;
+    cells.forEach(function (cell, k) {
+      var x = 24 + k * (w + gap), y = 76 + i * step;
+      c.fillStyle = cell[2] || "#b8f0d8";
+      var used = screenText(c, cell[1], x + w, y, w * 0.72, 36, "right");
+      screenText(c, cell[0], x, y, w - used - 14, 36, "left");
+    });
   });
   dt.update();
 }
@@ -436,6 +468,32 @@ var sparkTex = (function () {
   dt.update(); dt.hasAlpha = true;
   return dt;
 })();
+/* prach padajúceho domu: bezfarebný chumáč, farbu mu dá burst(…, "dust") */
+var dustTex = (function () {
+  var dt = new B.DynamicTexture("dustTex", { width: 128, height: 128 }, scene, false), c = dt.getContext();
+  for (var i = 0; i < 26; i++) {
+    var a = i * 2.4, r = 5.6 * Math.sqrt(i), x = 64 + Math.cos(a) * r, y = 64 + Math.sin(a) * r, s = 20 + i * 7 % 13;
+    var g = c.createRadialGradient(x, y, 1, x, y, s);
+    g.addColorStop(0, "rgba(255,255,255," + (0.3 - i * 0.007) + ")"); g.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  }
+  dt.update(); dt.hasAlpha = true;
+  return dt;
+})();
+/* OPAR na časticiach. Dym v ňom splýva s okolím ako mech pod ním. Oheň
+   sa k obrazu pripočítava a farba oparu by ho rozjasnila, preto len
+   slabne: hazeAt = koľko z bodu prejde oparom ku kamere (0..1). */
+function hazeAt(pos) {
+  var d = B.Vector3.Distance(camera.globalPosition, pos) * scene.fogDensity;
+  return Math.exp(-d * d);
+}
+function hazeFires() {
+  scene.particleSystems.forEach(function (ps) {
+    if (ps.name !== "fire" || !ps.emitRate) return;
+    var h = hazeAt(ps.emitter.getAbsolutePosition());
+    ps.color1.a = 0.9 * h; ps.color2.a = 0.85 * h;
+  });
+}
 function burst(pos, count, c1, c2, power, size, life, gravity, blend) {
   var ps = new B.ParticleSystem("burst", count, scene);
   ps.particleTexture = sparkTex;
@@ -450,7 +508,19 @@ function burst(pos, count, c1, c2, power, size, life, gravity, blend) {
   ps.direction2 = new B.Vector3(1, 1.2, 1);
   ps.minEmitPower = power * 0.4; ps.maxEmitPower = power;
   ps.gravity = new B.Vector3(0, gravity, 0);
-  ps.blendMode = blend === "standard" ? B.ParticleSystem.BLENDMODE_STANDARD : B.ParticleSystem.BLENDMODE_ADD;
+  if (blend === "dust") {
+    ps.particleTexture = dustTex; ps.colorDead = new B.Color4(c2.r, c2.g, c2.b, 0);
+    ps.minInitialRotation = 0; ps.maxInitialRotation = 6.3;
+    ps.minEmitBox = new B.Vector3(-2.4, -0.6, -2.4); ps.maxEmitBox = new B.Vector3(2.4, 1.2, 2.4);
+  }
+  if (blend === "standard" || blend === "dust") {
+    ps.blendMode = B.ParticleSystem.BLENDMODE_STANDARD; ps.applyFog = true;
+  } else {
+    var h = hazeAt(pos);
+    ps.blendMode = B.ParticleSystem.BLENDMODE_ADD;
+    ps.color1 = new B.Color4(c1.r, c1.g, c1.b, c1.a * h);
+    ps.color2 = new B.Color4(c2.r, c2.g, c2.b, c2.a * h);
+  }
   ps.targetStopDuration = 0.24;
   /* NIE disposeOnStop: Babylon by zavolal dispose() a ten predvolene
      zničí aj particleTexture — zdieľaný sparkTex pre všetky častice.
@@ -480,7 +550,8 @@ function makeSpot(name) {
 }
 var playerSpotGo = makeSpot("playerSpotGo");   /* trup: kam idem, široký slabší */
 var playerSpotAim = makeSpot("playerSpotAim"); /* pri hlave: kam mierim, úzky silnejší */
-var playerSpotTrack = makeSpot("playerSpotTrack"); /* Wolverine plece: stále na cieľ */
+var playerSpotTrack = makeSpot("playerSpotTrack"); /* Wolverine plece: stále na cieľ;
+   mech s vejárom lámp (goFan) ním svieti na pravú stranu */
 var enemySpots = [makeSpot("enemySpot0"), makeSpot("enemySpot1")];
 /* Stav lámp mecha: každá zvlášť živá/rozbitá. Podiel živých určuje
    silu svetla aj to, o koľko ťa zapnuté svetlá prezradia senzoru. */
@@ -528,6 +599,18 @@ function nightBlindMul(e) {
   var frac = (e && e.refs && !enemyLightsOn(e)) ? 0 : lampFrac(refs);
   return 1 - 0.5 * dark * (1 - frac);
 }
+/* Sklo lampy: svieti / zhasnuté / rozbité. Sklo z 3D modelu (lensOff)
+   má PBR materiál a vlastnú farbu zhasnutého skla, z valcov obyčajný. */
+function paintLens(l, on) {
+  var m = l.lensMat;
+  if (l.lensOff) {
+    if (on) m.emissiveColor.set(1.6, 1.15, 0.55); else m.emissiveColor.set(0, 0, 0);
+    l.lensOff.scaleToRef(l.alive ? 1 : 0.15, m.albedoColor);
+    return;
+  }
+  m.emissiveColor.copyFrom(on ? B.Color3.FromHexString("#ffb340").scale(0.95) : new B.Color3(0.06, 0.03, 0.02));
+  m.diffuseColor.copyFrom(on ? new B.Color3(0.05, 0.05, 0.05) : new B.Color3(0.02, 0.02, 0.02));
+}
 function setBeams(refs, on) {
   if (!refs) return;
   if (refs.lamps) {
@@ -551,16 +634,10 @@ function setBeams(refs, on) {
          ani rozbitý mech nesmie žiariť do tmy */
       if (l._lensOn !== en) {
         l._lensOn = en;
-        if (en) {
-          l.lensMat.emissiveColor = B.Color3.FromHexString("#ffb340").scale(0.95);
-          l.lensMat.diffuseColor = new B.Color3(0.05, 0.05, 0.05);
-        } else {
-          l.lensMat.emissiveColor = new B.Color3(0.06, 0.03, 0.02);
-          l.lensMat.diffuseColor = new B.Color3(0.02, 0.02, 0.02);
-        }
+        paintLens(l, en);
       }
       var glowEn = en && !ownCockpit;
-      if (l.glow.isEnabled() !== glowEn) l.glow.setEnabled(glowEn);
+      if (l.glow && l.glow.isEnabled() !== glowEn) l.glow.setEnabled(glowEn);
       if (refs === playerRefs && l.body)
         l.body.forEach(function (m) {
           if (m.isEnabled() === ownCockpit) m.setEnabled(!ownCockpit);
@@ -572,62 +649,88 @@ function setBeams(refs, on) {
     if (b.isEnabled() !== !!on) b.setEnabled(!!on);
   });
 }
-/* Stabilizácia lámp: go drží smer nôh, aim smer mieridla —
-   kužele nededia sklon trupu (hunch) ani hojdanie chôdze.
+/* Stabilizácia lámp: go drží smer nôh, aim smer veže so sklonom
+   mieridla, track smer na cieľ. Smer sa počíta vo svete a do dielu, na
+   ktorom lampa sedí (trup, panva), sa prevedie jeho skutočnou maticou,
+   takže kužeľ nededí kývanie panvy pri chôdzi, sklon trupu ani svah.
+   Ležiaci mech má lampy pevné v modeli.
    Rozbitá lampa visí nakrivo — vidíš ju aj bez HUD. */
+/* o koľko sa lampa na panve otáča s nohami do strany (úkrok) */
+function hipsYaw(refs, lamp) {
+  return lamp && lamp.hips && refs.gait ? refs.gait.yaw : 0;
+}
+/* Mech s kabínou v trupe má stred lámp priamo v kabíne: svetlo preto
+   vychádza až pred nosom, inak by oslepilo palubovku aj vlastný trup. */
+function spotOut(sp, refs) {
+  if (refs && refs.fixedCab) sp.position.addInPlace(sp.direction.scale(1.5));
+}
+function goYaw(refs) {
+  return refs && refs.lamps ? hipsYaw(refs, refs.lamps[0]) : 0;
+}
+/* o koľko je track lampa natočená voči veži, keď má svietiť do svetového
+   smeru want. Točí sa najviac 3 rad/s a len po medze trackTo: za nimi jej
+   bráni vlastný mech (hlava, pod) a cieľ tam neosvetlí */
+function trackTurn(refs, want, torsoYaw) {
+  var to = refs.lampLayout.trackTo || [-1.5, 1.5], full = Math.PI * 2;
+  var d = want - torsoYaw;
+  var step = 3 * clamp(G.elapsed - (refs.trackT || 0), 0, 0.1), now = refs.trackYaw || 0;
+  refs.trackT = G.elapsed;
+  d = clamp(d - Math.round(d / full) * full, to[0], to[1]);
+  return refs.trackYaw = now + clamp(d - now, -step, step);
+}
 function stabilizeLamps(refs, aimPitch, track) {
   if (!refs || !refs.lamps || !refs.torso) return;
-  var torsoRot = refs.torso.rotation.x;
-  var torsoYaw = refs.torso.rotation.y;
+  var world = refs.torso.computeWorldMatrix(true), inv = B.Matrix.Invert(world), invHips = null;
+  function worldDir(m, v) { return B.Vector3.TransformNormal(v, m).normalize(); }
+  var fwd = worldDir(world, B.Axis.Z), legs = worldDir(refs.root.computeWorldMatrix(true), B.Axis.Z);
+  var torsoYaw = Math.atan2(fwd.x, fwd.z), legYaw = Math.atan2(legs.x, legs.z);
+  var lying = worldDir(world, B.Axis.Y).y < 0.7;
   refs.lamps.forEach(function (l) {
-    /* go: smer nôh — rig ruší otočenie veže a vonkajšie lampy sa
-       rozvejarujú do prednej pologule (yawOff); sklon mieridla
-       ignoruje. aim: smer mieridla — vežu dedí, sklon celý. */
-    if (l.role === "track" && track) {
-      /* kardan na pleci: yaw aj pitch priamo na cieľ, veža nehrá rolu */
-      l.rig.rotation.x = -track.pitch - torsoRot + (l.alive ? 0 : l.brokenTilt);
-      l.rig.rotation.y = track.yawLocal;
-      l.rig.rotation.z = l.alive ? 0 : l.brokenRoll;
-      return;
-    }
-    var desired = (l.tilt || 0) - (aimPitch || 0) * (l.aimFollow || 0);
-    l.rig.rotation.x = desired - torsoRot + (l.alive ? 0 : l.brokenTilt);
-    l.rig.rotation.y = l.role === "go" ? -torsoYaw + (l.yawOff || 0) : 0;
-    l.rig.rotation.z = l.alive ? 0 : l.brokenRoll;
+    var tracking = l.role === "track" && track;
+    var pitch = tracking ? track.pitch : (aimPitch || 0) * (l.aimFollow || 0) - (l.tilt || 0);
+    var yaw = tracking ? torsoYaw + track.yawLocal
+      : l.role === "go" ? legYaw + hipsYaw(refs, l) + (l.yawOff || 0) : torsoYaw;
+    if (l.hips && !invHips) invHips = B.Matrix.Invert(refs.pelvis.computeWorldMatrix(true));
+    var d = lying ? B.Axis.Z : worldDir(l.hips ? invHips : inv, new B.Vector3(
+      Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)));
+    l.rig.rotation.set(-Math.asin(clamp(d.y, -1, 1)) + (l.alive ? 0 : l.brokenTilt),
+      Math.atan2(d.x, d.z), l.alive ? 0 : l.brokenRoll);
   });
 }
 /* Parametre skupiny lámp jednej úlohy (go/aim) zo živých lámp:
    podiel živých v skupine, priemerný sklon/sledovanie mierenia a
-   uhol/dosah skutočného svetla. null = skupina nesvieti. */
-function lampGroup(refs, role) {
+   uhol/dosah skutočného svetla. null = skupina nesvieti.
+   side (-1/1) = len lampy na tejto strane, yaw je potom ich smer. */
+function lampGroup(refs, role, side) {
   if (!refs || !refs.lamps) return null;
   var total = 0, alive = [];
   refs.lamps.forEach(function (l) {
-    if (l.role !== role) return;
+    if (l.role !== role || (side && l.x * side < 0)) return;
     total++;
     if (l.alive) alive.push(l);
   });
   if (!total || !alive.length) return null;
-  var g = { role: role, frac: alive.length / total, tilt: 0, aimFollow: 0, angle: 0, range: 0 };
+  var g = { role: role, frac: alive.length / total, tilt: 0, aimFollow: 0, angle: 0, range: 0, yaw: 0 };
   alive.forEach(function (l) {
     g.tilt += l.tilt; g.aimFollow += l.aimFollow;
     g.angle += l.angle; g.range += l.range;
+    if (side) g.yaw += l.yawOff || 0;
   });
   g.tilt /= alive.length; g.aimFollow /= alive.length;
-  g.angle /= alive.length; g.range /= alive.length;
+  g.angle /= alive.length; g.range /= alive.length; g.yaw /= alive.length;
   alive.forEach(function (l) {
-    g.angle = Math.max(g.angle, (l.angle || 0) + Math.abs(l.yawOff || 0));
+    g.angle = Math.max(g.angle, (l.angle || 0) + Math.abs((l.yawOff || 0) - g.yaw));
   });
   return g;
 }
 /* Svetová poloha stredu živých lámp — skutočné svetlo vychádza
    presne odtiaľ, kde lampy na modeli sú, nie z vymysleného bodu. */
-function lampWorldPos(refs, role) {
+function lampWorldPos(refs, role, side) {
   if (!refs || !refs.lamps) return null;
   var sum = null, n = 0;
   refs.lamps.forEach(function (l) {
     if (!l.alive) return;
-    if (role && l.role !== role) return;
+    if ((role && l.role !== role) || (side && l.x * side < 0)) return;
     l.rig.computeWorldMatrix(true);
     var p = l.rig.getAbsolutePosition();
     sum = sum ? sum.add(p) : p.clone(); n++;
@@ -641,9 +744,8 @@ function breakLamp(refs, lamp, point) {
   lamp.alive = false; lamp.hp = 0;
   lamp.brokenTilt = 0.38;
   lamp.brokenRoll = lamp.idx % 2 ? -0.22 : 0.22;
-  lamp.lensMat.emissiveColor = new B.Color3(0.06, 0.03, 0.02);
-  lamp.lensMat.diffuseColor = new B.Color3(0.02, 0.02, 0.02);
-  lamp.beam.setEnabled(false); lamp.glow.setEnabled(false);
+  paintLens(lamp, false);
+  lamp.beam.setEnabled(false); if (lamp.glow) lamp.glow.setEnabled(false);
   var pos = point;
   if (!pos) { lamp.rig.computeWorldMatrix(true); pos = lamp.rig.getAbsolutePosition(); }
   burst(pos.clone(), 22, new B.Color4(1, 0.85, 0.45, 1),
@@ -689,7 +791,7 @@ function toggleLights() {
   tone(G.lights ? 880 : 520, .07, "square", .04);
   syncLightsBtn();
 }
-/* Aktualizácia reflektorov každý frame: trupové lampy kam idem,
+/* Aktualizácia reflektorov každý frame: lampy na panve kam idem,
    pri hlave kam mierim; nepriatelia podľa vypínača svojho pilota
    (updateEnemyLights), konvoj svieti v noci tiež. Sila svetla aj
    kužele podľa živých lámp. */
@@ -700,6 +802,7 @@ function updateLights() {
   }
   var night = nightFactor();
   beamMat.alpha = 0.02 + night * 0.075;
+  beamGoMat.alpha = beamMat.alpha * 0.4;
   var flick = G.power === "boot" ? (Math.random() < 0.55 ? 1 : 0.15) : 1;
   var pFrac = lampFrac(playerRefs);
   var pOn = playerLightsOn() && pFrac > 0;
@@ -717,12 +820,10 @@ function updateLights() {
     var lp = lampWorldPos(playerRefs, "track");
     if (lp) {
       var dx = tp.x - lp.x, dy = tp.y - lp.y, dz = tp.z - lp.z;
-      var wantYaw = Math.atan2(dx, dz);
-      var yawLocal = ((wantYaw - (G.heading - G.torso) + Math.PI * 3)
-        % (Math.PI * 2)) - Math.PI;
-      trackAim = { yawLocal: clamp(yawLocal, -1.5, 1.5),
+      var turn = trackTurn(playerRefs, Math.atan2(dx, dz), G.heading - G.torso);
+      trackAim = { yawLocal: turn,
         pitch: clamp(Math.atan2(dy, Math.hypot(dx, dz)), -0.6, 0.6),
-        wantYaw: wantYaw };
+        yaw: G.heading - G.torso + turn };
     }
   }
   stabilizeLamps(playerRefs, G.power === "off" ? 0 : G.pitch, trackAim);
@@ -731,49 +832,66 @@ function updateLights() {
     var tPos = lampWorldPos(playerRefs, "track");
     if (tPos) playerSpotTrack.position.copyFrom(tPos);
     playerSpotTrack.direction.set(
-      Math.sin(trackAim.wantYaw) * Math.cos(trackAim.pitch),
+      Math.sin(trackAim.yaw) * Math.cos(trackAim.pitch),
       Math.sin(trackAim.pitch),
-      Math.cos(trackAim.wantYaw) * Math.cos(trackAim.pitch));
+      Math.cos(trackAim.yaw) * Math.cos(trackAim.pitch));
     playerSpotTrack.angle = trackGrp.angle;
     playerSpotTrack.range = trackGrp.range;
-    playerSpotTrack.intensity = 7500 * (0.3 + 0.7 * night) * flick
+    playerSpotTrack.intensity = 11250 * (0.3 + 0.7 * night) * flick
       * Math.pow(trackGrp.frac, 0.7);
   } else playerSpotTrack.intensity = 0;
   /* go svieti kam idem (smer nôh), aim kam mierim (veža) */
-  [["go", playerSpotGo, 1700, G.heading],
-   ["aim", playerSpotAim, 6500, G.heading - G.torso]]
-    .forEach(function (cfg) {
-      var grp = pOn ? lampGroup(playerRefs, cfg[0]) : null;
-      var sp = cfg[1], yaw = cfg[3];
-      if (!grp) { sp.intensity = 0; return; }
-      var beamPitch = G.pitch * grp.aimFollow - grp.tilt;
-      sp.direction.set(Math.sin(yaw) * Math.cos(beamPitch),
-        Math.sin(beamPitch), Math.cos(yaw) * Math.cos(beamPitch));
-      var pos = lampWorldPos(playerRefs, cfg[0]);
-      if (pos) sp.position.copyFrom(pos);
-      sp.angle = grp.angle; sp.range = grp.range;
-      sp.intensity = cfg[2] * (0.3 + 0.7 * night) * flick
-        * Math.pow(grp.frac, 0.7);
-    });
+  var fan = playerRefs && playerRefs.lampLayout.goFan;
+  function aimSpot(sp, role, power, yaw, side) {
+    var grp = pOn ? lampGroup(playerRefs, role, side) : null;
+    if (!grp) { sp.intensity = 0; return; }
+    var pos = lampWorldPos(playerRefs, role, side);
+    var pitch = G.pitch * grp.aimFollow - grp.tilt;
+    sp.angle = grp.angle; sp.range = grp.range;
+    if (side) {
+      /* Vejár do 180°: každá strana má svoje svetlo s veľkým rozptylom.
+         Také by bolo najjasnejšie tesne pri nohách, preto svieti z bodu
+         2 m pred lampami a 2,8 m nad nimi (sú nízko na panve) a mieri
+         vyššie než samotné lampy. Hodnoty sú vyrátané na rovnomerný jas
+         v celom oblúku. */
+      pos.y += 2.8;
+      pos.x += Math.sin(yaw) * 2 + Math.cos(yaw) * side * 1.5;
+      pos.z += Math.cos(yaw) * 2 - Math.sin(yaw) * side * 1.5;
+      yaw += grp.yaw; pitch += 0.4; sp.angle = 5.15;
+    }
+    sp.position.copyFrom(pos);
+    sp.direction.set(Math.sin(yaw) * Math.cos(pitch),
+      Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    spotOut(sp, playerRefs);
+    sp.intensity = power * (0.3 + 0.7 * night) * flick * Math.pow(grp.frac, 0.7);
+  }
+  var goPower = playerRefs && playerRefs.lampLayout.goPower || 1;
+  aimSpot(playerSpotGo, "go", fan ? 2400 : 1700 * goPower, G.heading + goYaw(playerRefs), fan ? -1 : 0);
+  if (fan) aimSpot(playerSpotTrack, "go", 2400, G.heading + goYaw(playerRefs), 1);
+  aimSpot(playerSpotAim, "aim", 9750, G.heading - G.torso);
   /* nepriatelia: kužele všetkým svietiacim, skutočné svetlo len
      dvom najbližším; mech s rozbitými lampami nesvieti vôbec */
   var lit = [];
   G.enemies.forEach(function (e) {
     var eDist = Math.hypot(G.px - e.x, G.pz - e.z);
-    var eAimPitch = e.state === "combat" && e.tracked
-      ? clamp(Math.atan2(terrainH(G.px, G.pz) + 3.4
-          - (terrainH(e.x, e.z) + 5), Math.max(10, eDist)), -0.35, 0.35)
-      : 0;
-    e._aimPitch = eAimPitch;
+    /* v boji mieri na teba, alebo kde ťa videl naposledy; sklon sa mení
+       plynule, nie skokom pri každom strome medzi vami */
+    var wantPitch = 0;
+    if (e.state === "combat") {
+      var tgtY = e.tracked ? playerBodyPoint(4.65, 0).y : terrainH(e.knownX, e.knownZ) + 5;
+      var tgtD2 = e.tracked ? eDist : Math.hypot(e.knownX - e.x, e.knownZ - e.z);
+      wantPitch = clamp(Math.atan2(tgtY - (terrainH(e.x, e.z) + e.barTop * 0.75),
+        Math.max(10, tgtD2)), -0.35, 0.35);
+    }
+    var eAimPitch = (e._aimPitch || 0) + (wantPitch - (e._aimPitch || 0))
+      * Math.min(1, (G.elapsed - (e._aimT || 0)) * 3);
+    e._aimPitch = eAimPitch; e._aimT = G.elapsed;
     var eTrack = null;
     if (lampGroup(e.refs, "track")) {
       if (e.state === "combat" && e.tracked) {
-        var wantYawE = Math.atan2(G.px - e.x, G.pz - e.z);
-        var yawLocalE = ((wantYawE - (e.heading + (e.torsoAng || 0))
-          + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-        eTrack = { yawLocal: clamp(yawLocalE, -1.5, 1.5), pitch: eAimPitch };
-        e._trackYaw = wantYawE;
-      } else eTrack = { yawLocal: 0, pitch: 0 };
+        eTrack = { yawLocal: trackTurn(e.refs, Math.atan2(G.px - e.x, G.pz - e.z),
+          e.heading + (e.torsoAng || 0)), pitch: eAimPitch };
+      } else eTrack = { yawLocal: trackTurn(e.refs, 0, 0), pitch: 0 };
     }
     stabilizeLamps(e.refs, eAimPitch, eTrack);
     /* kužele podľa vypínača pilota (updateEnemyLights); pri štarte
@@ -794,26 +912,27 @@ function updateLights() {
     if (!item || item.d > 260) { sp.intensity = 0; return; }
     var e = item.e, eyaw = e.heading + (e.torsoAng || 0);
     /* skutočné svetlo nepriateľa = track na pleci (Wolverine,
-       stále na teba), inak aim pri hlave, po rozbití trupová go;
+       stále na teba), inak aim pri hlave, po rozbití cestná go;
        ostatné lampy vidíš ako kužele */
     var grp = lampGroup(e.refs, "track") || lampGroup(e.refs, "aim")
       || lampGroup(e.refs, "go");
     if (!grp) { sp.intensity = 0; return; }
     var pos = lampWorldPos(e.refs, grp.role);
     if (pos) sp.position.copyFrom(pos);
-    var eYaw = grp.role === "go" ? e.heading
-      : grp.role === "track" && e._trackYaw != null ? e._trackYaw : eyaw;
+    var eYaw = grp.role === "go" ? e.heading + goYaw(e.refs)
+      : grp.role === "track" ? eyaw + (e.refs.trackYaw || 0) : eyaw;
     var eBeamPitch = (e._aimPitch || 0) * grp.aimFollow - grp.tilt;
     sp.direction.set(Math.sin(eYaw) * Math.cos(eBeamPitch),
       Math.sin(eBeamPitch),
       Math.cos(eYaw) * Math.cos(eBeamPitch)).normalize();
+    spotOut(sp, e.refs);
     sp.angle = grp.angle; sp.range = grp.range;
-    sp.intensity = (grp.role === "go" ? 1500 : 3800) * night
+    sp.intensity = (grp.role === "go" ? 1500 * (e.refs.lampLayout.goPower || 1) : 5700) * night
       * Math.pow(grp.frac, 0.7);
   });
   (G.convoy || []).forEach(function (v) {
     if (v.beams) v.beams.forEach(function (b) {
-      var on = !v.dead && night > 0.22;
+      var on = !v.dead && night > 0.22 && !(b.name === "beam" && v.s > G.convoyIn - 20); /* pred bránou zhasne */
       if (b.isEnabled() !== on) b.setEnabled(on);
     });
   });

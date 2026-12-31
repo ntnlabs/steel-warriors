@@ -23,6 +23,7 @@ button{cursor:pointer}
 .topbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);background:linear-gradient(180deg,#18222c,#10161d);padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06)}
 .logo{font-size:clamp(22px,4.5vw,38px);font-weight:bold;letter-spacing:2px;color:var(--amber);line-height:1;text-shadow:0 2px 0 #4a3200,0 0 22px rgba(255,176,0,.22)}
 .logo small{display:block;font-size:11px;letter-spacing:4px;color:var(--green);margin-top:6px;text-shadow:none}
+#musicBtn{margin-left:auto}
 .sysinfo{font-size:11px;color:var(--muted);text-align:right;line-height:1.7}
 .sysinfo b{color:var(--green)}
 h2.sec{font-size:14px;letter-spacing:3px;color:var(--green);margin:26px 0 10px;border-bottom:1px dashed var(--line2);padding-bottom:6px;overflow:hidden}
@@ -41,7 +42,8 @@ h2.sec span{color:var(--muted);letter-spacing:1px;font-size:11px;float:right;mar
 .card.locked .lockprog{margin-top:auto;color:var(--amber);font-size:12px;letter-spacing:1px;line-height:1.9}
 .card:hover{border-color:var(--line2)}
 .card.locked{border-color:rgba(255,176,0,.7)}
-.card.sel{border:2px solid var(--amber);background:linear-gradient(180deg,#1e2a22,#162019);box-shadow:0 0 0 1px #000,0 0 18px rgba(255,176,0,.16) inset,0 8px 22px rgba(0,0,0,.35)}
+/* vybrané: druhý pixel rámu je tieň dovnútra, hrubší border by zúžil obsah a prelomil text */
+.card.sel{border-color:var(--amber);background:linear-gradient(180deg,#1e2a22,#162019);box-shadow:inset 0 0 0 1px var(--amber),0 0 0 1px #000,0 0 18px rgba(255,176,0,.16) inset,0 8px 22px rgba(0,0,0,.35)}
 .card h3{margin:0 0 2px;font-size:17px;color:#fff;letter-spacing:1px}
 .card .cls{font-size:11px;color:var(--amber);letter-spacing:2px}
 .card p{font-size:12px;color:var(--muted);line-height:1.55;margin:8px 0}
@@ -66,7 +68,7 @@ h2.sec span{color:var(--muted);letter-spacing:1px;font-size:11px;float:right;mar
 .bar i{display:block;height:100%;background:var(--green-dim)}
 .bar.amber i{background:var(--amber)} .bar.cyan i{background:#3d9db8}
 .stat .val{width:34px;text-align:right;color:var(--text)}
-.mech-art{height:86px;display:flex;align-items:flex-end;justify-content:center;margin:6px 0 2px}
+.mech-art{height:98px;display:flex;align-items:flex-end;justify-content:center;margin:6px 0 2px}
 /* CSS mech siluety */
 .m{position:relative;width:54px}
 .m .torso{margin:0 auto;background:linear-gradient(180deg,#7b8f6a,#55684a);border:2px solid #0a0d08;position:relative;box-shadow:inset 0 0 0 2px rgba(255,255,255,.08)}
@@ -80,8 +82,7 @@ h2.sec span{color:var(--muted);letter-spacing:1px;font-size:11px;float:right;mar
 .slot .lbl{font-size:11px;color:var(--amber);letter-spacing:1px;line-height:1.5}
 .slot .lbl small{display:block;color:var(--muted);letter-spacing:0}
 .slot select{background:#060805;color:var(--green);border:1px solid var(--line2);padding:8px;font-size:13px;width:100%;min-height:44px}
-.slot .sloterr{color:var(--red);font-size:14px;font-weight:bold;line-height:1.5;margin-bottom:6px}
-.slot select.err{border-color:var(--red);box-shadow:0 0 0 1px var(--red)}
+.slot option:disabled{color:#56636c}
 .upg{background:#060805;color:var(--amber);border:1px solid var(--amber);padding:8px 12px;font-size:12px;letter-spacing:1px;white-space:nowrap}
 .upg:active{transform:translateY(1px)}
 .slotbtns{display:flex;flex-direction:column;gap:6px}
@@ -99,7 +100,7 @@ h2.sec span{color:var(--muted);letter-spacing:1px;font-size:11px;float:right;mar
 .duelrow .dlbl{flex:0 0 118px;font-size:13px;letter-spacing:2px;color:var(--amber)}
 .duelopts{display:flex;flex-wrap:wrap;gap:8px;flex:1}
 .duelopt{background:#060805;border:1px solid var(--line2);color:var(--muted);padding:10px 14px;font-size:13px;letter-spacing:1px;min-height:44px}
-.duelopt.sel{border:2px solid var(--amber);color:var(--amber);background:rgba(255,176,0,.10)}
+.duelopt.sel{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber);color:var(--amber);background:rgba(255,176,0,.10)}
 .duelopt small{display:block;font-size:10px;color:var(--muted);letter-spacing:0;margin-top:2px}
 .wstats{display:flex;gap:14px;flex-wrap:wrap;align-items:baseline;font-size:12px;color:var(--muted);margin-top:4px}
 .wstats .dmgstat{font-size:15px;color:var(--amber);letter-spacing:1px}
@@ -139,7 +140,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 .camctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);padding:10px 14px;font-size:12px;margin-top:10px}
 .camctl .cam-lbl{color:var(--amber);letter-spacing:2px;font-size:11px}
 .camopt{flex:1;min-width:150px;background:#060805;border:1px solid var(--line2);color:var(--muted);padding:10px 12px;font-size:13px;letter-spacing:2px}
-.camopt.sel{border:2px solid var(--amber);color:var(--amber);background:rgba(255,176,0,.10)}
+.camopt.sel{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber);color:var(--amber);background:rgba(255,176,0,.10)}
 .camctl .cam-note{flex-basis:100%;color:var(--muted);line-height:1.6}
 /* profil pilota (driver): hodnosť, body a rekordy — veľké čísla, čitateľné aj bez okuliarov */
 .driver{background:linear-gradient(180deg,#18222c,#10161d);border:1px solid var(--line);padding:12px 14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
@@ -240,13 +241,9 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 #hitmarker{left:50%;top:50%;transform:translate(-50%,-50%);color:var(--red);font-size:34px;opacity:0;text-shadow:0 0 12px rgba(255,60,40,.8)}
 #hpBars{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .hpbar{position:absolute;width:218px;transform:translate(-50%,-100%);text-align:center;pointer-events:none}
-.hpbar .nm{font-size:13px;font-weight:bold;letter-spacing:1px;color:#fff;text-shadow:0 1px 3px #000,0 0 6px #000;white-space:nowrap}
 .hpbar .track{height:10px;margin-top:2px;background:rgba(0,0,0,.6);border:1px solid rgba(0,0,0,.85);box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.hpbar.tgt .track{box-shadow:0 0 0 2px #ffa642}
 .hpbar .fill{height:100%;width:100%;background:#5dd94a;transition:width .12s}
-/* detail komponentov nad nepriateľom: mini diagram + laser / AC / nohy / pás, farebne podľa stavu */
-.hpbar .comps{display:flex;align-items:center;justify-content:center;gap:6px;margin-top:2px;background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.22);padding:4px 7px;font-size:12px;line-height:1.45;letter-spacing:.3px;color:#dfe9ef;white-space:nowrap;text-shadow:0 1px 2px #000}
-.hpbar .comps .mechDoll{width:25px;height:40px;flex:none}
-.hpbar .comps b{font-weight:bold}
 .dmgnum{position:absolute;transform:translate(-50%,-50%);color:#ffd76a;font-weight:bold;font-size:16px;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.7);pointer-events:none;white-space:nowrap}
 #lockMarker{width:78px;height:78px;transform:translate(-50%,-50%);border:2px solid var(--amber);border-radius:6px;align-items:flex-end;justify-content:center;box-shadow:0 0 14px rgba(255,176,0,.35),inset 0 0 18px rgba(255,176,0,.12)}
 #lockMarker span{font-size:11px;letter-spacing:1px;color:#fff;background:rgba(0,0,0,.6);padding:1px 7px;margin-bottom:5px;text-shadow:0 1px 3px #000}
@@ -262,17 +259,27 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 .pill b{color:var(--amber)} .pill .g{color:var(--green)} .pill .r{color:var(--red)}
 #tdClock{font-size:12px;color:var(--muted);letter-spacing:1px;margin-top:1px;white-space:nowrap}
 #tdClock #clockTxt{color:#fff;font-size:15px;letter-spacing:2px}
-#minimapWrap{top:64px;right:8px;text-align:center;display:flex;flex-direction:column;align-items:flex-end}
-#minimap{background:rgba(6,10,8,.88);border:1px solid rgba(140,180,200,.55);box-shadow:0 8px 20px rgba(0,0,0,.4)}
-#minimapWrap .cap{display:block;width:150px;box-sizing:border-box;font-size:10px;color:var(--text);letter-spacing:2px;margin-top:3px;padding:1px 7px;background:rgba(6,10,14,.72);border:1px solid rgba(140,180,200,.35)}
+#radarWrap{top:64px;right:8px;text-align:center;display:flex;flex-direction:column;align-items:flex-end}
+#radarScreen{width:150px;height:150px;border-radius:50%;border:1px solid rgba(140,180,200,.55);box-shadow:0 8px 20px rgba(0,0,0,.4)}
+#radarWrap .cap{display:block;width:150px;box-sizing:border-box;font-size:10px;color:var(--text);letter-spacing:2px;margin-top:3px;padding:1px 7px;background:rgba(6,10,14,.72);border:1px solid rgba(140,180,200,.35)}
 #bottomHud{left:0;right:0;bottom:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:end;gap:8px;padding:8px;padding-bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 .panel{background:linear-gradient(180deg,rgba(10,18,24,.90),rgba(6,10,14,.88));border:1px solid rgba(140,180,200,.55);padding:9px 11px;font-size:12px;box-shadow:0 8px 22px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(3px)}
-#armorPanel{min-width:212px;justify-self:start}
-#armorPanel h4,#weapPanel h4{margin:0 0 6px;font-size:10px;letter-spacing:2px;color:var(--muted)}
-#armorPanel h4{font-size:14px;letter-spacing:1px;color:#fff}
-#armorBody{display:flex;gap:9px;align-items:center}
-#armorRows{flex:1;min-width:0}
-#armorDoll .mechDoll{width:46px;height:73px}
+#statPanels{justify-self:start;display:flex;flex-direction:column;gap:8px}
+.statPanel{min-width:212px}
+.statPanel h4,#weapPanel h4{margin:0 0 6px;font-size:10px;letter-spacing:2px;color:var(--muted)}
+.statPanel h4{font-size:14px;letter-spacing:1px;color:#fff;white-space:nowrap}
+.statBody{display:flex;gap:9px;align-items:center}
+.statRows{flex:1;min-width:0}
+.statPanel .mechDoll{width:46px;height:73px}
+[id$="p_lamp"]{font-size:13px;font-weight:bold}
+/* cieľ: rovnaký panel nad vlastným mechom, oranžový ako displej CIEĽ */
+#targetPanel{border-color:rgba(255,166,66,.6)}
+#targetPanel h4{color:#ffa642;margin-bottom:1px}
+#targetPanel.lost{border-color:rgba(143,116,82,.6)} #targetPanel.lost h4{color:#b39468} #targetPanel.lost .statBody,#targetPanel.lost #targetWeaps{opacity:.55}
+#targetPanel.lost #targetInfo{color:var(--amber)}
+#targetInfo{font-size:11px;letter-spacing:.5px;color:var(--text);margin-bottom:4px;white-space:nowrap}
+#targetWeaps{display:flex;flex-wrap:wrap;gap:2px 12px;width:0;min-width:100%;margin-top:5px;font-size:12px;font-weight:bold;color:#b8f0d8}
+#game.cockpit-on #targetWeaps{display:none}
 .arow{display:flex;align-items:center;gap:7px;margin:4px 0;font-size:10px}
 .arow .nm{width:52px;color:var(--muted);white-space:nowrap}
 .arow .bar{height:9px}
@@ -285,9 +292,9 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 #heatWrap::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(80% - 1px),rgba(255,255,255,.85) calc(80% - 1px) calc(80% + 1px),transparent calc(80% + 1px) calc(90% - 1px),rgba(255,255,255,.85) calc(90% - 1px) calc(90% + 1px),transparent calc(90% + 1px));pointer-events:none}
 #heatBar{height:100%;width:0%;background-color:#3ecf5a;background-image:repeating-linear-gradient(90deg,rgba(0,0,0,.30) 0 2px,transparent 2px 15px);box-shadow:0 0 14px rgba(255,176,0,.35)}
 #heatLabel{font-size:16px;font-weight:bold;letter-spacing:1px;min-height:20px;white-space:nowrap}
-/* pocet raketovych salv: pravy horny roh, panel nad minimapou (nie dole),
+/* pocet raketovych salv: pravy horny roh, panel nad radarom (nie dole),
    velke cislo, viditelne na desktope, mobile aj v kokpite; kazdy pod
-   vlastny riadok. Bez raket je panel skryty a minimapa je hore ako predtym. */
+   vlastny riadok. Bez raket je panel skryty a radar je hore ako predtym. */
 #rocketAmmo{display:none;margin-bottom:6px;padding:5px 10px 6px;font-size:14px;letter-spacing:1px;color:var(--muted);line-height:1.25;text-align:right;background:linear-gradient(180deg,rgba(10,18,24,.90),rgba(6,10,14,.88));border:1px solid rgba(255,176,0,.55);box-shadow:0 8px 22px rgba(0,0,0,.38),inset 0 1px 0 rgba(255,255,255,.07);backdrop-filter:blur(3px)}
 #rocketAmmo .rammo{display:flex;align-items:baseline;justify-content:space-between;gap:16px;white-space:nowrap}
 #rocketAmmo .rammo b{font-size:26px;color:var(--amber);vertical-align:-2px}
@@ -339,12 +346,12 @@ input[type=range]{width:100%;accent-color:var(--amber)}
    pod ním a najkratší — cieľ misie — až dole */
 #leftHud{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;align-items:flex-start;gap:6px;pointer-events:none;font-family:"Courier New",monospace}
 #pauseBtns{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;max-width:min(560px,calc(100vw - 128px))}
-/* mobilné ovládanie — kompaktný zhluk namiesto vysokého stĺpca: vľavo joystick,
+/* mobilné ovládanie — kompaktný zhluk namiesto vysokého stĺpca: vľavo joystick (medzi panelmi cieľa a vlastného mecha),
    vpravo vedľa seba mriežka mierenia (veža + sklon) a stĺpec paľby (PAĽ 1 / PAĽ 2 + ALPHA).
    Celá pravá strana je vysoká len ~132 px, takže sa zmestí na výšku aj na šírku telefónu. */
-#touchUI{position:absolute;inset:auto 0 calc(128px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) 0;display:none;justify-content:space-between;align-items:flex-end;padding:0 10px;pointer-events:none}
+#touchUI{position:absolute;inset:auto 0 calc(128px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) 0;display:none;justify-content:flex-end;padding:0 10px;pointer-events:none}
 #touchUI button{pointer-events:auto;width:48px;height:48px;border-radius:50%;background:rgba(10,16,8,.65);border:2px solid var(--line2);color:var(--green);font-size:17px}
-#stick{width:118px;height:118px;border-radius:50%;border:2px solid var(--line2);background:rgba(10,16,8,.5);position:relative;pointer-events:auto;flex:none}
+#stick{display:none;width:118px;height:118px;margin-left:2px;border-radius:50%;border:2px solid var(--line2);background:rgba(10,16,8,.5);position:relative;pointer-events:auto;flex:none}
 #stickKnob{width:48px;height:48px;border-radius:50%;background:rgba(141,255,106,.35);border:2px solid var(--green);position:absolute;left:35px;top:35px}
 .touch-right{display:flex;gap:8px;align-items:flex-end}
 .aimGrid{display:grid;grid-template-columns:48px 48px;gap:8px}
@@ -355,16 +362,21 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 #alphaBtn{width:52px!important;height:54px!important;border-radius:14px!important;border-color:var(--red)!important;color:var(--red)!important;font-size:10px!important;letter-spacing:0;white-space:nowrap;padding:0}
 #touchUI button.held{background:rgba(141,255,106,.3);border-color:var(--green)}
 /* kompaktný panel zbraní pre mobil: skupiny SK1/SK2 + integrita každej zbrane (nahrádza skrytý desktopový panel aj zrušené tlačidlo ZBRAŇ) */
-#mobWeapPanel{display:none;left:8px;bottom:262px;width:162px;padding:7px 8px}
+#mobWeapPanel{display:none;left:8px;bottom:282px;width:162px;padding:7px 8px}
 #mobWeapPanel h4{margin:0 0 4px;font-size:9px;letter-spacing:2px;color:var(--muted)}
 #mobWeapPanel .wrow{font-size:10px;padding:2px 3px;gap:6px}
-@media (pointer:coarse){#touchUI{display:flex} #mobWeapPanel{display:block} #weapPanel{display:none}}
+@media (pointer:coarse){#touchUI{display:flex} #stick,#mobWeapPanel{display:block} #weapPanel{display:none}
+  #game.has-target #mobWeapPanel{bottom:486px}
+}
 #game.cockpit-on #mobWeapPanel{display:none!important} /* v kokpite tabuľky na pulte + panel vpravo dole stačia */
-/* krátka obrazovka na šírku (landscape telefón): všetko menšie, minimapa zmenšená hore, panel zbraní hore vľavo — nič nepretečie von */
+/* krátka obrazovka na šírku (landscape telefón): všetko menšie, radar zmenšený hore, panel zbraní hore vľavo — nič nepretečie von */
 @media (pointer:coarse) and (max-height:520px){
   #touchUI{bottom:calc(98px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-  #armorPanel{padding:6px 8px} #armorDoll .mechDoll{width:34px;height:54px}
-  .arow{font-size:9px;margin:2px 0} #armorPanel h4{margin-bottom:3px}
+  .statPanel{padding:6px 8px;min-width:178px} .statPanel .mechDoll{width:34px;height:54px}
+  .arow{font-size:9px;margin:2px 0} .statPanel h4{margin-bottom:3px}
+  /* nízka obrazovka: cieľ vedľa vlastného mecha, nie nad ním */
+  #statPanels{flex-direction:row-reverse;align-items:flex-end}
+  #targetWeaps{display:none} #game.has-target #mobWeapPanel{bottom:202px}
   #centerPanel{padding:6px 9px;min-width:150px} #warn{min-height:0;font-size:10px}
   #speedo{font-size:16px} #heatWrap{height:15px;margin:3px 0} #heatLabel{font-size:12px;min-height:15px} #heatMini{width:112px;height:9px;top:calc(50% + 37px)}
   .aimGrid{grid-template-columns:44px 44px;gap:6px}
@@ -372,14 +384,17 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   .fireCol{gap:6px}.fireRow{gap:6px}
   #fireBtn{width:96px!important;height:56px!important;font-size:13px!important}
   #fire2Btn,#alphaBtn{width:45px!important;height:42px!important;font-size:9.5px!important}
-  #stick{width:88px;height:88px}
+  #stick{width:88px;height:88px;margin:0;position:absolute;left:10px;bottom:calc(98px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   #stickKnob{width:40px;height:40px;left:24px;top:24px}
   #mobWeapPanel{bottom:202px;top:auto;width:148px}
   #mobWeapPanel h4{display:none}
-  #minimapWrap{top:58px} #minimap{width:72px;height:72px} #minimapWrap .cap{display:none}
+  #radarWrap{top:58px} #radarScreen{width:72px;height:72px} #radarWrap .cap{display:none}
 }
 /* overlay konca / pauzy */
 .overlay{position:absolute;inset:0;background:rgba(4,6,3,.86);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
+#loadOverlay{background:#04060a;color:var(--amber);font-size:20px;letter-spacing:4px;animation:loadIn .01s .25s both}
+@keyframes loadIn{from{visibility:hidden}to{visibility:visible}}
+#game.endcam>:not(canvas):not(.overlay):not(#errBox){display:none!important} /* záverečná kamera: len obraz, bez prístrojov */
 .overlay .box{background:var(--panel);border:2px solid var(--amber);padding:22px;max-width:680px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;text-align:center}
 .overlay h2{margin:0 0 6px;color:var(--amber);letter-spacing:3px;font-size:24px}
 .overlay p,.overlay .endstats{font-size:13px;line-height:1.8;color:var(--muted)}
@@ -401,14 +416,14 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 @media (max-width:640px){
   #lockHud{min-width:0;width:calc(100vw - 16px)}
   #lockTxt{white-space:normal;font-size:11px;line-height:1.45}
-  #armorPanel{min-width:178px} #weapPanel{display:none} #centerPanel{min-width:148px;padding:7px 8px} #speedo{font-size:17px} #heatWrap{height:20px} #heatLabel{font-size:13.5px;min-height:17px}
-  #armorDoll .mechDoll{width:38px;height:60px} .arow .nm{width:46px} .arow .pct{width:32px}
-  #minimap{width:104px;height:104px} #minimapWrap .cap{width:104px}
+  .statPanel{min-width:178px} #weapPanel{display:none} #centerPanel{min-width:148px;padding:7px 8px} #speedo{font-size:17px} #heatWrap{height:20px} #heatLabel{font-size:13.5px;min-height:17px}
+  .statPanel .mechDoll{width:38px;height:60px} .arow .nm{width:46px} .arow .pct{width:32px}
+  #radarScreen{width:104px;height:104px} #radarWrap .cap{width:104px}
   .slot{grid-template-columns:1fr} .upg,.dng{width:100%} .duelrow .dlbl{flex-basis:100%}
 }
-/* landscape telefónu: zmenšená minimapa hore musí platiť aj pri šírke ≤ 640 px (preto je toto pravidlo až tu, na konci) */
+/* landscape telefónu: zmenšený radar hore musí platiť aj pri šírke ≤ 640 px (preto je toto pravidlo až tu, na konci) */
 @media (pointer:coarse) and (max-height:520px){
-  #minimapWrap{top:58px} #minimap{width:72px;height:72px} #minimapWrap .cap{display:none}
+  #radarWrap{top:58px} #radarScreen{width:72px;height:72px} #radarWrap .cap{display:none}
 }
 
 /* ---------- V2 Babylon: plátno, chyby, ukazovateľ torza ---------- */
@@ -447,8 +462,8 @@ input[type=range]{width:100%;accent-color:var(--amber)}
   #pauseBtns .hudbtn{padding:6px 2px;font-size:11px;letter-spacing:0;min-height:42px;line-height:1.3;white-space:normal}
   #escBtn{grid-column:span 2}
   .hudbtn{padding:7px 8px;font-size:11px}
-  #minimapWrap{top:221px}
-  #minimap{width:92px;height:92px} #minimapWrap .cap{width:92px}
+  #radarWrap{top:221px}
+  #radarScreen{width:92px;height:92px} #radarWrap .cap{width:92px}
   #msgCenter{top:37%;width:64vw}
   #bottomHud{grid-template-columns:auto auto;justify-content:space-between}
 }

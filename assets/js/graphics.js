@@ -40,26 +40,47 @@ var MAT = {
   rock:   pbr("rock", "#6e5c4c", 0.95, 0.0),
   hill:   pbr("hill", "#5d4128", 1.0, 0.0),
   pine:   pbr("pine", "#2e4230", 0.95, 0.0),
-  trunk:  pbr("trunk", "#4a3826", 0.95, 0.0),
   containerA: pbr("contA", "#66503a", 0.6, 0.45),
   containerB: pbr("contB", "#46545a", 0.6, 0.45),
   barrelRed: pbr("barrelRed", "#7e2a20", 0.45, 0.5),
+  barrelYellow: pbr("barrelYellow", "#c79a1c", 0.45, 0.5),
   barrelBlue: pbr("barrelBlue", "#2c4a6e", 0.45, 0.5),
   block: pbr("block", "#a89a86", 0.85, 0.05),
   blockB: pbr("blockB", "#8f8271", 0.85, 0.05)
 };
 
-/* kužeľ reflektora: aditívny, priesvitný, bez zápisu hĺbky — viditeľný
-   lúč v tme aj hmle; skutočné osvetlenie robia SpotLighty (updateLights) */
-var beamMat = (function () {
-  var m = new B.StandardMaterial("beamMat", scene);
+/* kužeľ reflektora: len jemný opar v tme, skutočné osvetlenie robia
+   SpotLighty (updateLights). Okraje sa rozplývajú (fresnel), do diaľky
+   mizne (alfa vrcholov). beamGoMat = lampy pod nohy, tie sú najslabšie. */
+function beamMaterial(name) {
+  var m = new B.StandardMaterial(name, scene);
   m.emissiveColor = B.Color3.FromHexString("#ffdf9e").scale(0.55);
   m.diffuseColor = new B.Color3(0, 0, 0);
   m.alpha = 0.04; m.disableLighting = true; m.backFaceCulling = false;
   m.disableDepthWrite = true; m.fogEnabled = false;
   m.alphaMode = B.Engine.ALPHA_ADD;
+  m.emissiveFresnelParameters = new B.FresnelParameters({
+    leftColor: B.Color3.Black(), rightColor: B.Color3.White(), bias: 0, power: 1.6 });
   return m;
-})();
+}
+var beamMat = beamMaterial("beamMat"), beamGoMat = beamMaterial("beamGoMat");
+/* kužeľ pozdĺž osi z, začína v bode [x, y, z] rodiča */
+function beamCone(parent, len, nearDia, farDia, x, y, z, mat) {
+  var m = B.MeshBuilder.CreateCylinder("beam", { height: len, diameterTop: farDia,
+    diameterBottom: nearDia, tessellation: 24, subdivisions: 6, cap: B.Mesh.NO_CAP }, scene);
+  var pos = m.getVerticesData("position"), col = [];
+  for (var i = 1; i < pos.length; i += 3)
+    col.push(1, 1, 1, Math.pow(Math.max(0, 0.5 - pos[i] / len), 1.5));
+  m.setVerticesData("color", col);
+  m.hasVertexAlpha = true;
+  m.position.set(x, y, z + len / 2);
+  m.rotation.x = Math.PI / 2;
+  m.material = mat; m.parent = parent;
+  m.isPickable = false; m.receiveShadows = false;
+  m.metadata = { shootable: false, beam: true };
+  m.setEnabled(false);
+  return m;
+}
 var lampGlowMat = (function () {
   var m = new B.StandardMaterial("lampGlowMat", scene);
   m.emissiveColor = B.Color3.FromHexString("#ffe9b0").scale(2.4);
@@ -83,6 +104,7 @@ function reg(mesh, cast, receive, shootable) {
   return mesh;
 }
 function box(parent, name, w, h, d, x, y, z, mat, rx, ry, rz) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -90,6 +112,7 @@ function box(parent, name, w, h, d, x, y, z, mat, rx, ry, rz) {
   return reg(m, true, true, false);
 }
 function cyl(parent, name, h, dTop, dBot, x, y, z, mat, rx, ry, rz, tess) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreateCylinder(name, { height: h, diameterTop: dTop, diameterBottom: dBot, tessellation: tess || 20 }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -387,6 +410,7 @@ var DECAL = {
   })
 };
 function decal(parent, mat, w, hgt, x, y, z, rx, ry, rz) {
+  if (BUILD_BARE || !mat) return null;
   var m = B.MeshBuilder.CreatePlane("decal", { width: w, height: hgt }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -396,6 +420,7 @@ function decal(parent, mat, w, hgt, x, y, z, rx, ry, rz) {
 
 /* detailed-geometry helpers: tapered armor, bolts, cables, slats */
 function taperedBox(parent, name, w, hgt, d, taperTop, taperBot, x, y, z, mat, rx, ry, rz) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreateBox(name, { width: w, height: hgt, depth: d }, scene);
   var pos = m.getVerticesData(B.VertexBuffer.PositionKind);
   var idx = m.getIndices();
@@ -413,6 +438,7 @@ function taperedBox(parent, name, w, hgt, d, taperTop, taperBot, x, y, z, mat, r
   return reg(m, true, true, false);
 }
 function dbox(parent, name, w, hgt, d, x, y, z, mat, rx, ry, rz) {
+  if (BUILD_BARE) return null;
   if (typeof BUILD_LITE !== "undefined" && BUILD_LITE && Math.max(w, hgt, d) < 0.22) return null;
   var m = B.MeshBuilder.CreateBox(name, { width: w, height: hgt, depth: d }, scene);
   m.position.set(x, y, z);
@@ -421,6 +447,7 @@ function dbox(parent, name, w, hgt, d, x, y, z, mat, rx, ry, rz) {
   return reg(m, false, false, false);
 }
 function dcyl(parent, name, hgt, dTop, dBot, x, y, z, mat, rx, ry, rz, tess) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreateCylinder(name, { height: hgt, diameterTop: dTop, diameterBottom: dBot, tessellation: tess || 16 }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -438,6 +465,7 @@ function plateBolts(parent, w, hgt, cx, cy, z) {
   bolt(parent, cx - w / 2, cy + hgt / 2, z, "z"); bolt(parent, cx + w / 2, cy + hgt / 2, z, "z");
 }
 function cable(parent, points, radius, mat) {
+  if (BUILD_BARE) return null;
   if (typeof BUILD_LITE !== "undefined" && BUILD_LITE) return null;
   var pts = points.map(function (p) { return new B.Vector3(p[0], p[1], p[2]); });
   var curve = B.Curve3.CreateCatmullRomSpline(pts, 24, false);
@@ -446,6 +474,7 @@ function cable(parent, points, radius, mat) {
   return reg(m, true, false, false);
 }
 function ring(parent, diameter, thickness, x, y, z, mat, rx, ry, rz) {
+  if (BUILD_BARE) return null;
   var m = B.MeshBuilder.CreateTorus("ring", { diameter: diameter, thickness: thickness, tessellation: 24 }, scene);
   m.position.set(x, y, z);
   if (rx) m.rotation.x = rx; if (ry) m.rotation.y = ry; if (rz) m.rotation.z = rz;
@@ -458,14 +487,16 @@ function ventSlats(parent, w, count, x, y, z, spacing, mat, ry) {
     dbox(parent, "slat", w, 0.055, 0.07, x, y + i * spacing, z, mat || MECH.gunmetal, 0.5, ry || 0, 0);
 }
 
-/* ---------- sky dome ---------- */
+/* ---------- sky dome ----------
+   .xyww = hĺbka vždy najvzdialenejšia: kupola má polomer 850 m a stromy
+   aj skaly za ňou by inak prekryla farbou oblohy. */
 var skyMat = null;
 var skyDome = null;
 (function sky() {
   var dome = B.MeshBuilder.CreateSphere("sky", { diameter: 1700, segments: 24, sideOrientation: B.Mesh.BACKSIDE }, scene);
   skyMat = new B.ShaderMaterial("skyMat", scene, {
     vertexSource: "precision highp float; attribute vec3 position; uniform mat4 worldViewProjection; varying vec3 vP;" +
-      "void main(){ vP=position; gl_Position=worldViewProjection*vec4(position,1.0); }",
+      "void main(){ vP=position; gl_Position=(worldViewProjection*vec4(position,1.0)).xyww; }",
     fragmentSource: "precision highp float; varying vec3 vP; uniform vec3 top; uniform vec3 mid; uniform vec3 bot; uniform vec3 sunDir; uniform vec3 sunCol;" +
       "void main(){ vec3 d=normalize(vP); float h=clamp(d.y,-1.0,1.0);" +
       " vec3 c = h>0.12 ? mix(mid,top,smoothstep(0.12,0.65,h)) : mix(bot,mid,smoothstep(-0.08,0.12,h));" +
@@ -477,44 +508,245 @@ var skyDome = null;
   dome.isPickable = false; skyDome = dome; dome.fogEnabled = false;
 })();
 
-/* ---------- ground ---------- */
-function groundTexture() {
-  var dt = new B.DynamicTexture("groundTex", { width: 1024, height: 1024 }, scene, true);
-  var c = dt.getContext();
-  c.fillStyle = "#7d6448"; c.fillRect(0, 0, 1024, 1024);
-  var i, x, y, r;
-  for (i = 0; i < 9000; i++) {
-    x = Math.random() * 1024; y = Math.random() * 1024; r = Math.random() * 3 + 0.5;
-    c.fillStyle = Math.random() < 0.5 ? "rgba(60,44,28,0.25)" : "rgba(214,182,140,0.22)";
-    c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+/* ---------- oblaky ----------
+   Priehľadná kupola pred slnkom, mesiacom a hviezdami. Tvar dáva šum
+   v textúre premietnutý na rovinu nad hlavou; ten istý šum číta aj
+   cloudAt(), aby odlesky slnka vedeli, že je pred ním oblak. */
+var cloudDome = null, cloudMat = null;
+var CLOUD_N = 512, cloudNoise = null;
+var clouds = { cover: 0, x: 0, z: 0 }; /* podiel oblohy a posun vetrom */
+/* šum N×N, ktorý na okrajoch nadväzuje: oktávy s from až to bunkami,
+   každá ďalšia fall-krát slabšia; výsledok 0..1 */
+function tileNoise(N, from, to, fall) {
+  var sum = new Float32Array(N * N), amp = 1, total = 0, i, x, z;
+  for (var cells = from; cells <= to; cells *= 2, amp *= fall) {
+    var grid = new Float32Array(cells * cells), step = cells / N;
+    total += amp;
+    for (i = 0; i < grid.length; i++) grid[i] = Math.random();
+    for (z = 0; z < N; z++) {
+      var gz = z * step, z0 = Math.floor(gz), fz = gz - z0, z1 = (z0 + 1) % cells;
+      fz = fz * fz * (3 - 2 * fz);
+      for (x = 0; x < N; x++) {
+        var gx = x * step, x0 = Math.floor(gx), fx = gx - x0, x1 = (x0 + 1) % cells;
+        fx = fx * fx * (3 - 2 * fx);
+        var a = grid[z0 * cells + x0], b = grid[z0 * cells + x1], c = grid[z1 * cells + x0], d = grid[z1 * cells + x1];
+        sum[z * N + x] += amp * (a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz);
+      }
+    }
   }
-  for (i = 0; i < 46; i++) {
-    x = Math.random() * 1024; y = Math.random() * 1024; r = 30 + Math.random() * 110;
-    var gg = c.createRadialGradient(x, y, 2, x, y, r);
-    gg.addColorStop(0, Math.random() < 0.5 ? "rgba(70,52,34,0.20)" : "rgba(196,164,120,0.18)");
-    gg.addColorStop(1, "rgba(0,0,0,0)");
-    c.fillStyle = gg; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
-  }
-  c.strokeStyle = "rgba(52,40,26,0.55)"; c.lineWidth = 5;
-  for (i = 0; i <= 4; i++) {
-    c.beginPath(); c.moveTo(i * 256, 0); c.lineTo(i * 256, 1024); c.stroke();
-    c.beginPath(); c.moveTo(0, i * 256); c.lineTo(1024, i * 256); c.stroke();
-  }
-  c.strokeStyle = "rgba(190,140,80,0.45)"; c.lineWidth = 7; c.setLineDash([36, 26]);
-  c.strokeRect(14, 14, 996, 996); c.setLineDash([]);
-  dt.update();
-  dt.uScale = 7; dt.vScale = 7;
-  dt.wrapU = dt.wrapV = B.Texture.WRAP_ADDRESSMODE;
-  return dt;
+  for (i = 0; i < sum.length; i++) sum[i] /= total;
+  return sum;
 }
+(function buildClouds() {
+  var N = CLOUD_N, sum = tileNoise(N, 4, 128, 0.52), i;
+  /* podľa poradia: hodnota = podiel miest s nižším šumom, takže cover
+     naozaj znamená, akú časť oblohy oblaky zakryjú */
+  var order = Float32Array.from(sum).sort(), px = new Uint8Array(N * N * 4);
+  cloudNoise = new Uint8Array(N * N);
+  for (i = 0; i < sum.length; i++) {
+    var lo = 0, hi = order.length;
+    while (lo < hi) { var m = (lo + hi) >> 1; if (order[m] < sum[i]) lo = m + 1; else hi = m; }
+    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = cloudNoise[i] = Math.round(lo / order.length * 255);
+    px[i * 4 + 3] = 255;
+  }
+  var tex = B.RawTexture.CreateRGBATexture(px, N, N, scene, true, false, B.Texture.TRILINEAR_SAMPLINGMODE);
+  tex.wrapU = tex.wrapV = B.Texture.WRAP_ADDRESSMODE;
+
+  cloudMat = new B.ShaderMaterial("cloudMat", scene, {
+    vertexSource: "precision highp float; attribute vec3 position; uniform mat4 worldViewProjection; varying vec3 vP;" +
+      "void main(){ vP=position; gl_Position=(worldViewProjection*vec4(position,1.0)).xyww; }",
+    fragmentSource: "precision highp float; varying vec3 vP; uniform sampler2D noise; uniform vec2 wind; uniform float cover;" +
+      "uniform vec3 lit; uniform vec3 shade; uniform vec3 sky; uniform vec3 lightDir;" +
+      "void main(){ vec3 d=normalize(vP); if(d.y<0.015) discard;" +
+      " vec2 uv=d.xz/(d.y+0.14)*0.2+wind;" +
+      " float big=texture2D(noise,uv).r, fine=texture2D(noise,uv*3.7+wind*0.6).r;" +
+      " float n=big*0.84+fine*0.16;" +
+      " float a=smoothstep(1.0-cover,1.0-cover+0.3,n);" +
+      /* svetlejšia strana k svetlu, hrubý stred tmavší, okraj proti svetlu žiari */
+      " float toward=texture2D(noise,uv+lightDir.xz*0.028).r;" +
+      " float l=clamp(0.72+(big-toward)*2.2-a*0.3+fine*0.16,0.0,1.0);" +
+      " float s=max(dot(d,lightDir),0.0);" +
+      " vec3 c=mix(shade,lit,l)+lit*pow(s,14.0)*(1.0-a)*0.45;" +
+      " float far=smoothstep(0.015,0.3,d.y);" +
+      " gl_FragColor=vec4(mix(sky,c,0.35+0.65*far),a*far*0.94); }"
+  }, { attributes: ["position"], samplers: ["noise"], needAlphaBlending: true,
+       uniforms: ["worldViewProjection", "wind", "cover", "lit", "shade", "sky", "lightDir"] });
+  cloudMat.setTexture("noise", tex);
+  cloudMat.disableDepthWrite = true;
+  cloudDome = B.MeshBuilder.CreateSphere("clouds", { diameter: 1690, segments: 24, sideOrientation: B.Mesh.BACKSIDE }, scene);
+  cloudDome.material = cloudMat; cloudDome.parent = skyDome;
+  cloudDome.isPickable = false; cloudDome.alphaIndex = 2; /* po hviezdach a mesiaci, pred ostatnými priehľadnými */
+  cloudDome.setEnabled(false);
+})();
+function resetClouds() { /* nová misia: iný kus oblohy */
+  clouds.x = Math.random(); clouds.z = Math.random();
+}
+function moveClouds(dt) {
+  clouds.x += dt * 0.0011; clouds.z += dt * 0.0004;
+  cloudMat.setVector2("wind", new B.Vector2(clouds.x, clouds.z));
+}
+function lightClouds(lit, shade, sky, lightDir) {
+  clouds.cover = hazeNow().cover;
+  cloudDome.setEnabled(clouds.cover > 0);
+  cloudMat.setFloat("cover", clouds.cover);
+  cloudMat.setColor3("lit", lit); cloudMat.setColor3("shade", shade);
+  cloudMat.setColor3("sky", sky); cloudMat.setVector3("lightDir", lightDir);
+  moveClouds(0);
+}
+function cloudAt(d) { /* ako husto je zakrytý smer d (0..1), rovnako ako v shaderi */
+  if (!clouds.cover || d.y < 0.015) return 0;
+  function at(u, v) {
+    var N = CLOUD_N, x = Math.floor((u - Math.floor(u)) * N) % N, z = Math.floor((v - Math.floor(v)) * N) % N;
+    return cloudNoise[z * N + x] / 255;
+  }
+  var k = 0.2 / (d.y + 0.14), u = d.x * k + clouds.x, v = d.z * k + clouds.z;
+  var n = at(u, v) * 0.84 + at(u * 3.7 + clouds.x * 0.6, v * 3.7 + clouds.z * 0.6) * 0.16;
+  function step(a, b, x) { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+  return step(1 - clouds.cover, 1.3 - clouds.cover, n) * step(0.015, 0.3, d.y);
+}
+
+/* ---------- dážď ----------
+   Kvapky sú jeden mesh: každá je pásik so svojím miestom v kvádri okolo
+   kamery. Padanie aj opakovanie kvádra ráta grafická karta, takže počet
+   kvapiek procesor nezaťažuje. Sila dažďa = počet, rýchlosť a dĺžka. */
+var rainMesh = null, rainMat = null;
+var RAIN_BOX = 40, RAIN_MAX = 6500;
+var rainFall = new B.Vector3(0, 0, 0), rainShift = new B.Vector3(0, 0, 0);
+(function buildRain() {
+  var pos = [], uv = [], idx = [];
+  for (var i = 0; i < RAIN_MAX; i++) {
+    var x = Math.random(), y = Math.random(), z = Math.random(), v = i * 4;
+    pos.push(x, y, z, x, y, z, x, y, z, x, y, z);
+    uv.push(-1, 0, 1, 0, 1, 1, -1, 1);
+    idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+  }
+  rainMat = new B.ShaderMaterial("rainMat", scene, {
+    vertexSource: "precision highp float; attribute vec3 position; attribute vec2 uv;" +
+      "uniform mat4 viewProjection; uniform vec3 cameraPosition; uniform vec3 shift; uniform vec3 fall; uniform float box;" +
+      "uniform vec3 lampPos[2]; uniform vec3 lampDir[2]; uniform vec2 lampOn;" +
+      "varying float vA; varying vec2 vUv; varying float vLit;" +
+      /* kvapka v kuželi hráčovho reflektora zasvieti */
+      "float glint(vec3 w,vec3 at,vec3 to,float on){ vec3 l=w-at; float d=length(l);" +
+      " return on*smoothstep(0.88,0.98,dot(l/d,to))/(d*d+40.0); }" +
+      "void main(){ vec3 r=(fract(position+(shift-cameraPosition)/box)-0.5)*box;" +
+      " float d=length(r); vec3 dir=normalize(fall);" +
+      " float w=max(0.011,d*0.0011);" +
+      " vec3 p=r-dir*uv.y*length(fall)*0.032+normalize(cross(dir,r)+vec3(0.0001,0.0,0.0))*uv.x*w;" +
+      /* tesne pri oku nič (kokpit), na okraji kvádra kvapky miznú */
+      " vA=smoothstep(2.5,6.0,d)*(1.0-smoothstep(box*0.34,box*0.5,d))*min(1.0,0.011/w+0.35); vUv=uv;" +
+      " vec3 at=p+cameraPosition;" +
+      " vLit=glint(at,lampPos[0],lampDir[0],lampOn.x)+glint(at,lampPos[1],lampDir[1],lampOn.y);" +
+      " gl_Position=viewProjection*vec4(at,1.0); }",
+    fragmentSource: "precision highp float; varying float vA; varying vec2 vUv; varying float vLit; uniform vec3 tint;" +
+      "void main(){ float a=(1.0-abs(vUv.x))*smoothstep(1.0,0.2,vUv.y)*vA; gl_FragColor=vec4(tint+vec3(1.0,0.93,0.8)*vLit,a*0.6); }"
+  }, { attributes: ["position", "uv"], needAlphaBlending: true,
+       uniforms: ["viewProjection", "cameraPosition", "shift", "fall", "box", "tint", "lampPos", "lampDir", "lampOn"] });
+  rainMat.backFaceCulling = false; rainMat.disableDepthWrite = true;
+  rainMat.setFloat("box", RAIN_BOX);
+  rainMesh = new B.Mesh("rain", scene);
+  var vd = new B.VertexData();
+  vd.positions = pos; vd.uvs = uv; vd.indices = idx; vd.applyToMesh(rainMesh);
+  rainMesh.material = rainMat; rainMesh.isPickable = false;
+  rainMesh.alwaysSelectAsActiveMesh = true; rainMesh.alphaIndex = 1e6;
+  rainMesh.setEnabled(false);
+})();
+var rainWind = 0;
+function thickenRain() { /* počet, rýchlosť a sklon kvapiek podľa sily dažďa */
+  var rain = hazeNow().rain, blow = 1 + 6 * rain * rain;
+  rainMesh.setEnabled(rain > 0);
+  if (!rain) return;
+  rainMesh.subMeshes[0].indexCount = Math.round(RAIN_MAX * rain * (IS_MOBILE ? 0.4 : 1)) * 6;
+  rainFall.set(Math.sin(rainWind) * blow, -(13 + 9 * rain), Math.cos(rainWind) * blow);
+  rainMat.setVector3("fall", rainFall);
+}
+function moveRain(dt) {
+  if (!rainMesh.isEnabled()) return;
+  ["x", "y", "z"].forEach(function (k) { rainShift[k] = (rainShift[k] + rainFall[k] * dt) % RAIN_BOX; });
+  rainMat.setVector3("shift", rainShift);
+  var spots = [playerSpotGo, playerSpotTrack.intensity > playerSpotAim.intensity ? playerSpotTrack : playerSpotAim];
+  function xyz(key) { return spots.reduce(function (a, s) { return a.concat(s[key].asArray()); }, []); }
+  rainMat.setArray3("lampPos", xyz("position")); rainMat.setArray3("lampDir", xyz("direction"));
+  rainMat.setVector2("lampOn", new B.Vector2(spots[0].intensity * 0.012, spots[1].intensity * 0.004));
+}
+function lightRain(tint) { rainMat.setColor3("tint", tint); }
+
+/* ---------- odlesky v objektíve pri pohľade do slnka (lens flare) ----------
+   Či slnko vidno, zisťuje grafická karta (occlusion query na malej kocke
+   v smere slnka), takže ho zakryje kopec, strom, mech aj rám kokpitu.
+   Silu (sunFlare.power) a smer (sunFlare.dir) nastavuje updateSky. */
+var sunFlare = null, sunProbe = null;
+(function lensFlare() {
+  var mat = new B.StandardMaterial("sunProbe", scene);
+  mat.disableLighting = true; mat.disableColorWrite = true; mat.disableDepthWrite = true;
+  mat.alpha = 0.99; mat.fogEnabled = false; /* až po nepriehľadných telesách */
+  sunProbe = B.MeshBuilder.CreateBox("sunProbe", { size: 14 }, scene);
+  sunProbe.material = mat; sunProbe.isPickable = false; sunProbe.setEnabled(false);
+  sunProbe.occlusionType = B.AbstractMesh.OCCLUSION_TYPE_OPTIMISTIC;
+
+  function tex(name, draw) {
+    var dt = new B.DynamicTexture(name, 256, scene, true), c = dt.getContext();
+    c.fillStyle = "#000"; c.fillRect(0, 0, 256, 256);
+    c.globalCompositeOperation = "lighter";
+    draw(c); dt.update();
+    return dt;
+  }
+  function radial(c, stops) {
+    var g = c.createRadialGradient(128, 128, 0, 128, 128, 127);
+    stops.forEach(function (s) { g.addColorStop(s[0], "rgba(255,255,255," + s[1] + ")"); });
+    return g;
+  }
+  /* len mäkký závoj okolo slnka a pár rozostrených kruhov, žiadne lúče */
+  var glow = tex("flareGlow", function (c) {
+    c.fillStyle = radial(c, [[0, 0.8], [0.06, 0.5], [0.16, 0.24], [0.36, 0.09], [0.65, 0.025], [1, 0]]);
+    c.fillRect(0, 0, 256, 256);
+  });
+  var ghost = tex("flareGhost", function (c) {
+    c.fillStyle = radial(c, [[0, 0.3], [0.6, 0.38], [0.8, 0.5], [0.9, 0.3], [1, 0]]);
+    c.fillRect(0, 0, 256, 256);
+  });
+
+  sunFlare = new B.LensFlareSystem("sunFlare", { position: new B.Vector3(0, 0, 0) }, scene);
+  sunFlare.meshesSelectionPredicate = function () { return false; }; /* zákryt rieši sunProbe */
+  sunFlare.borderLimit = 90; sunFlare.isEnabled = false;
+  sunFlare.power = 0; sunFlare.seen = 0; sunFlare.dir = new B.Vector3(0, 1, 0);
+  sunFlare.tint = new B.Color3(1, 1, 1);
+  /* poloha: 1 = slnko, 0 = stred obrazu, -1 = oproti slnku */
+  [[1.5, 1, glow, 1, 0.93, 0.8, 0.5], [0.06, 0.45, ghost, 1, 0.8, 0.55, 0.13],
+   [0.11, 0.2, ghost, 0.6, 0.85, 1, 0.08], [0.05, -0.25, ghost, 0.7, 1, 0.8, 0.12],
+   [0.2, -0.6, ghost, 0.75, 0.8, 1, 0.06]].forEach(function (f) {
+    var fl = B.LensFlare.AddFlare(f[0], f[1], new B.Color3(0, 0, 0), "", sunFlare);
+    fl.texture = f[2]; fl.base = new B.Color3(f[3], f[4], f[5]).scale(f[6]);
+  });
+})();
+function updateSunFlare(dt) {
+  var on = sunFlare.power > 0.01;
+  sunProbe.setEnabled(on);
+  if (on) {
+    /* presne na slnko namaľované na kupole; tá je vo výške 0, kamera nie */
+    sunProbe.position.copyFrom(sunFlare.dir).scaleInPlace(850).addInPlace(skyDome.position)
+      .subtractInPlace(camera.position).normalize().scaleInPlace(1400).addInPlace(camera.position);
+    sunFlare.getEmitter().position.copyFrom(sunProbe.position);
+    sunProbe.computeWorldMatrix(true);
+  }
+  if (!on || !camera.isInFrustum(sunProbe)) sunFlare.seen = 0;
+  else sunFlare.seen = clamp(sunFlare.seen + (sunProbe.isOccluded ? -dt : dt) * 8, 0, 1);
+  var level = sunFlare.power * sunFlare.seen;
+  sunFlare.isEnabled = level > 0.01;
+  sunFlare.lensFlares.forEach(function (f) {
+    f.base.multiplyToRef(sunFlare.tint, f.color); f.color.scaleInPlace(level);
+  });
+}
+
+/* ---------- ground ---------- */
 function hash(x,z){ var v=Math.sin(x*127.1+z*311.7)*43758.5453; return v-Math.floor(v); }
 function terrainH(x,z){
-  var m=MAP;
+  var m=MAP, deck=G&&G.decks?deckH(x,z):-99;
+  if(deck>-90)return deck;                              // plošina, rampa, most (decks.js)
   var h=4.4+Math.sin(x*.021)*Math.cos(z*.017)*4.6+Math.sin(x*.055+z*.03)*1.7
     +Math.sin(x*.013-z*.019)*2.0+hash(Math.floor(x/14),Math.floor(z/14))*0.6;
   if(h<0.3)h=0.3+(h-0.3)*0.22;                          // mäkké dno údolí
   var beyond=Math.max(Math.abs(x)-(m.w/2-90),Math.abs(z)-(m.d/2-90));
-  if(beyond>0)h+=beyond*.34;                             // hory na okraji mapy
+  if(beyond>0)h+=beyond*.34*(m.lake&&m.lake.river?clamp((Math.abs(z-m.lake.z)-m.lake.rz-6)/45,0,1):1); // hory na okraji mapy, rieka medzi nimi vyteká
   (m.ridges||[]).forEach(function(r){                    // horské hrebene
     var rd=segDist(x,z,r.x1,r.z1,r.x2,r.z2);
     if(rd<r.w)h+=r.h*Math.pow(1-rd/r.w,1.5);
@@ -535,13 +767,14 @@ function terrainH(x,z){
       ddz=Math.max(Math.abs(z-m.desert.z)-m.desert.hd,0),
       dd=Math.min(1,Math.max(0,1-Math.hypot(ddx,ddz)/55));
     h=h*(1-dd*.62)+1.1*(dd*.62); }                       // púšť
-  if(m.lake){ var q=lakeQ(x,z);
+  if(m.lake&&!m.lake.river){ var q=lakeQ(x,z);
     if(q<1.04)h-=(1.04-q)*9.0+1.6; }                     // jazero (elipsa), hlboké aj v kopcoch
-  if(m.city){ var half=cityHalf(m),
-      dCity=Math.max(Math.abs(x-m.city.x),Math.abs(z-m.city.z));
-    if(dCity<half+20){ var t=Math.min(1,Math.max(0,(half+20-dCity)/20));
-      h=h*(1-t)+(h*.08+1.35*.92)*t; } }                  // rovina mesta
-  return h;
+  if(m.city){ var dCity=Math.max(Math.abs(x-m.city.x)-cityHalf(m),Math.abs(z-m.city.z)-cityHalf(m,true));
+    if(dCity<20){ var t=Math.min(1,Math.max(0,(20-dCity)/20));
+      h=h*(1-t)+(m.city.flat!=null?m.city.flat:h*.08+1.35*.92)*t; } } // rovina mesta
+  if(m.lake&&m.lake.river){ var bank=Math.min(1,(m.lake.rz+1.5-Math.abs(z-m.lake.z))/3.5);
+    if(bank>0)h=h*(1-bank)-(2.2+(m.lake.deep?riverBed(z):0))*bank; } // koryto rieky medzi nábrežiami
+  return m.faults?h+faultRise(x,z)+mesaRise(x,z)+wallRise(x,z):h; // zlomy, masívy, steny (cliffs.js)
 }
 /* Hladina jazera a brodenie: dno jazera je asi 6 m pod hladinou, takže
    nohy na dne by mech (aj kokpit skauta) ponorili celý. Mech preto brodí
@@ -549,43 +782,84 @@ function terrainH(x,z){
    1,9× mierku mecha, hlbšie už neklesá. Predtým boli chodidlá upnuté na
    0,55 m, tesne pod hladinou 0,78 m, a mech kráčal po vode ako Ježiš. */
 var WATER_Y = 0.78;
+/* Voda je len tam, kde je jazero: suchá priehlbina rovnako nízko je
+   stále súš. Jediné miesto, ktoré o tom rozhoduje. */
+function isWater(x, z) { return lakeQ(x, z) < 1 && terrainH(x, z) < 0.75; }
 function mechBaseY(x, z, scale) {
+  if (MAP.lake && MAP.lake.deep) return terrainH(x, z); /* tu sa chodí po dne (deep.js) */
   return Math.max(terrainH(x, z), WATER_Y - 1.9 * (scale || 1));
 }
+/* výška chodidiel mecha (hráč = G); počas zoskoku je vo vzduchu (decks.js) */
+function footY(o) {
+  return o.air ? o.air.y : o === G ? mechBaseY(G.px, G.pz, G.mech.scale) : mechBaseY(o.x, o.z, o.esc);
+}
+/* Polomer nepriateľa pri stenách (1,7 m) je ladený na mechy do mierky
+   1,28; väčší mech (BATTLEMASTER 1,40) ho zväčší pomerne s telom. */
+function bigMechMul(scale) { return Math.max(1, (scale || 1) / 1.28); }
 /* Spomalenie vo vode podľa veľkosti: veľký mech vodu zvláda, malý sa
    v nej trápi. V plnej hĺbke drží rýchlosť 0,38 + 0,42×mierka
-   (LOCUST ~72 %, JENNER ~77 %, WOLVERINE ~82 %, BATTLEMASTER ~92 %),
+   (LOCUST ~72 %, JENNER ~77 %, WOLVERINE ~82 %, BATTLEMASTER ~95 %),
    na brehu sa spomalenie zapína postupne s hĺbkou. Platí symetricky
    pre hráča aj nepriateľov. */
 function waterSpeedMul(x, z, scale) {
   var groundH = terrainH(x, z);
-  if (groundH >= 0.75) return 1;
+  if (!isWater(x, z)) return 1;
   var sc = scale || 1;
   var depthFrac = Math.min(1, Math.max(0, (WATER_Y - groundH) / (1.9 * sc)));
   var full = Math.min(0.95, Math.max(0.6, 0.38 + 0.42 * sc));
-  return 1 - (1 - full) * depthFrac;
+  var over = MAP.lake.deep ? clamp((WATER_Y - groundH - 1.9 * sc) / (6 * sc), 0, 1) : 0; /* voda až nad kabínou */
+  return (1 - (1 - full) * depthFrac) * (1 - 0.35 * over);
+}
+/* Zrúcanina domu je prejazdná, ale v sutinách ide každý mech (hráč aj
+   nepriateľ) o štvrtinu pomalšie. */
+var RUIN_SPEED = 0.75;
+/* Každý ležiaci kmeň pod nohami uberie 2 % (najviac päť kmeňov). */
+var TRUNK_SPEED = 0.98;
+function wreckSpeedMul(x, z) {
+  var trunks = G.destructibles.filter(function (d) {
+    return d.lies && segDist(x, z, d.x, d.z, d.lies[0], d.lies[1]) < 1.8;
+  }).length;
+  return (buildingBlock(x, z, 1, true) ? RUIN_SPEED : 1) * Math.pow(TRUNK_SPEED, Math.min(5, trunks));
 }
 /* Svah spomaľuje do kopca a pomáha z kopca — symetricky pre hráča
    aj nepriateľov. grade = stúpanie v smere pohybu (1 = 45°). */
 function slopeSpeedMul(x,z,dirX,dirZ){
-  var ahead=terrainH(x+dirX*4.5,z+dirZ*4.5), behind=terrainH(x-dirX*4.5,z-dirZ*4.5);
-  var grade=(ahead-behind)/9;
+  var grade=groundRise(x,z,dirX,dirZ,4.5)/9;
   if(grade>0)return clamp(1-grade*0.55,0.45,1);
   return clamp(1-grade*0.18,1,1.12);
 }
+/* sucho 0..1 s mäkkým nerovným okrajom: na zelených mapách suchá step
+   v obdĺžniku MAP.desert, na horúcich (MAP.hot) všade okrem oázy pri jazere */
+function dryAt(x,z){
+  var wave=Math.sin(z*.031+x*.012)+.6*Math.sin(x*.047-z*.019+1.3);
+  if(MAP.hot)return MAP.lake?clamp((lakeQ(x,z)-1.5)*2.5+wave*.35,0,1):1;
+  if(!MAP.desert)return 0;
+  var inside=Math.min(MAP.desert.hw-Math.abs(x-MAP.desert.x),MAP.desert.hd-Math.abs(z-MAP.desert.z));
+  return clamp((inside-14+wave*14)/30,0,1);
+}
+/* jedna mapa = jedno podnebie: na horúcej nie je sneh, na zelenej púšť */
 function biomeAt(x,z,h){
   if(h<0.9)return "sand";
+  if(MAP.hot)return h>(MAP.rockLine||11)?"rock":dryAt(x,z)>.5?"sand":"grass";
   var snowLine=MAP.snowLine||15, rockLine=MAP.rockLine||11;
   if(h>snowLine)return "snow";
   if(MAP.peak&&h>snowLine*.72&&Math.hypot(x-MAP.peak.x,z-MAP.peak.z)<MAP.peak.r*.55)return "snow";
-  if(MAP.desert&&h<4.5&&Math.abs(x-MAP.desert.x)<MAP.desert.hw-8
-      &&Math.abs(z-MAP.desert.z)<MAP.desert.hd-8)return "sand";
   if(h>rockLine)return "rock";
+  if(dryAt(x,z)>.5)return "dry";
   return "grass";
 }
 function toLocal(d,x,z){ var rot=d.mesh.rotation.y||0, c=Math.cos(rot), s=Math.sin(rot), dx=x-d.x, dz=z-d.z; return [dx*c-dz*s, dx*s+dz*c]; }
-function buildingBlock(x,z,pad){
-  for(var i=0;i<G.destructibles.length;i++){ var d=G.destructibles[i]; if(d.dead||d.type!=="building")continue;
+/* budova (ruin = zrúcanina), ktorej pôdorys rozšírený o pad kryje bod */
+/* domy bez stromov: pýta sa na ne každý mech v každej snímke a stromov sú v lese tisíce */
+function houses(){
+  if(G.housesOf!==G.destructibles.length){
+    G.housesOf=G.destructibles.length;
+    G.houses=G.destructibles.filter(function(d){return d.type==="building";});
+  }
+  return G.houses;
+}
+function buildingBlock(x,z,pad,ruin){
+  for(var i=0,list=houses();i<list.length;i++){ var d=list[i]; if(!!d.dead!==!!ruin)continue;
     if(Math.hypot(x-d.x,z-d.z)>Math.hypot(d.w,d.d)/2+pad+1.5)continue;
     var l=toLocal(d,x,z);
     if(Math.abs(l[0])<d.w/2+pad&&Math.abs(l[1])<d.d/2+pad)return d;
@@ -604,14 +878,26 @@ function collideBuildings(x,z,rad){
   }
   return [x,z];
 }
+/* Všetko, cez čo mech neprejde: kamene vytlačia do strany, takže sa po
+   nich pri chôdzi zošmykne; budovy majú posledné slovo. (ox, oz) =
+   odkiaľ mech vykročil, kvôli hranám plošín. */
+function collideSolids(x,z,rad,ox,oz){
+  G.rocks.forEach(function(r){
+    var dx=x-r.x, dz=z-r.z, rr=r.r+rad, dd=Math.hypot(dx,dz);
+    if(dd>0.01&&dd<rr){ x=r.x+dx/dd*rr; z=r.z+dz/dd*rr; }
+  });
+  var free=collideBuildings(x,z,rad);
+  return G.decks&&ox!=null?keepLevel(ox,oz,free[0],free[1],rad):free;
+}
 function pointInBuilding(x,y,z,pad){
   var d=buildingBlock(x,z,pad||0); if(!d)return null;
   var base=terrainH(d.x,d.z);
   return (y>base-.5&&y<base+d.h+.3)?d:null;
 }
-function segmentBuilding(x1,z1,x2,z2){
+/* skip = dom, ktorý sa neráta (cieľ výstrelu) */
+function segmentBuilding(x1,z1,x2,z2,skip){
   var best=0, segLen=Math.hypot(x2-x1,z2-z1); if(segLen<.01)return 0;
-  for(var i=0;i<G.destructibles.length;i++){ var d=G.destructibles[i]; if(d.dead||d.type!=="building")continue;
+  for(var i=0,list=houses();i<list.length;i++){ var d=list[i]; if(d.dead||d===skip)continue;
     if(Math.hypot((x1+x2)/2-d.x,(z1+z2)/2-d.z)>segLen/2+Math.hypot(d.w,d.d)/2+1)continue;
     var a=toLocal(d,x1,z1), b=toLocal(d,x2,z2);
     var hw=d.w/2+.35, hd=d.d/2+.35, t0=0, t1=1, ok=true;
@@ -633,7 +919,7 @@ function segmentTerrain(x1,z1,x2,z2){
   var dist=Math.hypot(x2-x1,z2-z1);
   if(dist<14)return false;
   var y1=terrainH(x1,z1)+4.5, y2=terrainH(x2,z2)+4.5;
-  var steps=Math.min(28,Math.max(4,Math.round(dist/7)));
+  var steps=MAP.faults?Math.ceil(dist/3.5):Math.min(28,Math.max(4,Math.round(dist/7))); // skalná stena je úzka
   for(var i=1;i<steps;i++){
     var t=i/steps;
     if(terrainH(x1+(x2-x1)*t,z1+(z2-z1)*t)>y1+(y2-y1)*t-0.4)return true;
@@ -693,10 +979,22 @@ function matsFor(def) {
    dispose() predvolene ničí aj particleTexture, takže zdieľaný
    sparkTex by umrel po prvom výbuchu — volať dispose(false). */
 var cloneMatSeq = 0;
+/* Babylon po každej zmene vlastnosti materiálu obehne všetky objekty mapy
+   (v lese vyše tri tisíc), či ho nenosia. Pri novom materiáli a pri zmene,
+   po ktorej je všetko ako predtým, je to zbytočné a hra na tom viditeľne
+   zasekne; vo vnútri quietMats sa preto neobieha nič. */
+function quietMats(change) {
+  var proto = B.Material.prototype, mark = proto._markAllSubMeshesAsDirty;
+  proto._markAllSubMeshesAsDirty = function () {};
+  try { return change(); } finally { proto._markAllSubMeshesAsDirty = mark; }
+}
 function cloneMatShared(mat, name) {
+  return quietMats(function () { return copyMat(mat, name); });
+}
+function copyMat(mat, name) {
   /* textúry sa na chvíľu klonovania odpoja: clone() by inak z každej
      vyrobil prázdnu kópiu, ktorú už nikto nepoužije ani nezničí */
-  var keys = ["albedoTexture", "bumpTexture", "metallicRoughnessTexture", "emissiveTexture",
+  var keys = ["albedoTexture", "bumpTexture", "metallicRoughnessTexture", "metallicTexture", "emissiveTexture",
     "ambientTexture", "opacityTexture", "reflectionTexture", "refractionTexture",
     "lightmapTexture", "diffuseTexture", "specularTexture"].filter(function (k) { return mat[k]; });
   var shared = keys.map(function (k) { return mat[k]; });
@@ -737,73 +1035,79 @@ function muzzleFlash(parent, x, y, z, color, scale) {
 }
 
 /* Tvary zbraní podľa definície — tvar sa presúva so zbraňou na jej montáž. */
-function buildWeapon(kind, mount, side, mats, big) {
+function buildWeapon(kind, mount, side, mats, big, metal, base) {
   var w = node(mount, "weapon_" + kind, 0, 0, 0);
+  /* hotový 3D model, ak ho zbraň má (mech-models.js): tvar, farbu a ústie
+     dá súbor, záblesk a posun plecného podu platia ďalej */
+  var skin = weaponModels[kind];
+  BUILD_BARE = !!skin;
   var s = big ? 1.18 : 1;
   w.scaling.set(s, s, s);
   var muzzle = node(w, "muzzle", 0, 0, 3);
   var flash = null, i, r, c;
   if (kind === "ac10") {
-    box(w, "acHousing", 0.82, 0.94, 2.05, 0, -0.12, 0.78, MECH.gunmetal);
+    box(w, "acHousing", 0.82, 0.94, 2.05, 0, -0.12, 0.78, metal.gunmetal);
     taperedBox(w, "acTop", 0.88, 0.2, 1.55, [0.92, 0.9], [1, 1], 0, 0.44, 0.66, mats.armor, -0.05);
     taperedBox(w, "acSideOut", 0.16, 0.78, 1.7, [1, 0.92], [1, 0.85], side * 0.47, -0.12, 0.78, mats.armorDark);
     taperedBox(w, "acSideIn", 0.16, 0.78, 1.7, [1, 0.92], [1, 0.85], -side * 0.47, -0.12, 0.78, mats.armorDark);
     dbox(w, "acStripe", 0.18, 0.18, 1.3, side * 0.56, 0.18, 0.7, mats.accent);
     decal(w, mats.label, 0.95, 0.36, side * 0.565, -0.28, 0.82, 0, side * Math.PI / 2);
     box(w, "acRear", 0.7, 0.8, 0.42, 0, -0.12, -0.42, mats.armorDark);
-    ventSlats(w, 0.5, 3, 0, -0.34, -0.66, 0.2, MECH.steel);
+    ventSlats(w, 0.5, 3, 0, -0.34, -0.66, 0.2, metal.steel);
     cyl(w, "ammoDrum", 0.52, 0.82, 0.82, side * 0.72, -0.2, 0.1, mats.armorDark, 0, 0, Math.PI / 2);
     ring(w, 0.84, 0.06, side * 0.95, -0.2, 0.1, mats.accent, 0, Math.PI / 2);
-    dcyl(w, "drumHub", 0.14, 0.34, 0.34, side * 1.0, -0.2, 0.1, MECH.steel, 0, 0, Math.PI / 2);
+    dcyl(w, "drumHub", 0.14, 0.34, 0.34, side * 1.0, -0.2, 0.1, metal.steel, 0, 0, Math.PI / 2);
     for (i = 0; i < 5; i++) {
       var fa = i / 4;
-      dbox(w, "feedBelt", 0.3, 0.13, 0.24, side * (0.62 - fa * 0.34), 0.22 + Math.sin(fa * Math.PI) * 0.16, 0.12 + fa * 0.3, MECH.rubber, 0, 0.5, -0.4 + fa * 0.5);
+      dbox(w, "feedBelt", 0.3, 0.13, 0.24, side * (0.62 - fa * 0.34), 0.22 + Math.sin(fa * Math.PI) * 0.16, 0.12 + fa * 0.3, metal.rubber, 0, 0.5, -0.4 + fa * 0.5);
     }
     cable(w, [[-side * 0.3, 0.3, -0.3], [-side * 0.55, 0.55, 0.5], [-side * 0.4, 0.42, 1.4]], 0.055);
-    cyl(w, "acShroud", 0.9, 0.38, 0.44, 0, -0.12, 1.98, MECH.gunmetal, Math.PI / 2);
+    cyl(w, "acShroud", 0.9, 0.38, 0.44, 0, -0.12, 1.98, metal.gunmetal, Math.PI / 2);
     ring(w, 0.44, 0.055, 0, -0.12, 2.36, mats.accent);
     [-0.18, 0.18].forEach(function (bx) {
-      cyl(w, "acBarrel", 1.8, 0.155, 0.185, bx, -0.12, 2.62, MECH.steel, Math.PI / 2);
-      dcyl(w, "barrelRing", 0.16, 0.23, 0.23, bx, -0.12, 2.2, MECH.gunmetal, Math.PI / 2);
-      dcyl(w, "barrelRing2", 0.16, 0.23, 0.23, bx, -0.12, 3.05, MECH.gunmetal, Math.PI / 2);
-      dcyl(w, "bore", 0.05, 0.11, 0.11, bx, -0.12, 3.62, MECH.rubber, Math.PI / 2);
+      cyl(w, "acBarrel", 1.8, 0.155, 0.185, bx, -0.12, 2.62, metal.steel, Math.PI / 2);
+      dcyl(w, "barrelRing", 0.16, 0.23, 0.23, bx, -0.12, 2.2, metal.gunmetal, Math.PI / 2);
+      dcyl(w, "barrelRing2", 0.16, 0.23, 0.23, bx, -0.12, 3.05, metal.gunmetal, Math.PI / 2);
+      dcyl(w, "bore", 0.05, 0.11, 0.11, bx, -0.12, 3.62, metal.rubber, Math.PI / 2);
     });
-    cyl(w, "acBrake", 0.46, 0.46, 0.46, 0, -0.12, 3.42, MECH.gunmetal, Math.PI / 2);
+    cyl(w, "acBrake", 0.46, 0.46, 0.46, 0, -0.12, 3.42, metal.gunmetal, Math.PI / 2);
     for (i = 0; i < 6; i++) {
       var ba = i / 6 * Math.PI * 2;
-      dbox(w, "brakeSlot", 0.1, 0.1, 0.3, Math.cos(ba) * 0.24, -0.12 + Math.sin(ba) * 0.24, 3.42, MECH.rubber, 0, 0, ba);
+      dbox(w, "brakeSlot", 0.1, 0.1, 0.3, Math.cos(ba) * 0.24, -0.12 + Math.sin(ba) * 0.24, 3.42, metal.rubber, 0, 0, ba);
     }
     dcyl(w, "brakeHeat", 0.06, 0.3, 0.3, 0, -0.12, 3.66, MECH.heat, Math.PI / 2);
     muzzle.position.set(0, -0.12, 3.72);
     flash = muzzleFlash(w, 0, -0.12, 3.72, new B.Color3(1, 0.55, 0.16), 1);
   } else if (kind === "laser") {
-    box(w, "laserBox", 0.48, 0.48, 1.7, 0, 0, 0.8, MECH.gunmetal);
+    box(w, "laserBox", 0.48, 0.48, 1.7, 0, 0, 0.8, metal.gunmetal);
     for (i = 0; i < 6; i++) dbox(w, "laserFin", 0.62, 0.66, 0.06, 0, 0, 0.24 + i * 0.24, mats.armorDark);
     dbox(w, "laserStripe", 0.5, 0.12, 1.1, 0, 0.28, 0.8, mats.accent);
     decal(w, mats.number, 0.34, 0.34, side * 0.32, 0, 0.8, 0, side * Math.PI / 2);
-    cyl(w, "laserBarrel", 1.2, 0.14, 0.18, 0, 0, 2.1, MECH.steel, Math.PI / 2);
-    cyl(w, "laserEmitter", 0.44, 0.32, 0.38, 0, 0, 2.72, MECH.gunmetal, Math.PI / 2);
+    cyl(w, "laserBarrel", 1.2, 0.14, 0.18, 0, 0, 2.1, metal.steel, Math.PI / 2);
+    cyl(w, "laserEmitter", 0.44, 0.32, 0.38, 0, 0, 2.72, metal.gunmetal, Math.PI / 2);
     ring(w, 0.36, 0.045, 0, 0, 2.9, mats.accent);
-    var lens = B.MeshBuilder.CreateSphere("laserLens", { diameter: 0.2, segments: 12 }, scene);
-    lens.position.set(0, 0, 2.96); lens.material = MECH.laserLens; lens.parent = w;
-    reg(lens, false, false, false);
+    if (!skin) {
+      var lens = B.MeshBuilder.CreateSphere("laserLens", { diameter: 0.2, segments: 12 }, scene);
+      lens.position.set(0, 0, 2.96); lens.material = MECH.laserLens; lens.parent = w;
+      reg(lens, false, false, false);
+    }
     cable(w, [[-side * 0.2, 0.25, -0.1], [-side * 0.4, 0.45, 0.7], [-side * 0.25, 0.3, 1.5]], 0.045);
     muzzle.position.set(0, 0, 3.05);
     flash = muzzleFlash(w, 0, 0, 3.05, new B.Color3(1, 0.2, 0.12), 0.45);
   } else if (kind === "ppc") {
-    box(w, "ppcHousing", 0.95, 1.05, 2.1, 0, 0, 0.75, MECH.gunmetal);
+    box(w, "ppcHousing", 0.95, 1.05, 2.1, 0, 0, 0.75, metal.gunmetal);
     taperedBox(w, "ppcTop", 1.0, 0.24, 1.7, [0.9, 0.9], [1, 1], 0, 0.62, 0.65, mats.armor, -0.04);
     taperedBox(w, "ppcSide", 0.18, 0.85, 1.8, [1, 0.92], [1, 0.85], side * 0.55, 0, 0.75, mats.armorDark);
     dbox(w, "ppcStripe", 0.2, 0.2, 1.4, side * 0.62, 0.3, 0.7, mats.accent);
     decal(w, DECAL.warning, 0.5, 0.5, side * 0.66, -0.2, 0.75, 0, side * Math.PI / 2);
     box(w, "ppcRear", 0.8, 0.9, 0.45, 0, 0, -0.45, mats.armorDark);
-    ventSlats(w, 0.55, 4, 0, -0.3, -0.7, 0.2, MECH.steel);
-    cyl(w, "ppcBarrel", 1.9, 0.34, 0.42, 0, 0, 2.6, MECH.steel, Math.PI / 2);
+    ventSlats(w, 0.55, 4, 0, -0.3, -0.7, 0.2, metal.steel);
+    cyl(w, "ppcBarrel", 1.9, 0.34, 0.42, 0, 0, 2.6, metal.steel, Math.PI / 2);
     for (i = 0; i < 4; i++) {
       ring(w, 0.52, 0.09, 0, 0, 2.0 + i * 0.42, ppcCoilMat);
-      dcyl(w, "ppcCoilBase", 0.14, 0.46, 0.46, 0, 0, 2.0 + i * 0.42, MECH.gunmetal, Math.PI / 2);
+      dcyl(w, "ppcCoilBase", 0.14, 0.46, 0.46, 0, 0, 2.0 + i * 0.42, metal.gunmetal, Math.PI / 2);
     }
-    cyl(w, "ppcMuzzle", 0.4, 0.5, 0.44, 0, 0, 3.6, MECH.gunmetal, Math.PI / 2);
+    cyl(w, "ppcMuzzle", 0.4, 0.5, 0.44, 0, 0, 3.6, metal.gunmetal, Math.PI / 2);
     var plens = B.MeshBuilder.CreateSphere("ppcLens", { diameter: 0.3, segments: 12 }, scene);
     plens.position.set(0, 0, 3.82); plens.material = ppcLensMat; plens.parent = w;
     reg(plens, false, false, false);
@@ -811,16 +1115,16 @@ function buildWeapon(kind, mount, side, mats, big) {
     muzzle.position.set(0, 0, 3.9);
     flash = muzzleFlash(w, 0, 0, 3.9, new B.Color3(0.35, 0.65, 1), 1.25);
   } else if (kind === "mg") {
-    box(w, "mgHousing", 0.55, 0.6, 1.5, 0, 0, 0.6, MECH.gunmetal);
+    box(w, "mgHousing", 0.55, 0.6, 1.5, 0, 0, 0.6, metal.gunmetal);
     taperedBox(w, "mgTop", 0.6, 0.16, 1.2, [0.92, 0.9], [1, 1], 0, 0.36, 0.55, mats.armor, -0.04);
     dbox(w, "mgStripe", 0.14, 0.14, 1.0, side * 0.32, 0.12, 0.55, mats.accent);
     cyl(w, "mgDrum", 0.4, 0.55, 0.55, side * 0.48, -0.15, 0.15, mats.armorDark, 0, 0, Math.PI / 2);
     ring(w, 0.57, 0.05, side * 0.66, -0.15, 0.15, mats.accent, 0, Math.PI / 2);
     [[0, 0.13], [-0.12, -0.08], [0.12, -0.08]].forEach(function (bp) {
-      cyl(w, "mgBarrel", 1.5, 0.07, 0.09, bp[0], bp[1], 1.95, MECH.steel, Math.PI / 2);
-      dcyl(w, "mgBore", 0.04, 0.05, 0.05, bp[0], bp[1], 2.71, MECH.rubber, Math.PI / 2);
+      cyl(w, "mgBarrel", 1.5, 0.07, 0.09, bp[0], bp[1], 1.95, metal.steel, Math.PI / 2);
+      dcyl(w, "mgBore", 0.04, 0.05, 0.05, bp[0], bp[1], 2.71, metal.rubber, Math.PI / 2);
     });
-    cyl(w, "mgShroud", 0.55, 0.34, 0.4, 0, 0, 1.45, MECH.gunmetal, Math.PI / 2);
+    cyl(w, "mgShroud", 0.55, 0.34, 0.4, 0, 0, 1.45, metal.gunmetal, Math.PI / 2);
     muzzle.position.set(0, 0, 2.78);
     flash = muzzleFlash(w, 0, 0, 2.78, new B.Color3(1, 0.6, 0.2), 0.55);
   } else { /* lrm / srm — raketový pod */
@@ -839,19 +1143,27 @@ function buildWeapon(kind, mount, side, mats, big) {
     taperedBox(w, "podSide", 0.16, ph - 0.2, 1.65, [1, 0.92], [1, 0.85], side * (pw / 2 + 0.06), 0, 0.72, mats.armorDark);
     dbox(w, "podStripe", 0.18, 0.18, 1.35, side * (pw / 2 + 0.1), ph / 2 - 0.15, 0.68, mats.accent);
     decal(w, DECAL.warning, 0.5, 0.5, side * (pw / 2 + 0.155), -0.15, 0.72, 0, side * Math.PI / 2);
-    box(w, "podFace", pw - 0.08, ph - 0.08, 0.18, 0, 0, 1.68, MECH.gunmetal);
+    box(w, "podFace", pw - 0.08, ph - 0.08, 0.18, 0, 0, 1.68, metal.gunmetal);
     plateBolts(w, pw - 0.28, ph - 0.28, 0, 0, 1.79);
     for (r = 0; r < rows; r++) for (c = 0; c < cols; c++) {
       var tx = -0.24 + c * 0.48, ty = (rows - 1) * 0.17 - r * 0.34;
-      dcyl(w, "tubeRim", 0.2, 0.36, 0.36, tx, ty, 1.8, MECH.steel, Math.PI / 2);
-      dcyl(w, "tubeDark", 0.06, 0.28, 0.28, tx, ty, 1.89, MECH.rubber, Math.PI / 2);
+      dcyl(w, "tubeRim", 0.2, 0.36, 0.36, tx, ty, 1.8, metal.steel, Math.PI / 2);
+      dcyl(w, "tubeDark", 0.06, 0.28, 0.28, tx, ty, 1.89, metal.rubber, Math.PI / 2);
       dcyl(w, "missileTip", 0.36, 0.03, 0.21, tx, ty, 1.92, mats.accent, Math.PI / 2);
-      ring(w, 0.3, 0.03, tx, ty, 1.84, MECH.gunmetal);
+      ring(w, 0.3, 0.03, tx, ty, 1.84, metal.gunmetal);
     }
     box(w, "podRear", 0.84, ph - 0.2, 0.4, 0, 0, -0.38, mats.armorDark);
-    ventSlats(w, 0.56, 3, 0, -ph / 2 + 0.25, -0.6, 0.2, MECH.steel);
+    ventSlats(w, 0.56, 3, 0, -ph / 2 + 0.25, -0.6, 0.2, metal.steel);
     cable(w, [[-side * 0.35, ph / 2 - 0.1, -0.3], [-side * 0.6, ph / 2 + 0.15, 0.5], [-side * 0.45, ph / 2, 1.35]], 0.055);
     muzzle.position.set(0, 0, 2.0);
+  }
+  BUILD_BARE = false;
+  if (skin) {
+    hangModelParts(skin.parts, w, mats, base);
+    if (skin.muzzle) {
+      muzzle.position.copyFrom(skin.muzzle);
+      if (flash) flash.position.copyFrom(skin.muzzle);
+    }
   }
   return { muzzle: muzzle, flash: flash, node: w };
 }
@@ -863,7 +1175,7 @@ function buildWeapon(kind, mount, side, mats, big) {
 function disposeMechMats(refs) {
   if (!refs || refs.matsDisposed) return;
   refs.matsDisposed = true;
-  var base = matsFor(refs.def);
+  var base = refs.baseMats;
   var own = Object.keys(refs.mats).filter(function (k) { return refs.mats[k] !== base[k]; });
   debrisBodies.concat(effects).forEach(function (d) {
     own.forEach(function (k) {
@@ -876,7 +1188,10 @@ function disposeMechMats(refs) {
 
 function buildMech(def, loadoutOverride, cloneMats) {
   var B_ = def.build;
-  var baseMats = matsFor(def);
+  var model = mechModels[def.id]; /* hotový 3D model, ak ho mech má (mech-models.js) */
+  var baseMats = Object.assign({}, matsFor(def), model ? model.mats : null);
+  if (!mechEarned(def)) baseMats.label = null; /* menovka na trupe by prezradila tajný mech */
+  var metal = model ? model.metal : MECH; /* kov lámp a zbraní z kociek ladí s mechom */
   var mats = { armor: baseMats.armor, armorDark: baseMats.armorDark, accent: baseMats.accent,
     number: baseMats.number, label: baseMats.label, glass: cloneMatShared(baseMats.glass, def.id + "Glass") };
   if (cloneMats) { /* vlastné kópie materiálov: scorch stmavnutie a auto-priehľadnosť
@@ -886,14 +1201,20 @@ function buildMech(def, loadoutOverride, cloneMats) {
     mats.accent = cloneMatShared(mats.accent, def.id + "AccentC");
   }
   var reverse = B_.legStyle === "reverse";
-  var thighLen = 1.52 * B_.legLen, shinLen = 1.4 * B_.legLen, hipX = 0.84 * B_.stance;
-  var baseHip = reverse ? -0.4 : 0, baseKnee = reverse ? 0.78 : 0.05;
+  /* kosti si model nesie sám (dĺžky nôh, výška pása), z kociek platí build */
+  var bones = model ? model.at : {}, pose = model && model.cfg.pose;
+  var thighLen = bones.knee_L ? -bones.knee_L.y : 1.52 * B_.legLen,
+    shinLen = bones.foot_L ? -bones.foot_L.y : 1.4 * B_.legLen,
+    waistY = bones.torso ? bones.torso.y : 0.48, hipX = 0.84 * B_.stance;
+  var baseHip = pose ? pose.hip : reverse ? -0.4 : 0,
+    baseKnee = pose ? pose.knee : reverse ? 0.78 : 0.05;
   var pelvisY = 0.43 + thighLen * Math.cos(baseHip) + shinLen * Math.cos(baseHip + baseKnee);
   var root = node(null, def.id + "Root", 0, 0, 0);
   root.scaling.set(def.scale, def.scale, def.scale);
   var pelvisN = node(root, "pelvis", 0, pelvisY, 0);
   var tw = B_.torsoW, th = B_.torsoH, td = B_.torsoD, lt = B_.legThick;
 
+  BUILD_BARE = !!model;
   BUILD_CTX = { part: "torso" };
   cyl(pelvisN, "waistRing", 0.36, 1.5 * tw, 1.66 * tw, 0, 0.44, 0, MECH.gunmetal);
   ring(pelvisN, 1.58 * tw, 0.09, 0, 0.58, 0, MECH.steel, Math.PI / 2);
@@ -967,7 +1288,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
   var legL_ = buildLeg(-1), legR_ = buildLeg(1);
 
   BUILD_CTX = { part: "torso" };
-  var torsoN = node(pelvisN, "torso", 0, 0.48, 0);
+  var torsoN = node(pelvisN, "torso", 0, waistY, 0);
   torsoN.rotation.x = B_.hunch;
   cyl(torsoN, "waistActuator", 0.44, 1.34 * tw, 1.48 * tw, 0, 0.04, 0, MECH.gunmetal);
   ring(torsoN, 1.46 * tw, 0.08, 0, 0.26, 0, MECH.steel, Math.PI / 2);
@@ -999,8 +1320,8 @@ function buildMech(def, loadoutOverride, cloneMats) {
            sklon mieridla celý): úzky kužeľ, silnejšie. Locust 1
            vedľa hlavy (nie v strede pred kokpitom), ostatní 2.
      track = lampy stále sledujú cieľ (kardan nezávislý od veže).
-           Wolverine má len dve track lampy: na vrchu zbraňového
-           podu a pri hlave na opačnej strane.
+           Wolverine má namiesto aim jednu otočnú track lampu na
+           ľavom ramene, oproti zbraňovému podu.
      Každá lampa je skutočný komponent: puzdro + šošovka +
      ochranný rám, vlastné hp, dá sa rozstrieľať
      (metadata.lampIndex) a vtedy zhasne len ona. Rig je
@@ -1009,15 +1330,17 @@ function buildMech(def, loadoutOverride, cloneMats) {
   var lampLayout = def.lights || { hp: 14, go: 2, aim: 2 };
   var beamMeshes = [], lampObjs = [];
   (function buildLamps() {
+    BUILD_BARE = false; /* lampy sú herné súčiastky, má ich aj mech s modelom */
     var specs = [];
     var goN = lampLayout.go != null ? lampLayout.go : 2,
         aimN = lampLayout.aim != null ? lampLayout.aim : 2,
         trackN = lampLayout.track || 0;
+    var goAngle = lampLayout.goAngle || 0.85;
     for (var gi = 0; gi < goN; gi++) {
       var gt = goN === 1 ? 0 : gi / (goN - 1) * 2 - 1; /* -1..1 */
       specs.push({ role: "go", x: gt * (goN >= 4 ? 0.95 : goN === 3 ? 0.78 : 0.62) * tw,
-        y: 2.02 * th, z: 1.10 * td, r: 0.27, yawOff: gt * (goN >= 4 ? 0.55 : goN === 3 ? 0.38 : 0.22),
-        tilt: lampLayout.goTilt != null ? lampLayout.goTilt : 0.055, aimFollow: 0, beamLen: 74, beamDia: 30, angle: 0.85, range: 125 });
+        y: 2.02 * th, z: 1.10 * td, r: 0.27, yawOff: gt * (lampLayout.goFan || (goN === 3 ? 0.38 : 0.22)),
+        tilt: lampLayout.goTilt != null ? lampLayout.goTilt : 0.055, aimFollow: 0, beamLen: 74, beamDia: goAngle / 0.85 * 30, angle: goAngle, range: 125 });
     }
     for (var ai = 0; ai < aimN; ai++) {
       /* Jediná aim lampa (Locust) patrí vedľa hlavy, nie do stredu:
@@ -1027,33 +1350,44 @@ function buildMech(def, loadoutOverride, cloneMats) {
       specs.push({ role: "aim", x: at * (aimN === 1 ? 0.78 : 0.85) * tw,
         y: (aimN === 1 ? 3.22 : 2.95) * th,
         z: (aimN === 1 ? 0.80 : 0.88) * td, r: 0.23, yawOff: 0,
-        tilt: 0, aimFollow: 1, beamLen: 150, beamDia: 15, angle: 0.42, range: 225 });
+        tilt: lampLayout.aimTilt || 0, aimFollow: 1, beamLen: 150, beamDia: 15, angle: 0.42, range: 225 });
     }
-    /* track lampy stále pozerajú na cieľ (kardan nezávislý od veže):
-       prvá na vrchu zbraňového podu na pravom pleci, druhá pri
-       hlave na ľavej strane */
-    for (var ti = 0; ti < trackN; ti++) {
-      if (ti === 0)
-        specs.push({ role: "track", x: 1.55 * tw, y: 3.45 * th, z: 0.55 * td,
-          r: 0.25, yawOff: 0, tilt: 0, aimFollow: 1, bracketH: 0.85,
-          beamLen: 165, beamDia: 17, angle: 0.5, range: 245 });
-      else
-        specs.push({ role: "track", x: -0.85 * tw, y: 2.95 * th, z: 0.88 * td,
-          r: 0.23, yawOff: 0, tilt: 0, aimFollow: 1, bracketH: 0.62,
-          beamLen: 165, beamDia: 17, angle: 0.5, range: 245 });
+    /* track lampa stále pozerá na cieľ (kardan nezávislý od veže),
+       kým jej nebráni vlastný mech: trackTo v mech-defs.js */
+    for (var ti = 0; ti < trackN; ti++)
+      specs.push({ role: "track", x: -1.2 * tw, y: 3.3 * th, z: 0.23 * td,
+        r: 0.25, yawOff: 0, tilt: 0, aimFollow: 1, bracketH: 0.85,
+        beamLen: 165, beamDia: 17, angle: 0.5, range: 245 });
+    /* lampa z modelu: na trupe alebo panve (podľa súboru) sedí len sklo,
+       natáča sa iba kužeľ svetla. Kryt je súčasťou modelu, v kokpite sa
+       preto nič neskrýva. Track lampa sa otáča celá aj s puzdrom. */
+    function modelLamp(li, parts, at, turns) {
+      var seat = model.on["lamp_" + li] === "pelvis" ? pelvisN : torsoN;
+      var rig = node(seat, "lampRig", at.x, at.y, at.z);
+      var lens = parts.find(function (p) { return p.num === "12"; }) || parts[0];
+      var lensMat = cloneMatShared(lens.mesh.material, "lampLens" + def.id + li);
+      hangModelParts(parts, turns ? rig : node(seat, "lampSeat", at.x, at.y, at.z), mats, baseMats)
+        .forEach(function (m, i) {
+          if (parts[i] === lens) m.material = lensMat;
+          m.metadata.lampIndex = li;
+        });
+      var box = lens.mesh.getBoundingInfo().boundingBox;
+      return { rig: rig, lensMat: lensMat, body: [],
+        lensOff: lensMat.albedoColor.clone(),
+        r: box.extendSize.x / 0.925, front: turns ? box.maximum.z : 0.24 };
     }
-    specs.forEach(function (spec, li) {
+    function blockLamp(li, spec) {
       var lx = spec.x, ly = spec.y, lz = spec.z, r = spec.r;
       /* držiak: go na platni hrude, aim na stĺpiku vedľa hlavy */
       var bracketH = spec.bracketH != null ? spec.bracketH
         : spec.role === "aim" ? 0.62 : r * 1.7;
       var bracket = box(torsoN, "lampBracket", r * 1.7, bracketH, 0.30,
         lx, ly - (spec.role === "go" ? 0 : bracketH / 2 - 0.01),
-        lz - 0.30, MECH.gunmetal);
+        lz - 0.30, metal.gunmetal);
       bracket.metadata.lampIndex = li;
       var rig = node(torsoN, "lampRig", lx, ly, lz);
       var housing = cyl(rig, "lampHouse", 0.40, r * 2.15, r * 2.55,
-        0, 0, -0.06, MECH.gunmetal, Math.PI / 2, 0, 0, 18);
+        0, 0, -0.06, metal.gunmetal, Math.PI / 2, 0, 0, 18);
       housing.metadata.lampIndex = li;
       var lensMat = emissive("lampLens" + def.id + li, "#ffb340", 0.95);
       var lens = cyl(rig, "lampLens", 0.09, r * 1.85, r * 1.85,
@@ -1064,36 +1398,41 @@ function buildMech(def, loadoutOverride, cloneMats) {
          spolu s ním (setBeams), inak by stĺpik pri hlave zostal
          trčať do výhľadu aj bez puzdra. */
       var bodyMeshes = [bracket, housing, lens,
-        ring(rig, r * 2.05, 0.055, 0, 0, 0.22, MECH.steel),
-        dbox(rig, "lampGuardV", 0.05, r * 2.0, 0.05, 0, 0, 0.23, MECH.steel),
-        dbox(rig, "lampGuardH", r * 2.0, 0.05, 0.05, 0, 0, 0.23, MECH.steel),
+        ring(rig, r * 2.05, 0.055, 0, 0, 0.22, metal.steel),
+        dbox(rig, "lampGuardV", 0.05, r * 2.0, 0.05, 0, 0, 0.23, metal.steel),
+        dbox(rig, "lampGuardH", r * 2.0, 0.05, 0.05, 0, 0, 0.23, metal.steel),
         dcyl(rig, "lampPivot", r * 2.7, 0.13, 0.13, 0, 0, -0.10,
-          MECH.steel, 0, 0, Math.PI / 2, 10)
+          metal.steel, 0, 0, Math.PI / 2, 10)
       ].filter(Boolean);
+      return { rig: rig, lensMat: lensMat, body: bodyMeshes, r: r };
+    }
+    specs.forEach(function (spec, li) {
+      var own = model && model.parts["lamp_" + li];
+      var lamp = own ? modelLamp(li, own, model.at["lamp_" + li], spec.role === "track") : blockLamp(li, spec);
+      var rig = lamp.rig, r = lamp.r;
       var beamLen = spec.beamLen / def.scale;
-      var beam = B.MeshBuilder.CreateCylinder("beam", {
-        height: beamLen, diameterTop: spec.beamDia / def.scale,
-        diameterBottom: r * 1.7, tessellation: 18, cap: B.Mesh.NO_CAP }, scene);
-      beam.position.set(0, 0, 0.24 + beamLen / 2);
-      beam.rotation.x = Math.PI / 2;
-      beam.material = beamMat; beam.parent = rig;
-      beam.isPickable = false; beam.receiveShadows = false;
-      beam.metadata = { shootable: false, beam: true };
-      beam.setEnabled(false);
-      var glowBall = B.MeshBuilder.CreateSphere("lampGlow",
-        { diameter: r * 2.6, segments: 10 }, scene);
-      glowBall.position.set(0, 0, 0.30);
-      glowBall.material = lampGlowMat; glowBall.parent = rig;
-      glowBall.isPickable = false; glowBall.receiveShadows = false;
-      glowBall.metadata = { shootable: false, beam: true };
-      glowBall.setEnabled(false);
-      beamMeshes.push(beam, glowBall);
-      lampObjs.push({ idx: li, x: spec.x, hp: lampLayout.hp, max: lampLayout.hp,
-        alive: true, rig: rig, lens: lens, lensMat: lensMat, body: bodyMeshes,
+      var beam = beamCone(rig, beamLen, r * 1.7, spec.beamDia / def.scale, 0, 0, lamp.front || 0.24,
+        spec.role === "go" ? beamGoMat : beamMat);
+      beamMeshes.push(beam);
+      var glowBall = null; /* sklo z modelu svieti samo, guľa žiary by ho zakryla */
+      if (!own) {
+        glowBall = B.MeshBuilder.CreateSphere("lampGlow",
+          { diameter: r * 2.6, segments: 10 }, scene);
+        glowBall.position.set(0, 0, 0.30);
+        glowBall.material = lampGlowMat; glowBall.parent = rig;
+        glowBall.isPickable = false; glowBall.receiveShadows = false;
+        glowBall.metadata = { shootable: false, beam: true };
+        glowBall.setEnabled(false);
+        beamMeshes.push(glowBall);
+      }
+      var lampHp = spec.role === "go" && lampLayout.goHp || lampLayout.hp;
+      lampObjs.push({ idx: li, x: rig.position.x, hp: lampHp, max: lampHp,
+        alive: true, rig: rig, hips: rig.parent === pelvisN, lensMat: lamp.lensMat, lensOff: lamp.lensOff, body: lamp.body,
         beam: beam, glow: glowBall, brokenTilt: 0, brokenRoll: 0,
         role: spec.role, yawOff: spec.yawOff, tilt: spec.tilt,
         aimFollow: spec.aimFollow, angle: spec.angle, range: spec.range });
     });
+    BUILD_BARE = !!model;
   })();
   dbox(torsoN, "chestHazard", 1.7 * tw, 0.16, 0.07, 0, 0.78 * th, 0.92 * td, MECH.hazard, 0.13);
   /* batoh: reaktor, nádrže, výfuky — veľkosť podľa triedy */
@@ -1103,7 +1442,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
   ventSlats(torsoN, 1.15 * tw * pk, 4, 0, 1.1 * th, -(1.14 * td + 0.58 * pk), 0.19, MECH.gunmetal);
   decal(torsoN, DECAL.warning, 0.46, 0.46, 0, 2.04 * th, -(1.14 * td + 0.58 * pk), -0.05, Math.PI);
   var tankSides = B_.tanks === 2 ? [-1, 1] : B_.tanks === 1 ? [1] : [];
-  tankSides.forEach(function (side) {
+  if (!model) tankSides.forEach(function (side) {
     cyl(torsoN, "tank", 1.52 * th, 0.54, 0.54, side * 0.66 * tw, 1.52 * th, -(1.14 * td + 0.72 * pk), mats.armorDark);
     var capT = B.MeshBuilder.CreateSphere("tankCap", { diameter: 0.54, segments: 14 }, scene);
     capT.position.set(side * 0.66 * tw, 1.52 * th + 0.76 * th, -(1.14 * td + 0.72 * pk)); capT.scaling.y = 0.55;
@@ -1125,7 +1464,9 @@ function buildMech(def, loadoutOverride, cloneMats) {
   BUILD_CTX = { part: "head" };
   cyl(torsoN, "collar", 0.36, 1.18 * tw, 1.34 * tw, 0, 2.62 * th, 0.1, MECH.gunmetal);
   taperedBox(torsoN, "collarPlate", 1.5 * tw, 0.42, 0.24, [0.9, 1], [1, 1], 0, 2.52 * th, 0.78 * td, mats.armorDark, 0.34);
-  var head = node(torsoN, "head", 0, 3.12 * th, 0.18);
+  var fixedCab = !!(model && model.cfg.top);
+  var headAt = model && model.at.head || new B.Vector3(0, 3.12 * th, 0.18);
+  var head = node(torsoN, "head", headAt.x, headAt.y, headAt.z);
   dcyl(head, "neck", 0.34, 0.62, 0.72, 0, -0.48, 0, MECH.gunmetal);
   if (B_.head === "sensor") {
     taperedBox(head, "headBox", 0.78, 0.62, 1.05, [0.82, 0.88], [0.95, 1], 0, 0, 0, mats.armor);
@@ -1184,7 +1525,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     dbox(head, "finLamp", 0.09, 0.09, 0.09, 0.42, 0.84, -0.34, MAT.glass);
     decal(head, mats.number, 0.4, 0.4, -0.715, -0.1, 0.14, 0, -Math.PI / 2);
   }
-  head.scaling.set(0.9, 0.92, 0.95);
+  if (!model) head.scaling.set(0.9, 0.92, 0.95);
 
   /* ramená a montážne body */
   var shoulderX = 1.58 * tw + 0.3;
@@ -1226,12 +1567,14 @@ function buildMech(def, loadoutOverride, cloneMats) {
     return { shoulder: sh, elbow: elbow, baseShoulderX: -0.24 - B_.hunch };
   }
   var armL_ = buildArm(-1), armR_ = buildArm(1);
+  BUILD_BARE = false;
 
+  var pod = model && model.cfg.pods || [1.3 * tw, 2.78 * th, -0.15];
   var mountNodes = {
     armL: { node: armL_.elbow, side: -1, part: "armL" },
     armR: { node: armR_.elbow, side: 1, part: "armR" },
-    shoulderL: { node: node(torsoN, "mountShoulderL", -1.3 * tw, 2.78 * th, -0.15), side: -1, part: "armL" },
-    shoulderR: { node: node(torsoN, "mountShoulderR", 1.3 * tw, 2.78 * th, -0.15), side: 1, part: "armR" },
+    shoulderL: { node: node(torsoN, "mountShoulderL", -pod[0], pod[1], pod[2]), side: -1, part: "armL" },
+    shoulderR: { node: node(torsoN, "mountShoulderR", pod[0], pod[1], pod[2]), side: 1, part: "armR" },
     torsoL: { node: armL_.elbow, side: -1, part: "torso" },
     torsoR: { node: armR_.elbow, side: 1, part: "torso" }
   };
@@ -1243,7 +1586,7 @@ function buildMech(def, loadoutOverride, cloneMats) {
     var mn = mountNodes[m.id];
     if (!mn) return;
     BUILD_CTX = { part: mn.part, mount: m.id, weapon: weapon };
-    var built = buildWeapon(weapon, mn.node, mn.side, mats, m.kind === "shoulder");
+    var built = buildWeapon(weapon, mn.node, mn.side, mats, m.kind === "shoulder", metal, baseMats);
     builtByMount[m.id] = { weapon: weapon, muzzle: built.muzzle, flash: built.flash,
       elbow: mn.node, side: mn.side, mount: m.id, part: mn.part, node: built.node,
       label: m.label, kind: m.kind };
@@ -1267,23 +1610,38 @@ function buildMech(def, loadoutOverride, cloneMats) {
     }
   });
   BUILD_CTX = null;
-  return {
+  var refs = {
     def: def, root: root, pelvis: pelvisN, torso: torsoN, head: head, antenna: antenna,
-    legL: legL_, legR: legR_, armL: armL_, armR: armR_, mats: mats,
+    legL: legL_, legR: legR_, armL: armL_, armR: armR_, mats: mats, baseMats: baseMats,
     beams: beamMeshes, lamps: lampObjs, lampLayout: lampLayout,
     muzzle: primary ? primary.muzzle : armL_.elbow,
     flashNode: primary ? primary.flash : null,
     elbowPrimary: primary ? primary.elbow : armL_.elbow,
     primarySide: primary ? primary.side : -1, primaryWeapon: primaryWeapon,
     weapons: weapons, builtByMount: builtByMount,
-    headY: pelvisY + 0.48 + 3.12 * th, pelvisY: pelvisY,
-    thighLen: thighLen, shinLen: shinLen, hipX: hipX,
+    headY: pelvisY + waistY + headAt.y, pelvisY: pelvisY,
+    /* vrch mecha pre pás zdravia a zásahy; fixedCab = kabína v trupe */
+    topY: pelvisY + waistY + (fixedCab ? model.cfg.top : headAt.y + 0.55), fixedCab: fixedCab,
+    thighLen: thighLen, shinLen: shinLen, hipX: hipX, footLen: pose ? pose.foot : B_.foot,
+    kneeDir: baseKnee < 0 ? -1 : 1, /* 1 = koleno dopredu, -1 = dozadu (vtáčia noha) */
+    motion: B_.motion || null,
+    /* čupnutie: bedrá klesnú na polovicu dĺžky nohy */
+    crouchDrop: pelvisY - 0.47 - 0.5 * (thighLen + shinLen),
     baseHip: baseHip, baseKnee: baseKnee, hunch: B_.hunch,
     /* svetová dĺžka nohy a strop kadencie (krokov/s) podľa tonáže:
        z nich sa počíta fáza kroku, aby nohy nešmýkali a nekrokali ako sliepka */
     gaitL: (thighLen + shinLen) * def.scale,
     cadenceCap: def.tons <= 35 ? 2.8 : def.tons <= 55 ? 2.3 : 1.9
   };
+  if (model) {
+    if (model.cfg.antenna) antenna.position.fromArray(model.cfg.antenna);
+    Object.keys(MODEL_PIVOTS).forEach(function (name) {
+      BUILD_CTX = { part: MODEL_PART[name] || "torso" };
+      hangModelParts(model.parts[name], MODEL_PIVOTS[name](refs), mats, baseMats);
+    });
+    BUILD_CTX = null;
+  }
+  return refs;
 }
 
 /* ---------- hráčov mech (Babylon model z laboratória) ----------

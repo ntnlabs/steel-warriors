@@ -13,9 +13,9 @@
    ostrá verzia ho prevezme s tými istými hodnotami — stačí
    skopírovať tento súbor, nič sa neprepisuje ručne.
 
-   Začíname 4 mechami (unlock.type = "start"). Ďalšie mechy
-   pribudnú ako bonus za vyhratú bonus misiu:
-     unlock: { type: "bonus-mission", mission: "id-misie" }
+   Začíname 4 mechami (unlock.type = "start"). Mech za odmenu sa
+   odomkne, keď hráč vyhrá všetky misie zo zoznamu:
+     unlock: { type: "special-pair", missions: ["id-misie", …] }
    Profil, body, odmeny, rebríček a multiplayer sa zatiaľ
    neriešia — štruktúra je na ne pripravená, nič viac.
 
@@ -55,22 +55,44 @@ window.STEEL_LEGION = (function () {
               mech, tým menej citlivý chrbát. Platí symetricky.
      sensor = dosah senzora v metroch, každý mech vlastný (skaut najlepší,
               najväčší najkratší). Platí symetricky pre hráča aj nepriateľov:
-              kontakt na radare/minimape len v tomto dosahu a na dohľad.
+              kontakt na radare len v tomto dosahu a na dohľad.
      lights = reflektory podľa veľkosti: go = lampy na trupe svietia kam mech
               ide (smer nôh, široký kužeľ, slabšie; BattleMaster 4 do prednej
               pologule), aim = lampy po stranách hlavy svietia kam sa mieri,
               track = lampy, ktoré stále sledujú cieľ (kardan nezávislý
-              od veže, úzky kužeľ, silnejšie). Wolverine má len dve
-              track lampy a žiadne iné, Locust 1+1. Každá
+              od veže, úzky kužeľ, silnejšie). Wolverine má namiesto aim
+              jednu track lampu na ramene, Locust 1+1. Každá
               lampa má vlastné hp a dá sa rozstrieľať. Platí symetricky.
-              goTilt = sklon trupových (go) lámp nadol v radiánoch,
-              ak je uvedený (BattleMaster 0,56 ≈ 32°); inak mierny.
-     build  = proporcie siluety; cockpit = rám a displeje kabíny. */
+              Go lampy modelov sú na panve, idú s nohami.
+              goTilt = sklon go lámp nadol v radiánoch, inak 0,055 ≈ 3°.
+              Závisí od výšky lampy: nižšia lampa potrebuje menší sklon,
+              aby svietila rovnako ďaleko.
+              aimTilt = to isté pre aim lampy, inak 0 (rovno s mieridlom);
+              záporné svieti vyššie (Locust o 1°).
+              goAngle = šírka kužeľa go lampy v radiánoch (inak 0,85).
+              goFan = natočenie krajnej go lampy do strany v radiánoch
+              (BattleMaster 1,17 ≈ 67°, štyri lampy tak pokryjú 180°).
+              trackTo = kam sa track lampa dotočí voči veži, [vľavo, vpravo]
+              v radiánoch; ďalej jej bráni vlastný mech (slepý uhol).
+              goHp, goPower = vlastné hp a násobok jasu go lámp,
+              ak sa líšia od ostatných (Jenner, Locust).
+     build  = proporcie siluety; cockpit = rám a displeje kabíny.
+              hunch = predklon trupu v stoji (rad).
+              motion = pohyb trupu podľa rýchlosti (LOCUST, CATAPULT): top =
+              rýchlosť v m/s pre plný účinok, lean = predklon navyše v
+              behu, brake = záklon pri prudkom brzdení, step = výška kroku
+              (inak 0,34), lift = o koľko vyššie dvíha nohy v behu, bob =
+              zvislé hojdanie (inak 0,12), roll = násobok kolísania do
+              strán, rigid = zbrane sú pevne na trupe a nekývu sa.
+     rainproof = dážď mu nevadí: nešmýka sa, senzor a pilot vidia ako
+              za sucha (chladí ho ako každého).
+     mounts[].only = zbrane, ktoré mount vezme (inak všetky),
+     mounts[].reach = násobok ich dostrelu (horné pody CATAPULTA 1,2). */
   var MECHS = [
     {
-      id: "locust", name: "LOCUST", desig: "LCT-1V", tons: 20, cls: "ĽAHKÝ · SKAUT",
+      id: "locust", name: "RAPTOR", desig: "RPT-1V", tons: 20, cls: "ĽAHKÝ · SKAUT",
       armor: 120, speed: 33, heat: 14, slots: 2, scale: 0.82,
-      twist: 170, twistRate: 1.7, rear: 1.8, turn: 1.15, sensor: 200,
+      twist: 170, twistRate: 1.7, rear: 1.8, turn: 1.15, sensor: 200, rainproof: true,
       colHex: "#7a8c5a", col2Hex: "#4c5c3a", accent: "#c96a2c", marking: "03",
       desc: "20 ton papiera a odvahy. Najrýchlejší v hangári, ale jeden zásah z PPC a píšeš domov z nemocnice.",
       profile: "rýchlosť a veža ±170° — limity sú tesné vo všetkom",
@@ -78,26 +100,27 @@ window.STEEL_LEGION = (function () {
       primary: "laser",
       limits: { weight: 6, energy: 6 },
       mounts: [
-        { id: "torsoR", kind: "torso", label: "PRAVÝ BOK TRUPU", maxWeight: 3.5 },
-        { id: "torsoL", kind: "torso", label: "ĽAVÝ BOK TRUPU", maxWeight: 3.5 }
+        { id: "torsoL", kind: "torso", label: "ĽAVÝ BOK TRUPU", maxWeight: 3.5 },
+        { id: "torsoR", kind: "torso", label: "PRAVÝ BOK TRUPU", maxWeight: 3.5 }
       ],
       loadout: { torsoR: "laser", torsoL: "mg" },
       build: {
-        legStyle: "reverse", legLen: 1.28, legThick: 0.6, stance: 0.78, foot: 1.25,
+        legStyle: "reverse", legLen: 1.434, legThick: 0.6, stance: 0.78, foot: 1.25,
         torsoW: 0.66, torsoH: 0.88, torsoD: 0.82, shoulder: 0.5, armLen: 0.9,
-        arms: false, head: "sensor", hunch: 0.05, pack: 0.65, tanks: 0, antenna: 2.3
+        arms: false, head: "sensor", hunch: 0.157, pack: 0.65, tanks: 0, antenna: 2.3,
+        /* beží ako velociraptor: 9° predklon v stoji, 20° v šprinte */
+        motion: { top: 14, lean: 0.192, brake: 0.244, lift: 0.5, bob: 0.09, rigid: true }
       },
       cockpit: { style: "wide", pillar: 0.55, screens: 1, dash: 0.8, accent: "#37e0c8" },
-      /* jeden veľký stredný reflektor vysoko na kýle hrude, tesne pod
-         golierom: čím menší mech, tým vyššie lampy, inak skaut svieti
-         len pod nohy. Dlhý úzky lúč s malým sklonom dosvieti ďaleko,
-         ale keď ho rozstrelia, je tma úplná */
-      lights: { hp: 13, go: 1, aim: 1 }
+      /* jedna pod nosom na cestu, jedna pri kabíne mieri. Bežec potrebuje
+         vidieť ďaleko pred seba: cestná je užšia, jasnejšia a drží sklon,
+         aj keď sa trup v šprinte nakláňa */
+      lights: { hp: 13, go: 1, aim: 1, aimTilt: -0.01745, goPower: 2, goTilt: 0.075, goAngle: 0.55 }
     },
     {
-      id: "jenner", name: "JENNER", desig: "JR7-D", tons: 35, cls: "ĽAHKÝ · ÚTOČNÝ",
+      id: "jenner", name: "VIPER", desig: "VPR-7D", tons: 35, cls: "ĽAHKÝ · ÚTOČNÝ",
       armor: 210, speed: 29, heat: 13, slots: 3, scale: 0.92,
-      twist: 120, twistRate: 1.45, rear: 1.55, turn: 1.0, sensor: 188,
+      twist: 130, twistRate: 1.45, rear: 1.55, turn: 1.0, sensor: 188,
       colHex: "#8c7a4a", col2Hex: "#5c4c2e", accent: "#a03a2a", marking: "11",
       desc: "Rýchly bitkár na krátku vzdialenosť. Silný energetický zdroj: unesie lasery tam, kde Wolverine musí šetriť.",
       profile: "silný energetický zdroj — lasery áno, ťažké rakety nie",
@@ -105,8 +128,8 @@ window.STEEL_LEGION = (function () {
       primary: "laser",
       limits: { weight: 11, energy: 15 },
       mounts: [
-        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 6 },
         { id: "armL", kind: "arm", label: "ĽAVÁ RUKA", maxWeight: 6 },
+        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 6 },
         { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 5.5 }
       ],
       loadout: { armL: "laser", armR: "mg", shoulderR: "lrm" },
@@ -116,9 +139,10 @@ window.STEEL_LEGION = (function () {
         arms: true, head: "standard", hunch: 0.12, pack: 0.85, tanks: 1, antenna: 1.4
       },
       cockpit: { style: "angled", pillar: 0.8, screens: 2, dash: 0.9, accent: "#ffb347" },
-      /* dva široko a vysoko na horných rohoch hrude: široký krátky
-         flood do blízkeho boja, na ktorý je Jenner stavaný */
-      lights: { hp: 12, go: 2, aim: 2 }
+      /* jedna široká pod nosom na cestu, dve po stranách hlavy mieria;
+         spodná je len jedna, preto svieti aj vydrží o polovicu viac
+         a je sklopená na cestu (inak by jas na zemi nebolo vidno) */
+      lights: { hp: 12, go: 1, aim: 2, goHp: 18, goPower: 1.8, goTilt: 0.115 }
     },
     {
       id: "wolverine", name: "WOLVERINE", desig: "WVR-6R", tons: 55, cls: "STREDNÝ · UNIVERZÁL",
@@ -131,8 +155,8 @@ window.STEEL_LEGION = (function () {
       primary: "ac10",
       limits: { weight: 22, energy: 8 },
       mounts: [
-        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 8 },
         { id: "armL", kind: "arm", label: "ĽAVÁ RUKA", maxWeight: 8 },
+        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 8 },
         { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 6 }
       ],
       loadout: { armL: "ac10", armR: "laser", shoulderR: "srm" },
@@ -142,14 +166,14 @@ window.STEEL_LEGION = (function () {
         arms: true, head: "standard", hunch: 0, pack: 1.0, tanks: 2, antenna: 1.65
       },
       cockpit: { style: "standard", pillar: 1.0, screens: 2, dash: 1.0, accent: "#37e0c8" },
-      /* len dve lampy, obe sledujú cieľ: jedna na vrchu zbraňového
-         podu na pravom pleci, druhá pri hlave na ľavej strane */
-      lights: { hp: 14, go: 0, aim: 0, track: 2 }
+      /* dve na cestu a jedna otočná na ľavom ramene, ktorá sleduje cieľ;
+         doprava jej od 40° bráni vlastná hlava a zbraňový pod */
+      lights: { hp: 14, go: 2, aim: 0, track: 1, goTilt: 0.03, trackTo: [-1.5, 0.7] }
     },
     {
       id: "battlemaster", name: "BATTLEMASTER", desig: "BLR-1G", tons: 85, cls: "ŤAŽKÝ · VELITELSKÝ",
-      armor: 520, speed: 18, heat: 20, slots: 4, scale: 1.28,
-      twist: 45, twistRate: 0.85, rear: 1.15, turn: 0.62, sensor: 156,
+      armor: 520, speed: 18, heat: 20, slots: 4, scale: 1.40,
+      twist: 55, twistRate: 0.85, rear: 1.15, turn: 0.62, sensor: 156,
       colHex: "#7c5a4a", col2Hex: "#4c3428", accent: "#8f2f24", marking: "01",
       desc: "85 ton argumentov. Pomalý, ale keď dorazí, diskusia sa končí. Štyri mounty: dve ruky, dve plecia.",
       profile: "váha ani energia ho prakticky neobmedzujú — akákoľvek kombinácia",
@@ -157,10 +181,10 @@ window.STEEL_LEGION = (function () {
       primary: "ppc",
       limits: { weight: 40, energy: 40 },
       mounts: [
-        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 12 },
         { id: "armL", kind: "arm", label: "ĽAVÁ RUKA", maxWeight: 12 },
-        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 12 },
-        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 12 }
+        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 12 },
+        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 12 },
+        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 12 }
       ],
       loadout: { armR: "ppc", armL: "mg", shoulderL: "lrm", shoulderR: "laser" },
       build: {
@@ -171,7 +195,7 @@ window.STEEL_LEGION = (function () {
       cockpit: { style: "armored", pillar: 1.7, screens: 2, dash: 1.25, accent: "#ff7a5c" },
       /* svetelná rampa so štyrmi lampami pod hlavou: veliteľský stroj
          svieti aj po dvoch zásahoch, každá lampa zvlášť je krehkejšia */
-      lights: { hp: 11, go: 4, aim: 2, goTilt: 0.56 }
+      lights: { hp: 11, go: 4, aim: 2, goTilt: 0.3, goFan: 1.17 }
     },
     {
       /* extra mech: odomkne sa až po splnení oboch špeciálnych
@@ -181,31 +205,27 @@ window.STEEL_LEGION = (function () {
       twist: 105, twistRate: 1.0, rear: 1.25, turn: 0.72, sensor: 184,
       colHex: "#6a5a7c", col2Hex: "#453a52", accent: "#d98a2b", marking: "13",
       desc: "65 ton a dva raketové pody na pleciach. Z diaľky dážď rakiet, zblízka lasery — a nohy ako vták, čo sa práve rozhodol neodletieť.",
-      profile: "dva LRM pody — rakety na diaľku, lasery na blízko",
+      profile: "horné pody sú len na rakety a dostrelia o 20 % ďalej",
       unlock: { type: "special-pair", missions: ["blackbox", "carnage"] },
       primary: "laser",
       limits: { weight: 26, energy: 14 },
       mounts: [
-        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 7 },
         { id: "armL", kind: "arm", label: "ĽAVÁ RUKA", maxWeight: 7 },
-        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 8 },
-        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 8 }
+        { id: "armR", kind: "arm", label: "PRAVÁ RUKA", maxWeight: 7 },
+        { id: "shoulderL", kind: "shoulder", label: "ĽAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"], reach: 1.2 },
+        { id: "shoulderR", kind: "shoulder", label: "PRAVÉ PLECE", maxWeight: 8, only: ["lrm", "srm"], reach: 1.2 }
       ],
       loadout: { armR: "laser", armL: "laser", shoulderR: "lrm", shoulderL: "lrm" },
       build: {
         legStyle: "reverse", legLen: 1.05, legThick: 1.1, stance: 1.05, foot: 1.05,
         torsoW: 1.12, torsoH: 1.02, torsoD: 1.08, shoulder: 1.25, armLen: 0.9,
-        arms: true, head: "standard", hunch: 0.04, pack: 1.1, tanks: 2, antenna: 1.1
+        arms: true, head: "standard", hunch: 0.04, pack: 1.1, tanks: 2, antenna: 1.1,
+        /* 65 ton: nízky ťažký krok, trup sa takmer nehýbe (2° v stoji, 5° v behu) */
+        motion: { top: 7, lean: 0.047, step: 0.24, lift: 0.12, bob: 0.09, roll: 0.35 }
       },
       cockpit: { style: "angled", pillar: 0.9, screens: 2, dash: 1.05, accent: "#d98a2b" },
-      lights: { hp: 12, go: 2, aim: 2 }
+      lights: { hp: 12, go: 2, aim: 2, goTilt: 0.03 }
     }
-    /* Ďalšie mechy sem pribudnú ako bonus za bonus misie, napr.:
-    ,{
-      id: "bonus-…", name: "…", unlock: { type: "bonus-mission", mission: "…" },
-      … rovnaké polia ako vyššie …
-    }
-    */
   ];
 
   return { version: 1, MECHS: MECHS, WEAPONS: WEAPONS };

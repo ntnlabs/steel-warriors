@@ -63,7 +63,7 @@ function updateTorsoDial(force) {
 }
 
 /* ---------- tabuľky v kokpite (3D, z laboratória) ---------- */
-function drawCockpitScreens3D(e) {
+function drawCockpitScreens3D(e) { /* e = G.targetView alebo null */
   if (typeof screenL === "undefined") return;
   var armorPct = Math.round(G.hp / G.hpMax * 100);
   var weapons = mech.weapons || [];
@@ -71,40 +71,27 @@ function drawCockpitScreens3D(e) {
     [T.armor, armorPct + " %", armorPct < 35 ? "#ff7a5c" : undefined],
     [T.heat, G.overheated ? T.input_offline : Math.round(clamp(G.heat, 0, 100)) + " %",
       G.overheated || G.heat >= 90 ? "#ff7a5c" : G.heat >= 70 ? "#ffb000" : undefined],
-    [T.hangar_rychlost, Math.round(Math.abs(G.speed) * 3.6) + " km/h"],
+    [T.hangar_rychlost, Math.round(groundPace(G) * 3.6) + " km/h"],
     [T.part_torso, G.torsoJam != null ? T.sim_pas : torsoArrows(G.torso * 57.3),
       G.torsoJam != null ? "#ff7a5c" : undefined]
   ];
-  var targetRows;
+  var targetRows, corner = "";
   if (e) {
-    var dist = Math.hypot(e.x - G.px, e.z - G.pz);
-    var wshort3 = { laser: T.sim_las, ppc: "PPC", ac10: "AC", lrm: "LRM", srm: "SRM", mg: "MG" };
-    var wInts = (e.weapons || []).map(function (w) { return Math.round(w.int); });
-    var wLine = (e.weapons || []).map(function (w) {
-      return (wshort3[w.key] || w.key.toUpperCase()) + " " + Math.round(w.int)
-        + (w.ammo != null ? "·" + w.ammo : "");
-    }).join(" · ");
+    corner = e.dist;
     targetRows = [
-      [T.sim_mech, (e.pilot ? e.pilot.name + " · " : "") + e.name + " " + Math.round(dist) + " m"],
-      [T.armor, Math.round(e.hp / e.maxHp * 100) + " %",
-        e.hp / e.maxHp < .35 ? "#ff7a5c" : undefined],
-      [T.weapons, wLine + " %",
-        (wInts.length && Math.min.apply(null, wInts) < 40) ? "#ff7a5c" : undefined],
-      [T.sim_stav, e.overheated ? T.sim_offline_teplo : e.fallen ? T.input_padnuty : e.torsoJam ? T.input_pas
-        : isRearArc(e.x, e.z, e.heading + (e.torsoAng || 0), G.px, G.pz)
-          ? T.combat_chrbat + fmtMult(e.rear || 1.4) : "OK"]
+      [e.pilot || T.sim_mech, e.name],
+      [T.armor, Math.ceil(e.hp * 100) + " %", e.hp < .35 ? "#ff7a5c" : undefined]
     ];
-  } else {
-    targetRows = [[T.sim_typ, "—"], [T.sim_vzdialenost, "—"], [T.sim_stav, T.input_bez_ciela],
-      [T.sim_rakety, "—"]];
-  }
-  if (playerDef.cockpit.screens === 1) {
-    drawScreen(screenL, playerDef.name, e ? targetRows : ownRows,
-      playerDef.cockpit.accent);
-  } else {
+    targetRows = targetRows.concat(e.weapons); /* zbrane po dve v riadku */
+    targetRows.push([T.sim_stav, e.state, e.live ? undefined : "#ffb000"]);
+  } else targetRows = [[T.sim_stav, T.input_bez_ciela],
+    [T.input_senzor.trim(), playerSensorRange() + " m"]];
+  /* jeden displej (Locust): s cieľom patrí celý cieľu, aj nadpisom */
+  if (playerDef.cockpit.screens !== 1 || !e)
     drawScreen(screenL, playerDef.name, ownRows, playerDef.cockpit.accent);
-    drawScreen(screenR, T.sim_ciel, targetRows, "#ffa642");
-  }
+  if (playerDef.cockpit.screens !== 1 || e)
+    drawScreen(playerDef.cockpit.screens === 1 ? screenL : screenR, T.sim_ciel, targetRows,
+      e && !e.live ? "#8f7452" : "#ffa642", corner); /* bez kontaktu zašednutý */
 }
 var SKY_PRESETS=null;
 function skyPreset(h){
@@ -130,56 +117,109 @@ function skyPreset(h){
 function updateSky() {
   var h = G.time, sunA = ((h - 6) / 12) * Math.PI;
   var elev = Math.sin(sunA), P = skyPreset(h), dayF = clamp(elev, 0, 1);
+  var hz = hazeNow(), mist = hz.mist, wet = hz.rain || 0, zap = storm.light;
+  function flashed(c, k) { return zap ? B.Color3.Lerp(c, new B.Color3(0.72, 0.8, 1), Math.min(1, zap) * k) : c; }
+  P.sunI *= (1 - 0.4 * mist) * (1 - 0.5 * wet);
+  var toSun = new B.Vector3(Math.cos(sunA) * 260, Math.max(elev * 240, 16), -120);
+  /* Mesiac svieti tým istým svetlom ako slnko (aj s tieňmi), keď ho v noci
+     prevýši. Pri nove alebo pod obzorom takmer nič — tma je tma. */
+  var toMoon = null, moonI = 0, sunI = 0.03 + P.sunI * 2.1, moonCol = new B.Color3(0.80, 0.87, 1);
+  if (moonMesh) {
+    var mA = sunA - moonMesh.userData.lag, dark = clamp(-elev * 2.5, 0, 1);
+    toMoon = new B.Vector3(Math.cos(mA) * 700, Math.sin(mA) * 520, 240).normalize();
+    moonI = (1.2 - 0.6 * mist) * moonMesh.userData.light * dark * clamp(toMoon.y * 6, 0, 1);
+    moonMesh.position.copyFrom(toMoon.scale(740));
+    moonMesh.material.alpha = dark * (1 - 0.6 * mist);
+    moonMesh.setEnabled(dark > 0 && toMoon.y > -0.05);
+    var lit = new B.Vector3(Math.cos(sunA) * 260, elev * 240, -120);
+    lit = lit.subtract(toMoon.scale(B.Vector3.Dot(lit, toMoon))).normalize();
+    moonMesh.rotationQuaternion = B.Quaternion.RotationQuaternionFromAxis(
+      lit, B.Vector3.Cross(toMoon, lit), toMoon);
+  }
+  /* v hmle sa obloha zatiahne do farby oparu na krajine, v noci ju presvetlí
+     mesiac; inak je opar tmavší ako obloha a horizont vystupuje */
+  var fogCol = P.fog.toLinearSpace(), top = P.top, mid = P.mid, bot = P.fog;
+  if (mist) {
+    fogCol = B.Color3.Lerp(fogCol, P.fog, mist * (0.06 + 0.24 * Math.max(dayF, moonI))).scale(1 - 0.3 * wet);
+    top = B.Color3.Lerp(top, fogCol, mist * 0.85);
+    mid = B.Color3.Lerp(mid, fogCol, mist * 0.95);
+    bot = B.Color3.Lerp(bot, fogCol, clamp(mist * 2, 0, 1));
+  }
+  fogCol = flashed(fogCol, 0.4); top = flashed(top, 0.6); mid = flashed(mid, 0.6); bot = flashed(bot, 0.4); /* blesk */
   if (skyMat) {
-    skyMat.setColor3("top", P.top); skyMat.setColor3("mid", P.mid);
-    skyMat.setColor3("bot", P.fog);
-    skyMat.setColor3("sunCol", P.sun.clone().scale(0.06 + dayF * 1.14));
+    skyMat.setColor3("top", top); skyMat.setColor3("mid", mid);
+    skyMat.setColor3("bot", bot);
+    skyMat.setColor3("sunCol", P.sun.clone().scale((0.06 + dayF * 1.14) * (1 - 0.7 * mist)));
     skyMat.setVector3("sunDir",
       new B.Vector3(Math.cos(sunA) * 0.82, Math.max(elev, -0.25), -0.42).normalize());
   }
+  if (sunFlare) {
+    sunFlare.dir.copyFromFloats(Math.cos(sunA) * 0.82, elev, -0.42).normalize();
+    sunFlare.tint.copyFrom(P.sun);
+    sunFlare.power = clamp(elev * 8, 0, 1) * (1 - mist) * clamp(1 - wet * 4, 0, 1) * clamp(1.25 - 0.5 * hz.fog, 0, 1)
+      * (1 - cloudAt(sunFlare.dir)); /* oblak pred slnkom odlesky zhasne */
+  }
   if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
-  scene.fogColor.copyFrom(P.fog);
-  scene.fogDensity = 0.0030 - dayF * 0.0017;
-  scene.clearColor = new B.Color4(P.fog.r, P.fog.g, P.fog.b, 1);
-  var toSun = new B.Vector3(Math.cos(sunA) * 260, Math.max(elev * 240, 16), -120);
-  sun.position.set(G.px + toSun.x, toSun.y + 40, G.pz + toSun.z);
-  sun.direction = toSun.scale(-1).normalize();
-  sun.intensity = 0.03 + P.sunI * 2.1; /* v noci takmer nič — tma je tma */
-  sun.diffuse.copyFrom(P.sun);
+  /* oblaky: cez deň biele, na úsvite a súmraku do farby slnka, v noci ich
+     vidno len v svetle mesiaca */
+  var day = clamp(elev * 3 + 0.8, 0, 1), cloudLit = B.Color3.Lerp(P.sun, new B.Color3(1, 1, 1), 0.25 + 0.6 * dayF)
+    .scale(0.95 * day).add(moonCol.scale(moonI * 0.16));
+  if (wet) cloudLit = B.Color3.Lerp(cloudLit,
+    B.Color3.Lerp(cloudLit.scale(0.55), fogCol, 0.3 + 0.5 * wet), clamp(wet * 3, 0, 1)); /* dažďové mraky sú sivé */
+  cloudLit = flashed(cloudLit, 0.8);
+  lightClouds(cloudLit, B.Color3.Lerp(mid, P.fog, 0.6).scale((0.35 + 0.35 * dayF) * (1 - 0.3 * wet)), mid,
+    moonI > sunI ? toMoon : new B.Vector3(Math.cos(sunA) * 0.82, elev, -0.42).normalize());
+  scene.fogColor.copyFrom(fogCol.toGammaSpace());
+  scene.fogDensity = (0.0018 - dayF * 0.0005) * weatherMul(G.mech, "fog"); /* večer a v noci hustejší, ale mech na 450 m vidno (okrem hmly a dažďa) */
+  thickenRain(); soakGround();
+  lightRain(B.Color3.Lerp(fogCol, P.fog, 0.5).scale(1.5).add(moonCol.scale(moonI * 0.05)));
+  scene.clearColor = new B.Color4(bot.r, bot.g, bot.b, 1);
+  var byMoon = moonI > sunI, toLight = byMoon ? toMoon.scale(260) : toSun;
+  sun.position.set(G.px + toLight.x, Math.max(toLight.y, 16) + 40, G.pz + toLight.z);
+  sun.direction = toLight.scale(-1).normalize();
+  updateTreeShadows();
+  sun.intensity = Math.max(0.03, Math.abs(sunI - moonI)); /* pri striedaní plynule cez tmu */
+  sun.diffuse.copyFrom(byMoon ? moonCol : P.sun);
   sun.setEnabled(true);
-  shadows.getShadowMap().refreshRate = elev > 0.02 ? 1 : 0;
-  hemi.intensity = 0.10 + P.hemi * 1.5;
-  hemi.diffuse.copyFrom(B.Color3.Lerp(P.mid, new B.Color3(1, 1, 1), 0.35));
+  shadows.getShadowMap().refreshRate = elev > 0.02 || (byMoon && moonI > 0.1) ? 1 : 0;
+  hemi.intensity = 0.10 + P.hemi * 1.5 + moonI * 0.06 + zap * (1.6 - 0.9 * dayF);
+  if (MAP.plan) hemi.intensity += 0.5 * clamp(-elev * 3, 0, 1); /* svetlá veľkomesta */
+  hemi.diffuse.copyFrom(flashed(B.Color3.Lerp(P.mid, new B.Color3(1, 1, 1), 0.35), 0.8));
   hemi.groundColor = B.Color3.FromHexString(elev > 0.1 ? "#4a5a3a" : "#1c2430");
-  fill.intensity = 0.04 + dayF * 0.89; /* kamerový fill v noci nesvieti */
+  fill.intensity = Math.max(G && G.endCam ? 5 : 0, 0.04 + dayF * 0.89); /* kamerový fill v noci nesvieti, len pri záverečnej kamere */
   fill.diffuse.copyFrom(B.Color3.Lerp(P.fog, new B.Color3(1, 1, 1), 0.45));
   try { scene.environmentIntensity = 0.06 + dayF * 1.34; } catch (e) {}
   scene.ambientColor.set(0.03 + dayF * 0.41, 0.03 + dayF * 0.37, 0.035 + dayF * 0.325);
-  if (renderPipe) renderPipe.imageProcessing.exposure = 0.8 + dayF * 0.24;
-  if (starMesh) starMesh.material.alpha = clamp(-elev * 2.4 - 0.05, 0, 0.95);
-  if (moonMesh) {
-    moonMesh.position.set(camera.position.x - Math.cos(sunA) * 700,
-      Math.max(-elev * 520, 40), camera.position.z + 240);
-    moonMesh.lookAt(camera.position);
-    moonMesh.material.alpha = clamp(-elev * 2.5, 0, 0.92);
+  /* priamo, nie cez exposure: to by pri každej zmene obehlo všetky materiály
+     krát všetky objekty mapy a v lese by snímka trvala aj 150 ms */
+  if (renderPipe) renderPipe.imageProcessing.imageProcessingConfiguration._exposure = 0.8 + dayF * 0.24;
+  if (starMesh) {
+    starMesh.material.alpha = clamp(-elev * 2.4 - 0.05, 0, 0.95) * (1 - mist);
+    starMesh.setEnabled(starMesh.material.alpha > 0); /* cez deň ich netreba kresliť */
   }
-  if (cloudGroup) cloudGroup.userData.mat.alpha = 0.06 + dayF * 0.16;
   if (waterMat) {
-    waterMat.setVector3("sunDir", toSun.clone().normalize());
-    waterMat.setColor3("sunCol", P.sun.clone().scale(0.25 + dayF));
+    waterMat.setVector3("sunDir", toLight.clone().normalize());
+    /* odlesk zhasne, keď je slnko pod obzorom, a s mesiacom zase nabehne */
+    waterMat.setColor3("sunCol", byMoon ? moonCol.scale(sun.intensity)
+      : P.sun.clone().scale((0.25 + dayF) * clamp(1 + elev * 12, 0, 1)));
     waterMat.setColor3("deep", B.Color3.FromHexString(elev > 0.15 ? "#1d4e6e" : "#10283e"));
-    waterMat.setColor3("skyCol", P.mid);
+    waterMat.setColor3("skyCol", mid);
+    waterMat.setColor3("hazeCol", fogCol);
+    waterMat.setFloat("hazeDensity", scene.fogDensity);
+    waterMat.setFloat("rain", wet);
   }
   var night = clamp(-elev + 0.35, 0, 1);
   if (!updateSky._t || performance.now() - updateSky._t > 450) {
     updateSky._t = performance.now();
     G.destructibles.forEach(function (d) {
       if (d.type === "building" && !d.dead && d.bodyMat)
-        d.bodyMat.emissiveColor = new B.Color3(0.85, 0.62, 0.3).scale(0.05 + night * 0.5);
+        new B.Color3(0.85, 0.62, 0.3).scaleToRef(0.05 + night * 0.5, d.bodyMat.emissiveColor);
     });
-    MAT.lampAmber.emissiveColor = B.Color3.FromHexString("#ffb340")
-      .scale(0.35 + night * 2.2);
+    lightWindows(night); lightLamps(night);
+    lightDubai(night, G.special && G.mission.id === "dubai" && G.special.phase > 0);
+    B.Color3.FromHexString("#ffb340").scaleToRef(0.35 + night * 2.2, MAT.lampAmber.emissiveColor);
   }
+  if (deep.on) soakSky();
   document.getElementById("clockTxt").textContent = fmtHour(h);
   document.getElementById("phaseTxt").textContent =
     phaseName(h) + (G.timePaused ? " · ⏸" : " · ×" + G.timeSpeed);
@@ -187,12 +227,9 @@ function updateSky() {
 
 /* ---------- animácia mecha (chôdza z laboratória) ---------- */
 /* ---------- chôdza: dlhý ťažký krok, nie slepačie krokovanie ----------
-   Rozkyv bedra rastie s rýchlosťou (tanh: pri pomalej chôdzi už
-   skoro plný krok, pri státí nula), koleno sa ohýba len vo švihu,
-   keď noha ide dopredu, a pri došľape je takmer rovné. Fáza sa
-   odvodzuje z dĺžky kroku a rýchlosti (gaitAdvance), takže chodidlo
-   v postoji stojí na zemi namiesto šmýkania; kadencia má strop
-   podľa tonáže, ťažký mech kráča pomaly a z veľkej výšky. */
+   Fáza sa odvodzuje z dĺžky kroku a rýchlosti (gaitAdvance), kadencia
+   má strop podľa tonáže: ťažký mech kráča pomaly a z veľkej výšky.
+   Kĺby nôh dopočíta stepLegs z miesta, kde má chodidlo stáť. */
 function gaitAmp(speed) { return 0.56 * Math.tanh(Math.abs(speed) / 3.2); }
 function gaitStride(refs, speed) {
   /* Podlaha rozkyvu 0,44 rad: bez nej dĺžka kroku pri pomalej chôdzi
@@ -219,44 +256,120 @@ function turnStepSpeed(yawRate, scale, moveSpeed) {
   var blend = 1 - clamp(Math.abs(moveSpeed) / 4, 0, 1) * 0.75;
   return yawRate * 3.2 * (scale || 1) * blend;
 }
+/* Nohy: chodidlo v postoji stojí na mieste a mech prejde ponad neho,
+   v prenose sa zdvihne a položí o krok ďalej. Bedro a koleno sa z toho
+   dopočítajú (dve kosti, koleno podľa kneeDir), takže sa noha nešmýka
+   pri chôdzi, cúvaní, úkroku ani pri otáčaní na mieste.
+   go: move/side = rýchlosť dopredu/doprava (m/s), yaw = otáčanie
+   (rad/s), sag = pokles trupu vypnutého mecha.
+   Vracia natočenie panvy: pri úkroku sa nohy otočia do smeru chôdze. */
+function stepLegs(refs, phase, speed, dt, cr, limp, amp, go) {
+  var L1 = refs.thighLen, L2 = refs.shinLen, L = L1 + L2, scale = refs.gaitL / L;
+  var g = refs.gait || (refs.gait = { yaw: 0, dist: 0, turn: 0, duty: 0.62, on: 0 });
+  var sp = Math.abs(speed), perSec = Math.min(sp / gaitStride(refs, speed), refs.cadenceCap || 2.3);
+  var move = go.move || 0, side = go.side || 0, v = Math.hypot(move, side), dir = 0;
+  if (v > 0.1) {
+    /* smer nôh do strán; dozadu a pri zmene strany úkroku radšej cúvajú */
+    dir = Math.atan2(side, move);
+    var back = dir > 0 ? dir - Math.PI : dir + Math.PI;
+    if (Math.abs(dir) > 1.75 || (Math.abs(dir) > 1.39
+        && Math.abs(back - g.yaw) < Math.abs(dir - g.yaw))) { dir = back; v = -v; }
+  }
+  var k = Math.min(1, dt * 6), moving = sp > 0.02;
+  var dist = moving ? v / perSec / scale : 0, turn = moving ? (go.yaw || 0) / perSec : 0;
+  /* podiel kroku, keď je noha na zemi: pri behu menej než polovica */
+  var duty = clamp(0.52 * L / Math.max(0.01, Math.abs(dist) + refs.hipX * Math.abs(turn)), 0.3, 0.62);
+  g.yaw += (dir - g.yaw) * Math.min(1, dt * 4);
+  g.dist += (dist - g.dist) * k; g.turn += (turn - g.turn) * k;
+  g.duty += (duty - g.duty) * k; g.on += (Math.min(1, sp / 0.7) - g.on) * k;
+  g.step = Math.floor(phase / Math.PI + g.duty);
+  var mo = refs.motion || {}, bend = refs.kneeDir, step = mo.step || 0.34;
+  var run = mo.top ? clamp(sp / mo.top, 0, 1) : 0;
+  /* panva: v pokluse nižšie, aby noha dočiahla; pri chôdzi najvyššie
+     nad stojnou nohou, pri behu naopak v lete */
+  var roll = Math.sin(phase) * 0.06 * (mo.roll || 1) * amp + limp * 0.07;
+  var twist = Math.cos(phase) * 0.055 * amp;
+  refs.pelvis.position.y = refs.pelvisY - 0.04
+    - Math.max(0, refs.pelvisY - 0.47 - 0.90 * L) * g.on * (1 - cr)
+    + (Math.abs(Math.cos(phase)) - 0.5) * (mo.bob || 0.12) * g.on * clamp((g.duty - 0.42) / 0.08, -1, 1)
+    - limp * 0.16 - refs.crouchDrop * cr - (go.sag || 0);
+  refs.pelvis.rotation.z = roll;
+  refs.pelvis.rotation.y = g.yaw + twist;
+  var edge = g.duty * Math.PI;
+  [refs.legL, refs.legR].forEach(function (leg, i) {
+    var sd = i ? 1 : -1, ph = (phase + i * Math.PI) % (2 * Math.PI), at, lift = 0, pitch;
+    if (ph > Math.PI) ph -= 2 * Math.PI; else if (ph < -Math.PI) ph += 2 * Math.PI;
+    var way = 2 * g.duty * g.on * (g.dist - sd * refs.hipX * g.turn);
+    var heel = clamp(way / L, 0, 1);
+    if (Math.abs(ph) <= edge) { /* postoj */
+      var q = (ph / edge + 1) / 2;
+      at = 0.5 - q;
+      pitch = heel * (0.35 * Math.pow(Math.max(0, q - 0.55) / 0.45, 2)
+        - 0.16 * Math.max(0, 1 - q / 0.12));
+    } else { /* prenos */
+      var u = (ph > 0 ? ph - edge : ph + 2 * Math.PI - edge) / (2 * Math.PI - 2 * edge);
+      at = u * u * (3 - 2 * u) - 0.5;
+      lift = Math.sin(u * Math.PI) * (step + (mo.lift || 0) * run) * g.on;
+      pitch = heel * (0.35 * (1 - u) * (1 - u) - 0.16 * u * u);
+    }
+    /* odraz cez špičku, došľap na pätu: členok sa pritom zdvihne */
+    var arm = refs.footLen * (pitch > 0 ? 1.3 : -0.65);
+    var h = refs.pelvis.position.y - 0.43 + sd * refs.hipX * roll - lift - arm * Math.sin(pitch);
+    var z = way * (at - 0.12) + sd * refs.hipX * twist + arm * (1 - Math.cos(pitch));
+    var d = clamp(Math.hypot(h, z), 0.4 * L, 0.995 * L);
+    var knee = bend * (Math.PI - Math.acos(clamp((L1 * L1 + L2 * L2 - d * d) / (2 * L1 * L2), -1, 1)));
+    var hip = Math.atan2(-z, h) - bend * Math.acos(clamp((L1 * L1 + d * d - L2 * L2) / (2 * L1 * d), -1, 1));
+    leg.hip.rotation.set(hip, clamp(2 * g.duty * g.on * g.turn, -1, 1) * at - twist, -roll);
+    leg.knee.rotation.x = knee;
+    leg.foot.rotation.x = pitch - hip - knee;
+  });
+  return g.yaw;
+}
+/* došľap: zvuk a prach presne vtedy, keď noha dopadne */
+function footfall(refs) {
+  var g = refs && refs.gait, hit = !!g && g.heard != null && g.step !== g.heard;
+  if (g) g.heard = g.step;
+  return hit;
+}
+/* Náklon trupu podľa jazdy (build.motion): v behu dopredu, pri prudkom
+   brzdení krátko dozadu. Nakláňa sa v smere nôh, aj keď je veža otočená
+   nabok. Zbrane, lampy ani pohľad pilota sa s ním nesklápajú. */
+function leanTorso(refs, torsoYaw, dt, move) {
+  var m = refs.motion, g = refs.gait;
+  if (!m) return g;
+  if (g.lastV == null) { g.lastV = move; g.run = 0; g.stop = 0; }
+  if (dt > 0) {
+    var brake = clamp((g.lastV - move) / dt / 20, 0, 1);
+    g.stop += (brake - g.stop) * (1 - Math.exp(-dt / (brake > g.stop ? 0.09 : 0.21)));
+    g.run += (clamp(move / m.top, 0, 1) - g.run) * Math.min(1, dt * 5);
+    g.lastV = move;
+  }
+  var along = m.lean * g.run - (m.brake || 0) * g.stop;
+  g.leanX = along * Math.cos(torsoYaw); g.leanZ = along * Math.sin(torsoYaw);
+  return g;
+}
 function animateMech(refs, phase, speed, limp, torsoYaw, pitch, recoil, armRaise,
-    droopL, droopR, dt, crouch) {
+    droopL, droopR, dt, crouch, go) {
   if (!refs || !refs.legL) return;
   var cr = crouch || 0; /* čupnutie 0..1: bedrá dozadu, kolená ohnuté, panva dole */
   var amp = Math.tanh(Math.abs(speed) / 3.2) * (1 - limp * 0.45);
-  var hipAmp = 0.56 * amp, kneeAmp = 0.58 * amp;
   var swing = Math.sin(phase), swingR = -swing;
-  refs.legL.hip.rotation.x = refs.baseHip + swing * hipAmp - 0.34 * cr;
-  refs.legR.hip.rotation.x = refs.baseHip + swingR * hipAmp - 0.34 * cr;
-  /* koleno: ohyb len vo švihu (vrchol v strede prenosu nohy dopredu),
-     malý pružný ohyb pri došľape, inak noha v postoji nesie váhu rovná */
-  var flexL = Math.pow(Math.max(0, Math.sin(phase - Math.PI / 2)), 1.25);
-  var flexR = Math.pow(Math.max(0, Math.sin(phase + Math.PI / 2)), 1.25);
-  refs.legL.knee.rotation.x = refs.baseKnee + flexL * kneeAmp
-    + Math.pow(Math.max(0, -swing), 3) * 0.08 * amp + 0.62 * cr;
-  refs.legR.knee.rotation.x = refs.baseKnee + flexR * kneeAmp
-    + Math.pow(Math.max(0, swing), 3) * 0.08 * amp + 0.62 * cr;
-  /* chodidlo: drží sa zeme, na konci postoja sa odrazí špičkou */
-  refs.legL.foot.rotation.x = -(refs.legL.hip.rotation.x + refs.legL.knee.rotation.x) * 0.62
-    + Math.pow(Math.max(0, swing), 2) * 0.22 * amp;
-  refs.legR.foot.rotation.x = -(refs.legR.hip.rotation.x + refs.legR.knee.rotation.x) * 0.62
-    + Math.pow(Math.max(0, swingR), 2) * 0.22 * amp;
-  var bob = Math.abs(Math.cos(phase)) * 0.17 * amp;
-  refs.pelvis.position.y = refs.pelvisY - 0.12 + bob - limp * 0.16 - 0.85 * cr;
-  refs.pelvis.rotation.z = swing * 0.06 * amp + limp * 0.07;
-  refs.pelvis.rotation.y = Math.cos(phase) * 0.055 * amp; /* protirotácia panvy */
-  refs.torso.rotation.y = torsoYaw;
-  refs.torso.rotation.x = refs.hunch - pitch + recoil + 0.10 * cr;
-  refs.torso.rotation.z = Math.sin(phase + Math.PI / 2) * 0.028 * amp;
+  var mo = refs.motion || {}, sway = mo.rigid ? 0 : amp;
+  var pelvisYaw = stepLegs(refs, phase, speed, dt, cr, limp, amp, go || {});
+  refs.torso.rotation.y = torsoYaw - pelvisYaw; /* trup mieri nezávisle od nôh */
+  var lean = leanTorso(refs, torsoYaw, dt, go && go.move || 0);
+  var leanX = lean.leanX || 0;
+  refs.torso.rotation.x = refs.hunch + leanX - pitch + recoil + 0.10 * cr;
+  refs.torso.rotation.z = Math.sin(phase + Math.PI / 2) * 0.028 * (mo.roll || 1) * amp + (lean.leanZ || 0);
   if (refs.armL.shoulder) {
-    refs.armL.shoulder.rotation.x = -pitch * 0.65 + swingR * 0.17 * amp - (armRaise || 0) * 0.3;
+    refs.armL.shoulder.rotation.x = -leanX - pitch * 0.65 + swingR * 0.17 * sway - (armRaise || 0) * 0.3;
     refs.armL.shoulder.rotation.z = 0.10 + (droopL || 0) * 0.3;
-    refs.armL.elbow.rotation.x = -0.18 - Math.max(0, swing) * 0.1 * amp + (droopL || 0) * 0.35;
+    refs.armL.elbow.rotation.x = -0.18 - Math.max(0, swing) * 0.1 * sway + (droopL || 0) * 0.35;
   }
   if (refs.armR.shoulder) {
-    refs.armR.shoulder.rotation.x = -pitch * 0.65 + swing * 0.17 * amp - (armRaise || 0) * 0.55;
+    refs.armR.shoulder.rotation.x = -leanX - pitch * 0.65 + swing * 0.17 * sway - (armRaise || 0) * 0.55;
     refs.armR.shoulder.rotation.z = -0.10 - (droopR || 0) * 0.3;
-    refs.armR.elbow.rotation.x = -0.18 - Math.max(0, swingR) * 0.1 * amp + (droopR || 0) * 0.35;
+    refs.armR.elbow.rotation.x = -0.18 - Math.max(0, swingR) * 0.1 * sway + (droopR || 0) * 0.35;
   }
   if (refs.antenna) refs.antenna.rotation.x = Math.sin(performance.now() * 0.004) * 0.05 * (0.4 + amp);
 }
@@ -265,12 +378,35 @@ function emitterRates(ref, part, pct) {
   var slot = ensureEmitters(ref, part);
   if (!slot) return;
   var dmg = clamp(1 - pct, 0, 1);
+  if (ref.sunk) pct = 1; /* pod vodou nehorí, len bublá (deep.js) */
   if (slot.smoke) slot.smoke.emitRate = pct < 0.62 ? (0.62 - pct) * 90 : 0;
   if (slot.fire) slot.fire.emitRate = pct < 0.34 ? (0.34 - pct) * 160 : 0;
 }
 
 /* ---------- hráč: pohyb, veža, teplo ---------- */
-var stepAcc = 0;
+/* ŠMYK NA MOKREJ ZEMI: spoločný pre hráča aj nepriateľov. Za sucha ide mech presne
+   tam, kam kráčajú nohy (vx, vz v m/s). Na mokrej zemi vie za sekundu zmeniť
+   pohyb najviac o grip m/s: pri rozbehu nohy prešmykujú, v zákrute ho vynáša
+   von a po zabrzdení sa ešte dokĺže. Pomalý krok drží, beh nie. */
+function moveOnGround(o, def, vx, vz, dt) {
+  var slip = def.rainproof ? 0 : G.weather.slip, grip = 1 / slip;
+  if (!slip) { o.velX = vx; o.velZ = vz; o.skid = 0; o.skidAt = G.elapsed; return; }
+  if (!(G.elapsed - o.skidAt < 0.3)) o.velX = o.velZ = 0; /* prvý krok alebo po páde */
+  o.skidAt = G.elapsed;
+  var dx = vx - o.velX, dz = vz - o.velZ, d = Math.hypot(dx, dz);
+  var k = d > grip * dt ? grip * dt / d : 1;
+  o.velX += dx * k; o.velZ += dz * k;
+  o.skid = d * (1 - k);
+}
+function groundPace(o) { return Math.hypot(o.velX || 0, o.velZ || 0); }
+/* náraz do prekážky (px, pz = o koľko mecha vytlačila) kĺzanie zastaví */
+function stopSkidAt(o, px, pz) {
+  var p = Math.hypot(px, pz), into = p ? (o.velX * px + o.velZ * pz) / p : 0;
+  if (o.skid && into < 0) { o.velX -= into * px / p; o.velZ -= into * pz / p; }
+}
+function skidSpray(o, x, z, dt) {
+  if (o.skid > 1 && Math.random() < dt * 9) spawnDust(x, splashY(o, x, z), z, o.sunk ? "silt" : "water", 2, 0.8);
+}
 function updatePlayer(dt) {
   var k = G.keys, mechDef = G.mech;
   /* power down/up: vypnutý mech nereaguje na nič; počas štartu už veža
@@ -367,23 +503,29 @@ function updatePlayer(dt) {
     * (1 - 0.3 * G.crouchAmt);
   var run = (k["ShiftLeft"] || k["ShiftRight"]) && G.crouchAmt < 0.5 ? 1.5 : 1;
   var groundH = terrainH(G.px, G.pz);
-  var inWater = groundH < 0.75;
+  var inWater = isWater(G.px, G.pz);
   G.inWater = inWater; mech.inWater = inWater;
+  /* najviac bez Shiftu: náklad -10/+30 %, boost = bonusové krabice */
+  var topSpeed = mechDef.speed * 0.25 * (1 + G.boost) * loadoutSpeedMul(G.loadout, mechDef,
+    G.loadout.map(function (w, i) { return G.wInt[i] > 0; }));
   /* čupiaci mech kráča o polovicu pomalšie — cena za menšiu signatúru */
-  var targetSpeed = fwd * mechDef.speed * 0.25 * run * Math.max(0.38, 1 - G.legWear)
-    * (1 - 0.5 * G.crouchAmt)
-    * loadoutSpeedMul(G.loadout, mechDef,
-        G.loadout.map(function (w, i) { return G.wInt[i] > 0; })); /* náklad -10/+30 % */
+  var targetSpeed = fwd * topSpeed * run * Math.max(0.38, 1 - G.legWear)
+    * (1 - 0.5 * G.crouchAmt);
   if (inWater) targetSpeed *= waterSpeedMul(G.px, G.pz, mechDef.scale);
+  targetSpeed *= wreckSpeedMul(G.px, G.pz);
   if (fwd) targetSpeed *= slopeSpeedMul(G.px, G.pz,
     Math.sin(G.heading) * Math.sign(fwd), Math.cos(G.heading) * Math.sign(fwd));
   G.speed += (targetSpeed - G.speed) * Math.min(1, dt * 2.2);
   var fx = Math.sin(G.heading), fz = Math.cos(G.heading);
-  var nx = clamp(G.px + fx * G.speed * dt, -MAP.w / 2 + 14, MAP.w / 2 - 14);
-  var nz = clamp(G.pz + fz * G.speed * dt, -MAP.d / 2 + 14, MAP.d / 2 - 14);
+  moveOnGround(G, mechDef, fx * G.speed, fz * G.speed, dt);
+  var ox = G.px, oz = G.pz, nx = clamp(G.px + G.velX * dt, -MAP.w / 2 + 14, MAP.w / 2 - 14);
+  var nz = clamp(G.pz + G.velZ * dt, -MAP.d / 2 + 14, MAP.d / 2 - 14);
   if (terrainH(nx, nz) - groundH < 3.2) { G.px = nx; G.pz = nz; }
-  var pc = collideBuildings(G.px, G.pz, 1.9 * mechDef.scale);
+  var pc = collideSolids(G.px, G.pz, 1.9 * mechDef.scale, ox, oz), pace = groundPace(G);
+  if (G.decks) pc = hopStep(G, ox, oz, pc, 1.9 * mechDef.scale, dt, powered);
+  stopSkidAt(G, pc[0] - G.px, pc[1] - G.pz);
   G.px = pc[0]; G.pz = pc[1];
+  G.turbo = run > 1 && !G.air ? clamp((groundPace(G) / topSpeed - 1) / 0.5, 0, 1) : 0; /* o koľko je so Shiftom nad ňou, znie to (updateServo) */
   G.destructibles.forEach(function (d) {
     if (d.dead || d.type !== "tree") return;
     var dx = G.px - d.x, dz = G.pz - d.z, rr = d.radius + 1.7 * mechDef.scale,
@@ -391,31 +533,28 @@ function updatePlayer(dt) {
     if (dd > 0.01 && dd < rr) {
       /* kráčajúci mech strom prevalí (aj cúvaním); len stojaci mech
          sa oň oprie — ten ho nemá čím tlačiť */
-      if (Math.abs(G.speed) > 0.5)
-        ramTree(d, fx * Math.sign(G.speed), fz * Math.sign(G.speed), true);
+      if (pace > 0.5) ramTree(d, G.velX / pace, G.velZ / pace, true);
       else { G.px = d.x + dx / dd * rr; G.pz = d.z + dz / dd * rr; }
     }
   });
+  if (pace > 0.5) stompCars(G.px, G.pz, 1.4 * mechDef.scale);
   groundH = terrainH(G.px, G.pz);
-  inWater = groundH < 0.75; G.inWater = inWater;
+  inWater = isWater(G.px, G.pz); G.inWater = inWater;
+  skidSpray(G, G.px, G.pz, dt);
 
   /* chôdza + presľapovanie pri točení na mieste (A/D, joystick, WW):
      nohy sa hýbu a kroky znejú aj bez jazdy dopredu */
   var yawRate = dt > 0 ? (G.heading - heading0) / dt : 0;
-  var gaitSpeed = G.speed + turnStepSpeed(yawRate, mechDef.scale, G.speed);
+  var gaitSpeed = G.air ? 0 : Math.abs(G.speed) + Math.abs(turnStepSpeed(yawRate, mechDef.scale, G.speed));
   G.gaitSpeed = gaitSpeed;
   G.walk += gaitAdvance(playerRefs, gaitSpeed, dt);
-  stepAcc += Math.abs(gaitSpeed) * dt;
-  if (stepAcc > gaitStride(playerRefs, gaitSpeed) && Math.abs(gaitSpeed) > 1.2) {
-    stepAcc = 0;
+  if (footfall(playerRefs) && gaitSpeed > 1.2) {
     var runAmt = clamp((Math.abs(G.speed) / Math.max(1, mechDef.speed * 0.25) - 1) / 0.5, 0, 1);
     sndStep(Math.min(1, Math.abs(gaitSpeed) / 8), inWater, runAmt);
-    var bio = biomeAt(G.px, G.pz, groundH);
-    spawnDust(G.px, Math.max(groundH, WATER_Y), G.pz, inWater ? "water" : bio, 3, 1.2);
-    if (inWater && waterMesh) {
+    spawnDust(G.px, splashY(G, G.px, G.pz), G.pz, splashKind(G, G.px, G.pz), 3, 1.2);
+    if (inWater && waterMesh && !G.sunk) {
       var ripple = B.MeshBuilder.CreateTorus("ripple",
         { diameter: 2.2, thickness: 0.07, tessellation: 28 }, scene);
-      ripple.rotation.x = Math.PI / 2;
       ripple.position.set(G.px, 0.84, G.pz);
       var rm = new B.StandardMaterial("rippleMat", scene);
       rm.emissiveColor = B.Color3.FromHexString("#bfe4f2");
@@ -437,7 +576,7 @@ function updatePlayer(dt) {
      (ventilovanie 16/s zo 100 na 28, asi 4,5 s) vo vode skončí skôr. */
   var coolRate = G.overheated ? 16 : mechDef.heat * 0.5;
   if (G.power === "off") coolRate = Math.max(coolRate, 20);
-  if (inWater) coolRate *= 1.5;
+  coolRate *= wetCool(inWater);
   G.heat = Math.max(0, G.heat - coolRate * dt);
   if (G.overheated && G.heat <= 28) {
     G.overheated = false;
@@ -453,17 +592,7 @@ function updatePlayer(dt) {
     }
   }
   if (G.heat < 60) { G.heatWarnT = 0; G.loadout.forEach(function (w, i) { G.hot[i] = false; }); }
-  /* para z trupu od 80 % — viditeľný stav ešte pred poškodením;
-     samotné poškodenie zbraní beží pri vypnutí naplno a nad 90 % pomaly */
-  if (G.heat >= 80 || G.overheated) {
-    G.steamT -= dt;
-    if (G.steamT <= 0) {
-      G.steamT = G.overheated || G.heat >= 90 ? 0.12 : 0.22;
-      burst(new B.Vector3(G.px, groundH + 5.6 * mechDef.scale, G.pz), 5,
-        new B.Color4(0.92, 0.95, 0.97, 0.55), new B.Color4(0.8, 0.85, 0.88, 0.4),
-        1.1, 1.2, 0.9, 2.2, "standard");
-    }
-  }
+  /* paru robí steam.js; poškodenie zbraní beží pri vypnutí naplno a nad 90 % pomaly */
   var hotRate = G.overheated ? 1 : G.heat >= 90 ? 0.35 : 0;
   if (hotRate > 0) {
     G.ohT += hotRate * dt;
@@ -486,22 +615,20 @@ function updatePlayer(dt) {
   /* transform + animácia; vo vode mech brodí po kolená/stehná
      (mechBaseY), chodidlá nie sú na hladine a čupnutie pri vypnutí
      zníži len trup — ďalej neklesá, panva sa nastavuje absolútne */
-  mechRoot.position.set(G.px, mechBaseY(G.px, G.pz, mechDef.scale), G.pz);
+  mechRoot.position.set(G.px, footY(G), G.pz);
   mechRoot.rotation.y = G.heading;
   mechRoot.rotation.x = -Math.atan(clamp(
-    (terrainH(G.px + Math.sin(G.heading) * 4, G.pz + Math.cos(G.heading) * 4)
-     - terrainH(G.px - Math.sin(G.heading) * 4, G.pz - Math.cos(G.heading) * 4)) / 8,
+    groundRise(G.px, G.pz, Math.sin(G.heading), Math.cos(G.heading), 4) / 8,
     -0.8, 0.8)) * 0.5; /* naklonenie do svahu */
   G.recoil = Math.max(0, (G.recoil || 0) - dt * 0.22);
   /* vypnutý/štartujúci mech: trup aj ruky zvesené, hlava sklonená */
   animateMech(playerRefs, G.walk, gaitSpeed, G.legWear, -G.torso,
     G.pitch - G.droop * 0.20, G.recoil, 0,
     1 - G.parts.la + G.droop * 0.85, 1 - G.parts.ra + G.droop * 0.85, dt,
-    G.crouchAmt);
-  if (playerRefs && playerRefs.pelvis)
-    playerRefs.pelvis.position.y -= G.droop * 0.22;
+    hopBend(G, G.crouchAmt, dt), { move: G.speed, yaw: yawRate, sag: G.droop * 0.22 });
+  levelCockpit();
   if (playerRefs && playerRefs.head)
-    playerRefs.head.rotation.x = G.droop * 0.32;
+    playerRefs.head.rotation.x = playerRefs.fixedCab ? 0 : G.droop * 0.32;
   mech.weapons.forEach(function (w) {
     if (w.recoil > 0) w.recoil = Math.max(0, w.recoil - dt * 7);
     w.elbow.position.z = w.baseZ - w.recoil * 0.22;
@@ -514,10 +641,11 @@ function updatePlayer(dt) {
   /* žeravenie laserových šošoviek a PPC cievok podľa tepla */
   var heatF = clamp(G.heat / 100, 0, 1);
   MECH.laserLens.emissiveColor = B.Color3.FromHexString("#ff3b2a").scale(1.2 + heatF * 1.6);
+  if (modelLens) modelLens.glow.scaleToRef(1 + heatF * 2.5, modelLens.mat.emissiveColor);
   MECH.heat.emissiveColor = B.Color3.FromHexString("#ff5a1a").scale(0.25 + heatF * 2.2);
   /* dym/ohnisko podľa stavu trupu */
   emitterRates(playerRef, "torso", G.hp / G.hpMax);
-  if (playerRef) playerRef.baseY = mechBaseY(G.px, G.pz, mechDef.scale);
+  if (playerRef) playerRef.baseY = footY(G);
   return { groundH: groundH, inWater: inWater };
 }
 
@@ -547,9 +675,9 @@ function enemyUsableWeapons(e, dist) {
     if (!enemyWeaponReady(w)) return false;
     var wd = WEAPONS[w.key];
     if (!wd) return false;
-    if (dist > wd.range) return false;
+    if (dist > w.range) return false;
     if (wd.minRange && dist < wd.minRange + 4) return false;
-    return true;
+    return waterLets(e, w);
   });
 }
 /* TEPLO NEPRIATEĽA — rovnaké peklo ako hráč: rovnaké prahy (para od
@@ -585,7 +713,7 @@ function enemySpendShot(e, wp) {
 function updateEnemyHeat(e, dt) {
   var coolRate = e.overheated ? 16 : (e.def.heat || 14) * 0.5;
   coolRate *= (e.strat ? e.strat.coolingMul : 1) * (e.pilotMul || 1);
-  if (terrainH(e.x, e.z) < 0.75) coolRate *= 1.5; /* voda chladí aj nepriateľa, rovnaký prah ako hráč */
+  coolRate *= wetCool(isWater(e.x, e.z)); /* voda a dážď chladia aj nepriateľa, rovnako ako hráča */
   e.heat = Math.max(0, e.heat - coolRate * dt);
   if (e.overheated && e.heat <= 28) {
     e.overheated = false;
@@ -594,17 +722,6 @@ function updateEnemyHeat(e, dt) {
     e.lightsT = Math.max(e.lightsT || 0, 0.8 + Math.random() * 0.9);
   }
   if (e.heat < 60) e.weapons.forEach(function (w) { w.hot = false; });
-  /* para z trupu od 80 % — viditeľný stav ako u hráča */
-  if ((e.heat >= 80 || e.overheated)
-      && Math.hypot(e.x - G.px, e.z - G.pz) < 230) {
-    e.steamT -= dt;
-    if (e.steamT <= 0) {
-      e.steamT = e.overheated || e.heat >= 90 ? 0.14 : 0.26;
-      burst(new B.Vector3(e.x, mechBaseY(e.x, e.z, e.esc) + 5.6 * e.esc, e.z), 5,
-        new B.Color4(0.92, 0.95, 0.97, 0.55), new B.Color4(0.8, 0.85, 0.88, 0.4),
-        1.1, 1.2, 0.9, 2.2, "standard");
-    }
-  }
   /* teplo poškodzuje zbrane, ktoré pri ňom strieľali — ako u hráča */
   var hotRate = e.overheated ? 1 : e.heat >= 90 ? 0.35 : 0;
   if (hotRate > 0) {
@@ -647,6 +764,9 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
   var spr = clamp(8.5 / Math.max(40, dist), 0.022, 0.05) * (e.ai ? e.ai.spreadMul : 1)
     * (e.strat ? e.strat.spreadMul : 1) / (e.pilotMul || 1)
     * (1 + (e.coverW || 0) * 0.3) / blind; /* stromy medzi vami rozptyľujú paľbu */
+  /* o koľko vyššie než rovno na cieľ treba mieriť, aby tam strela dopadla */
+  var elev = shotElev(key, from, aim, wp.reach);
+  var lift = elev - Math.atan2(aim.y - from.y, Math.hypot(aim.x - from.x, aim.z - from.z));
   for (var i = 0; i < n; i++) (function (i) {
     setTimeout(function () {
       if (gid !== gameId || !G || !G.running || G.over || e.dead) return;
@@ -654,9 +774,6 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
       if (key === "mg" || key === "ac10") sndWeapon(key, from, lvl);
       var d;
       if (key === "lrm") {
-        var spd = WEAPONS.lrm.speed;
-        var D = clamp(dist, 55, 560);
-        var elev = .5 * Math.asin(clamp(13 * D / (spd * spd), 0, 1));
         var az = Math.atan2(aim.x - from.x, aim.z - from.z)
           + (Math.random() - .5) * .05 * (e.ai ? e.ai.spreadMul : 1) / blind;
         var el = elev + (Math.random() - .5) * .04 / blind;
@@ -666,10 +783,10 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
         d = dir.clone();
         d.x += (Math.random() - .5) * spr * 1.6;
         d.z += (Math.random() - .5) * spr * 1.6;
-        d.y += (Math.random() - .5) * 0.025 / blind;
+        d.y += lift + (Math.random() - .5) * 0.025 / blind;
         d.normalize();
       }
-      spawnProjectile(kind, from.clone(), d, dmg, true, lvl, e);
+      spawnProjectile(kind, from.clone(), d, dmg, true, lvl, e, wp.reach);
     }, i * (key === "lrm" ? 90 : key === "mg" ? 55 : 80));
   })(i);
 }
@@ -678,18 +795,20 @@ function enemyBurst(e, wp, from, dir, dmg, aim, dist) {
    krátka zbraň (guľomet/SRM), musí prísť bližšie — inak by čakal mimo
    vlastného dostrelu. */
 function enemyPreferredRange(e) {
+  if (e.sunk) return -6; /* cez vodu ďaleko nič nedoletí: ide až na 12 m */
   var alive = e.weapons.filter(function (w) {
     return enemyWeaponReady(w) && WEAPONS[w.key];
   });
   if (!alive.length) return 40; /* bez zbraní/munície tlačí nablízko */
-  var longest = Math.max.apply(null, alive.map(function (w) { return WEAPONS[w.key].range; }));
+  var longest = Math.max.apply(null, alive.map(function (w) { return w.range; }));
   var pref = (e.cls === "heavy" ? 175 : e.cls === "medium" ? 145 : 105)
     * (e.strat ? e.strat.prefMul : 1);
   /* bojová vzdialenosť nikdy za tracking radar (2x senzor) */
-  var trackCap = e.sensor * 2 - 12;
+  var trackCap = enemySensor(e) * 2 - 12;
   return clamp(Math.min(pref, Math.max(55, longest * 0.62)), 34, Math.max(60, trackCap));
 }
 function enemyFire(e, dist) {
+  if (e.strat.noAttack) return; /* DUMMY: mieri, ale nestrieľa */
   var dx = G.px - e.x, dz = G.pz - e.z;
   var barrelYaw = e.heading + (e.torsoAng || 0);
   var wantYaw = Math.atan2(dx, dz);
@@ -716,11 +835,11 @@ function enemyFire(e, dist) {
      (nie SRM na hranici dosahu, keď má laser/AC/PPC/LRM) */
   var pool = alive;
   if (dist > 165) {
-    var longPool = alive.filter(function (w) { return WEAPONS[w.key].range >= dist + 45; });
+    var longPool = alive.filter(function (w) { return w.range >= dist + 45; });
     if (longPool.length) pool = longPool;
   }
   if (dist > 300) {
-    var vLongPool = pool.filter(function (w) { return WEAPONS[w.key].range >= 420; });
+    var vLongPool = pool.filter(function (w) { return w.range >= 420; });
     if (vLongPool.length) pool = vLongPool;
   }
   /* preferencia zbrane podľa stratégie pilota */
@@ -771,8 +890,12 @@ function enemyFire(e, dist) {
     * (e.strat ? e.strat.fireCdMul : 1) / (e.pilotMul || 1)
     * (berserk ? 0.7 : 1); /* berserker pod 40 % panciera zrýchli */
   var from = wp.muzzle.getAbsolutePosition();
-  var bf = { x: Math.sin(barrelYaw), z: Math.cos(barrelYaw) };
-  var slope = clamp((terrainH(G.px, G.pz) + 3.4 - from.y) / Math.max(1, dist), -0.4, 0.4);
+  /* hlaveň sa zbieha na vybrané miesto tvojho mecha; o koľko veža
+     ešte nedotočila, o toľko strela minie */
+  var keg = pickKeg(e, wp), aim = keg || pickEnemyAim(e);
+  var shotYaw = Math.atan2(aim.x - from.x, aim.z - from.z) + barrelYaw - wantYaw;
+  var bf = { x: Math.sin(shotYaw), z: Math.cos(shotYaw) };
+  var slope = clamp((aim.y - from.y) / Math.max(1, Math.hypot(aim.x - from.x, aim.z - from.z)), -0.6, 0.6);
   var blind = nightBlindMul(e);
   var spr = clamp(7 / Math.max(40, dist), 0.02, 0.06) * (e.ai ? e.ai.spreadMul : 1)
     * (e.strat ? e.strat.spreadMul : 1) / (e.pilotMul || 1)
@@ -782,26 +905,32 @@ function enemyFire(e, dist) {
     bf.z + (Math.random() - .5) * spr).normalize();
   if (wp.key === "laser") {
     sndWeapon("laser", from, wp.level || 0);
-    var range = WEAPONS.laser.range;
+    var range = wp.range;
     var hit = pickShootable(from, dir, range);
     var end = hit ? hit.pickedPoint : from.add(dir.scale(range));
     /* zásah hráča: vzdialenosť od lúča + pravdepodobnosť podľa diaľky */
-    var toP = new B.Vector3(G.px - from.x, terrainH(G.px, G.pz) + 3.4 - from.y, G.pz - from.z);
+    var toP = aim.subtract(from);
     var along = B.Vector3.Dot(toP, dir);
     var perp = along > 0 ? toP.subtract(dir.scale(along)).length() : 999;
-    var blocked = segmentBuilding(from.x, from.z, G.px, G.pz);
+    var blocked = !!keg || segmentBuilding(from.x, from.z, G.px, G.pz)
+      || (hit && hit.pickedMesh.name === "rock" && hit.distance < along); /* kameň kryje ako pred strelou */
+    var struck = hit && (hit.pickedMesh.metadata || {}).prop; /* sud alebo debna v dráhe lúča */
+    if (struck && hit.distance < along) blocked = true;
+    var tree = hit && hit.distance < along && (hit.pickedMesh.metadata || {}).destRef;
+    if (tree && tree.type === "tree") { blocked = true; damageObject(tree, enemyWeaponDmg(e, wp, WEAPONS.laser.dmg), end, true); }
     var pHit = (dist < 45 ? 0.55 : dist < 100 ? 0.42 : dist < 180 ? 0.34 : dist < 260 ? 0.27 : 0.22) + (e.ai ? e.ai.pHitAdd : 0)
-      + (e.strat ? e.strat.pHitAdd : 0) + (e.pilotMatch ? 0.03 : 0)
-      - (e.coverW || 0) * 0.05; /* stromy kryjú aj pred laserom */
-    if (Math.abs(G.speed) > 6) pHit -= 0.12;
+      + (e.strat ? e.strat.pHitAdd : 0) + (e.pilotMatch ? 0.03 : 0);
+    if (groundPace(G) > 6) pHit -= 0.12;
     if (G.crouchAmt > 0.5) pHit -= 0.08; /* čupiaci mech = menší profil */
     pHit = clamp(pHit, 0.05, 0.85) * blind; /* slepý v noci trafí laserom polovične */
-    if (!blocked && perp < 3.2 && Math.random() < pHit) {
-      /* skutočný bod dopadu = bod lúča pri hráčovi, orezaný na
-         obrys mecha — zóna (kokpit/noha/zbraň/trup) aj strana sa
-         odvodia z neho, nie z pevného stredu +3,6 m, kde kokpit
-         ani noha nikdy nevyšli */
-      var impact = from.add(dir.scale(Math.max(0, along)));
+    /* skutočný bod dopadu = bod lúča pri hráčovi, orezaný na obrys
+       mecha — zóna aj strana sa odvodia z neho; lúč nad hlavou minie */
+    var impact = from.add(dir.scale(Math.max(0, along)));
+    var topY = playerBodyPoint(7.7, 0).y;
+    var wet = wetBeam(from, impact);
+    if (!blocked && perp < 3.2 && impact.y < topY && Math.random() < pHit * wet.aim) {
+      var mh = mechHit(playerRef, from, dir, along + 8);
+      if (mh) impact = mh.point;
       var psc = (G.mech && G.mech.scale) || 1;
       var ihx = impact.x - G.px, ihz = impact.z - G.pz;
       var ihd = Math.hypot(ihx, ihz), maxR = 2.35 * psc;
@@ -810,16 +939,17 @@ function enemyFire(e, dist) {
         impact.z = G.pz + ihz / ihd * maxR;
       }
       var pgy = terrainH(G.px, G.pz);
-      impact.y = clamp(impact.y, pgy + 0.35, pgy + 6.45 * psc);
-      damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4),
-        e.x, e.z, "laser", wp.level || 0, impact, e);
-      end = impact;
+      impact.y = clamp(impact.y, pgy + 0.35, topY);
+      damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4) * wet.power,
+        e.x, e.z, "laser", wp.level || 0, impact, e, false, mh && mh.meta);
+      end = impact; struck = null;
     } else if (end) sndNearImpact(end, "laser");
+    if (struck) propDamage(struck, enemyWeaponDmg(e, wp, WEAPONS.laser.dmg), dir, hit.pickedPoint, e);
     spawnTracer(from, end, ensureTracerMats().laserEnemy, 0.045, 0.15);
   } else {
     enemyBurst(e, wp, from, dir,
       enemyWeaponDmg(e, wp, 5 + Math.random() * 4),
-      new B.Vector3(G.px, terrainH(G.px, G.pz) + 3.4, G.pz), dist);
+      aim, dist);
   }
   flash.position.copyFrom(from);
   flash.intensity = Math.max(flash.intensity, 90);
@@ -840,11 +970,11 @@ function updateFallenFight(e, dt) {
   var targetYaw = inArc ? clamp(diff, -0.55, 0.55) : 0;
   f.yaw += clamp(targetYaw - f.yaw, -0.3 * dt, 0.3 * dt);
   f.raise += ((inArc ? 1 : 0) - f.raise) * Math.min(1, dt * 2.2);
-  e.refs.torso.rotation.y = f.yaw;
+  e.refs.torso.rotation.y = f.yaw - e.refs.pelvis.rotation.y;
   if (e.refs.armR.shoulder) e.refs.armR.shoulder.rotation.x = -0.55 * f.raise;
   if (e.refs.armL.shoulder) e.refs.armL.shoulder.rotation.x = -0.35 * f.raise;
   f.timer -= dt;
-  if (inArc && f.timer <= 0 && G.elapsed > G.graceUntil && !G.over) {
+  if (inArc && f.timer <= 0 && !e.strat.noAttack && G.elapsed > G.graceUntil && !G.over) {
     if (e.overheated) { f.timer = 0.6; return; }
     var alive = e.weapons.filter(enemyWeaponReady);
     if (!alive.length) { f.timer = 2.5; return; }
@@ -856,20 +986,29 @@ function updateFallenFight(e, dt) {
     e._shotAtT = G.elapsed;
     var from = wp.muzzle.getAbsolutePosition();
     var spread = 1.7 / nightBlindMul(e);
-    var tx = G.px + (Math.random() - .5) * 2 * spread,
-        tz = G.pz + (Math.random() - .5) * 2 * spread;
     /* padnutý mech mieri nepresne aj na výšku — bod dopadu je
        skutočný cieľový bod, zóna zásahu sa odvodí z neho */
-    var ty = terrainH(G.px, G.pz)
-      + (1.1 + Math.random() * 4.9) * ((G.mech && G.mech.scale) || 1);
+    var aim = pickEnemyAim(e);
+    var tx = aim.x + (Math.random() - .5) * 2 * spread,
+        ty = Math.max(terrainH(G.px, G.pz) + .5, aim.y + (Math.random() - .5) * 2 * spread),
+        tz = aim.z + (Math.random() - .5) * 2 * spread;
     var dir = new B.Vector3(tx - from.x, ty - from.y, tz - from.z).normalize();
     if (wp.key === "laser") {
       sndWeapon("laser", from, wp.level || 0);
       var blocked = segmentBuilding(from.x, from.z, tx, tz);
       var end = new B.Vector3(tx, ty, tz);
-      if (!blocked && Math.hypot(tx - G.px, tz - G.pz) < 3.2)
-        damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4),
-          e.x, e.z, "laser", wp.level || 0, end, e);
+      var hitF = !blocked && pickShootable(from, dir, B.Vector3.Distance(from, end));
+      var struckF = hitF && (hitF.pickedMesh.metadata || {}).prop;
+      if (struckF) {
+        end = hitF.pickedPoint;
+        propDamage(struckF, enemyWeaponDmg(e, wp, WEAPONS.laser.dmg), dir, end, e);
+      } else if (!blocked && ty < playerBodyPoint(7.7, 0).y && Math.hypot(tx - G.px, tz - G.pz) < 3.2)
+      {
+        var mhF = mechHit(playerRef, from, dir, dist + 12);
+        if (mhF) end = mhF.point;
+        damagePlayer(enemyWeaponDmg(e, wp, 4 + Math.random() * 4) * wetBeam(from, end).power,
+          e.x, e.z, "laser", wp.level || 0, end, e, false, mhF && mhF.meta);
+      }
       spawnTracer(from, end, ensureTracerMats().laserEnemy, 0.045, 0.15);
     } else {
       enemyBurst(e, wp, from, dir,
@@ -892,12 +1031,15 @@ function updateFallenFight(e, dt) {
    Hluk paľby posiela hliadky preskúmať miesto výstrelu. */
 function enemyAlert(e, x, z) {
   if (e.powerState === "dark") {
-    /* hluk paľby zblízka zálohu prebudí, zdiaľky nie */
-    if (Math.hypot(e.x - x, e.z - z) < 55) startEnemyPowerup(e, true);
+    /* hluk paľby zblízka zálohu prebudí, zdiaľky nie; kto čaká na hráča
+       vo svojej ulici (wakeZ), nečujne vyčká */
+    if (e.wakeZ == null && Math.hypot(e.x - x, e.z - z) < 55) startEnemyPowerup(e, true);
     return;
   }
   if (e.powerState === "boot" || e.state === "combat" || e.state === "raid") return;
-  e.state = "alert"; e.knownX = x; e.knownZ = z;
+  if (e.den && e.state === "patrol") { denLook(e, x, z); return; }
+  var spot = streetSpot(x, z);
+  e.state = "alert"; e.knownX = spot[0]; e.knownZ = spot[1];
   e.searchT = 0; e.searchBase = null;
 }
 function enemyCombat(e, fromHit) {
@@ -924,6 +1066,7 @@ function trackLoseTime(e) {
     * (e.strat ? e.strat.trackMul : 1) * (e.pilotMul || 1);
 }
 function pickPatrol(e) {
+  if (e.den) { e.patrolX = e.den.x; e.patrolZ = e.den.z; e.patrolT = 99; return; } /* Goliáš sa vracia do brlohu */
   for (var att = 0; att < 8; att++) {
     var a = Math.random() * Math.PI * 2;
     var rMul = e.pilot && e.pilot.strat === "guardian" ? 0.5
@@ -932,6 +1075,7 @@ function pickPatrol(e) {
     var x = clamp(e.homeX + Math.sin(a) * r, -MAP.w / 2 + 22, MAP.w / 2 - 22);
     var z = clamp(e.homeZ + Math.cos(a) * r, -MAP.d / 2 + 22, MAP.d / 2 - 22);
     if (terrainH(x, z) < 1.05 || terrainH(x, z) > 38 || buildingBlock(x, z, 2.2)) continue;
+    if (MAP.faults && !cliffClear(e.homeX, e.homeZ, x, z)) continue; /* hliadka ostáva na svojej strane zlomu */
     e.patrolX = x; e.patrolZ = z; e.patrolT = 24; return;
   }
   e.patrolX = e.homeX; e.patrolZ = e.homeZ; e.patrolT = 24;
@@ -950,7 +1094,7 @@ function updateEnemies(dt) {
     }
     /* ZÁLOHA: vypnutý mech čupí, nesvieti, nestrieľa, senzor ho
        identifikuje až pod 30 m, čupiaceho pod asi 22 m — rovnako ako vypnutého hráča. Štart reaktora trvá 1,8 s: torzo sa
-       zdvíha z čupnutia, reflektory blikajú, výboj je na minimape. */
+       zdvíha z čupnutia, reflektory blikajú, výboj je na radare. */
     if (e.powerState === "dark" || e.powerState === "boot") {
       if (e.powerState === "dark" && e.bootDelay > 0) {
         e.bootDelay -= dt;
@@ -978,7 +1122,7 @@ function updateEnemies(dt) {
       updateEnemyHeat(e, dt); /* vypnutý reaktor chladne, para ustáva */
       animateMech(e.refs, e.walk + e.phase, 0, e.legWear, 0,
         -0.2 * e.droop, 0, 0, 0.85 * e.droop, 0.85 * e.droop, dt, 0.8 * e.droop);
-      if (e.refs.head) e.refs.head.rotation.x = e.droop * 0.32;
+      if (e.refs.head && !e.refs.fixedCab) e.refs.head.rotation.x = e.droop * 0.32;
       emitterRates(e.ref, "torso", e.hp / e.maxHp);
       continue;
     }
@@ -991,12 +1135,12 @@ function updateEnemies(dt) {
     /* dohľad sa počíta len tak ďaleko, ako ho stav potrebuje: hliadka
        senzor (+ reflektory), alert vizuálne potvrdenie, combat dosah
        zbraní. Kryt (budova/hrebeň) platí na každej vzdialenosti. */
-    var losRange = e.state === "combat" ? Math.max(300, e.sensor * 2 + 24)
-      : e.state === "alert" ? 360 : e.sensor * 1.45 + 40;
+    var losRange = e.state === "combat" ? Math.max(300, enemySensor(e) * 2 + 24)
+      : e.state === "alert" ? 360 : Math.max(denSight(e), enemySensor(e) * 1.45 + 40);
     var los = dist < losRange && !segmentBuilding(e.x, e.z, G.px, G.pz)
       && !segmentTerrain(e.x, e.z, G.px, G.pz); /* hrebeň kryje ako budova */
     var dark = playerDark();
-    var sig = playerSig(); /* čupiaci mech: −25 % detekovateľnosť */
+    var sig = playerSig(e); /* čupiaci mech: −25 % detekovateľnosť */
     /* TRACKING RADAR: raz získaný cieľ drží až na 2x dosah hlavného
        senzora, kým je na dohľad. Budova, hrebeň alebo hustý les
        (váha stromov >= 3) obnovovanie zastavia a cieľ sa stratí po
@@ -1014,13 +1158,13 @@ function updateEnemies(dt) {
        Vypnutého hráča v boji drží vizuálne (visualHold), takže
        power down pred hlavňami paľbu nezastaví; za krytom kontakt
        po loseT vyprší ako doteraz. */
-    var trackRange = trackRangeFor(e.sensor, sig);
+    var trackRange = trackRangeFor(enemySensor(e), sig);
     var tracked = los && !denseCover
       && ((!dark && dist <= trackRange) || visualHold(e, dist, los, denseCover));
     e.tracked = tracked;
     updateEnemyHeat(e, dt);
     var contact = dark ? dist < 30 * sig
-      : ((dist < e.sensor * sig && los) || dist < 60 * sig);
+      : ((dist < enemySensor(e) * sig && los) || dist < 60 * sig);
     if (!G.over && contact && (e.state !== "raid" || dist < 38)) enemyCombat(e);
     else if (!G.over && !dark && los && !denseCover && e.state !== "raid"
         && (e.state === "alert" || e.state === "patrol")) {
@@ -1031,19 +1175,21 @@ function updateEnemies(dt) {
       var visualRange = e.state === "alert"
         ? (nightFactor() > 0.55 ? 140 : 285)
         : (nightFactor() > 0.55 ? 85 : 165);
+      visualRange = Math.max(visualRange, denSight(e));
       if (playerLightsOn() && nightFactor() > 0.3) visualRange = Math.max(visualRange, 300);
       if (recentShot) visualRange = Math.max(visualRange, e.state === "alert" ? 335 : 300);
-      visualRange *= 1 - 0.25 * (G.crouchAmt || 0);
+      visualRange *= (1 - 0.25 * (G.crouchAmt || 0)) * weatherMul(e.def, "sight")
+        * (G.sunk ? 0.45 * sunkSig(G, e) : 1); /* v kalnej vode ho nevidno */
       var torsoYawV = e.heading + (e.torsoAng || 0);
       var facing = dist > 0.01
         ? (dx * Math.sin(torsoYawV) + dz * Math.cos(torsoYawV)) / dist : 1;
       var facingOk = e.state === "alert"
-        ? (facing > 0.2 || dist < e.sensor * 1.3 || recentShot)
+        ? (facing > 0.2 || dist < enemySensor(e) * 1.3 || recentShot)
         : (facing > 0.55 || (recentShot && facing > 0));
       if (dist < visualRange && facingOk) enemyCombat(e);
     }
     else if (!G.over && e.state !== "combat" && bootFlareMul() > 1.02
-        && e.flareSeen !== G.flareId && dist < e.sensor * bootFlareMul()) {
+        && e.flareSeen !== G.flareId && dist < enemySensor(e) * bootFlareMul()) {
       /* výboj štartu reaktora: vidno ho ďalej než bežnú signatúru,
          aj cez kryt — mech v okolí pôjde miesto preskúmať */
       e.flareSeen = G.flareId;
@@ -1062,16 +1208,18 @@ function updateEnemies(dt) {
       e.huntT -= dt;
       if (e.huntT <= 0) {
         e.huntT = 16 + Math.random() * 8;
-        enemyAlert(e, G.px + (Math.random() - .5) * 140,
+        if (!G.sunk) enemyAlert(e, G.px + (Math.random() - .5) * 140,
           G.pz + (Math.random() - .5) * 140);
       }
     }
+    if (G.sunk && !e.sunk) waitAshore(e);
     var slowMul = Math.max(0.35, 1 - e.legWear)
       * waterSpeedMul(e.x, e.z, e.esc) /* voda spomaľuje podľa veľkosti aj nepriateľa */
+      * wreckSpeedMul(e.x, e.z) * (1 + e.boost)
       * slopeSpeedMul(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading))
       * loadoutSpeedMul(e.weapons.map(function (w) { return w.key; }), e.def,
           e.weapons.map(function (w) { return w.int > 0; })); /* náklad -10/+30 % symetricky */
-    var mv = 0, strafe = 0, headTarget = e.heading, torsoTarget;
+    var mv = 0, strafe = 0, headTarget = e.heading, torsoTarget, aim, around = false;
     e.strafeT -= dt;
     if (e.strafeT <= 0) {
       e.strafeT = (2 + Math.random() * 3)
@@ -1081,7 +1229,7 @@ function updateEnemies(dt) {
     if (e.state === "combat") {
       var tx = tracked ? G.px : e.knownX, tz = tracked ? G.pz : e.knownZ;
       var td = Math.hypot(tx - e.x, tz - e.z);
-      headTarget = Math.atan2(tx - e.x, tz - e.z);
+      aim = headTarget = tracked ? Math.atan2(tx - e.x, tz - e.z) : enemyHeadTo(e, tx, tz);
       if (tracked) {
         /* drží si bojovú vzdialenosť podľa triedy/výzbroje a strafuje —
            z 200 m strieľa a približuje sa len po svoj preferred range,
@@ -1092,6 +1240,11 @@ function updateEnemies(dt) {
           mv = -e.speed * (e.pilot && e.pilot.strat === "kiter" ? 0.8 : 0.45) * slowMul;
         strafe = (dist > pref ? 1.7 : 3.2) * slowMul * e.strafeDir
           * (e.strat ? e.strat.strafeMul : 1);
+        if (G.decks && mv > 0) { /* vidí ho cez rieku či ponad plošinu: nohy obchádzajú, veža mieri */
+          headTarget = enemyHeadTo(e, tx, tz);
+          around = e.way && e.way[0] !== tx;
+          if (around) strafe = 0;
+        }
         /* NÁRAZ: RAM-MASTER (BARAN, KLADIVO) občas vyrazí rovno do
            teba — a mech bez funkčných zbraní nemá čo iné. Charge
            je rýchlejší než chôdza, ale riadi ho otáčanie nôh, takže
@@ -1105,7 +1258,7 @@ function updateEnemies(dt) {
           e.chargeT -= dt;
           if (dist < 8 || facingP < 0.1 || e.chargeT <= 0) e.chargeT = 0;
           else { mv = Math.min(e.speed * 1.22, e.def.speed * 0.375) * slowMul; strafe = 0; }
-        } else if (e.ramCdT <= 0 && dist > 16 && dist < 80
+        } else if (!e.strat.noAttack && e.ramCdT <= 0 && dist > 16 && dist < 80
             && G.elapsed > G.graceUntil && e.legWear < 0.7 && facingP > 0.72
             && ((e.pilot && e.pilot.strat === "ram")
               || !e.weapons.some(enemyWeaponReady))) {
@@ -1115,12 +1268,12 @@ function updateEnemies(dt) {
         }
       } else if (td > 14) mv = e.speed * slowMul; /* za krytom: na poslednú známu polohu */
       torsoTarget = e.torsoJam ? e.torsoJamAng
-        : clamp(((headTarget - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
+        : clamp(((aim - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
             -e.twist, e.twist);
     } else if (e.state === "alert") {
       var ad = Math.hypot(e.knownX - e.x, e.knownZ - e.z);
       if (ad > 9) {
-        headTarget = Math.atan2(e.knownX - e.x, e.knownZ - e.z);
+        headTarget = enemyHeadTo(e, e.knownX, e.knownZ);
         mv = e.speed * 0.85 * slowMul;
         e.searchBase = null;
       } else { /* na mieste: rozhliadanie, potom späť na hliadku */
@@ -1158,27 +1311,29 @@ function updateEnemies(dt) {
          hráča ako doteraz (combat / alert majú prednosť) */
       var raidB = nearestCityBuilding(e);
       var rd = Math.hypot(raidB.x - e.x, raidB.z - e.z);
-      headTarget = Math.atan2(raidB.x - e.x, raidB.z - e.z);
-      if (rd > 44) mv = e.speed * 0.92 * slowMul;
+      aim = headTarget = Math.atan2(raidB.x - e.x, raidB.z - e.z);
+      if (rd > 44) { mv = e.speed * 0.92 * slowMul; headTarget = enemyHeadTo(e, raidB.x, raidB.z); }
       else strafe = 1.9 * slowMul * e.strafeDir;
       torsoTarget = e.torsoJam ? e.torsoJamAng
-        : clamp(((headTarget - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
+        : clamp(((aim - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
             -e.twist, e.twist);
       e.raidCd -= dt;
       if (rd <= 60 && e.raidCd <= 0 && G.elapsed > G.graceUntil && !G.over
-          && !segmentBuilding(e.x, e.z, raidB.x, raidB.z)) {
+          && !segmentBuilding(e.x, e.z, raidB.x, raidB.z, raidB)
+          && !(MAP.faults && segmentTerrain(e.x, e.z, raidB.x, raidB.z))) {
         enemyRaidFire(e, raidB);
         e.raidCd = 2.8 + Math.random() * 1.4;
       }
     } else { /* patrol */
-      if (e.waitT > 0) {
+      if (e.den && Math.hypot(e.den.x - e.x, e.den.z - e.z) < 8) headTarget = denFace(e);
+      else if (e.waitT > 0) {
         e.waitT -= dt;
       } else {
         var pd = Math.hypot(e.patrolX - e.x, e.patrolZ - e.z);
-        headTarget = Math.atan2(e.patrolX - e.x, e.patrolZ - e.z);
-        mv = e.speed * 0.42 * slowMul;
+        headTarget = enemyHeadTo(e, e.patrolX, e.patrolZ);
+        mv = e.speed * (e.rush ? 0.85 : 0.42) * slowMul; /* rush: beží po stratenú vlajku */
         e.patrolT -= dt;
-        if (pd < 7 || e.patrolT <= 0) {
+        if (pd < (e.crate ? 1 : 7) || e.patrolT <= 0) { /* na krabicu treba vojsť */
           pickPatrol(e);
           e.waitT = (1.5 + Math.random() * 3.5)
             * (e.pilot && e.pilot.strat === "ambusher" ? 2.4 : 1); /* ambusher číha */
@@ -1187,7 +1342,12 @@ function updateEnemies(dt) {
       torsoTarget = e.torsoJam ? e.torsoJamAng
         : Math.sin(G.elapsed * 0.35 + e.phase) * 0.75 * e.twist;
     }
+    if (e.perch) { mv = strafe = e.chargeT = 0; headTarget = perchTurn(e, dt); }
     if (e.torsoJam && e.state === "combat") headTarget -= e.torsoJamAng;
+    if (e.detourT > 0) { /* obchádzka: najprv od prekážky, potom popri nej */
+      e.detourT -= dt;
+      headTarget += e.detourDir * (e.detourT > 2 ? 2.1 : 1.2);
+    }
     var dh = ((headTarget - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     /* otáčanie nôh podľa štatistiky mecha presne ako u hráča
        (turn × 0,85, poškodené nohy spomaľujú rovnako); veža má
@@ -1197,33 +1357,50 @@ function updateEnemies(dt) {
       * (e.pilotMul || 1);
     var dHead = clamp(dh, -turnRate * dt, turnRate * dt);
     e.heading += dHead;
+    if (G.decks && (!MAP.faults || G.deckNear[deckKey(e.x, e.z)]) && (!tracked || around) && Math.abs(dh) > 0.7) mv *= 0.25; /* v úzkych uliciach sa najprv otočí */
     var efx = Math.sin(e.heading), efz = Math.cos(e.heading);
     var erx = Math.cos(e.heading), erz = -Math.sin(e.heading);
-    e.x = clamp(e.x + (efx * mv + erx * strafe) * dt, -MAP.w / 2 + 16, MAP.w / 2 - 16);
-    e.z = clamp(e.z + (efz * mv + erz * strafe) * dt, -MAP.d / 2 + 16, MAP.d / 2 - 16);
-    var pc = collideBuildings(e.x, e.z, 1.7);
+    moveOnGround(e, e.def, efx * mv + erx * strafe, efz * mv + erz * strafe, dt);
+    var ox = e.x, oz = e.z;
+    e.x = clamp(e.x + e.velX * dt, -MAP.w / 2 + 16, MAP.w / 2 - 16);
+    e.z = clamp(e.z + e.velZ * dt, -MAP.d / 2 + 16, MAP.d / 2 - 16);
+    var pc = collideSolids(e.x, e.z, 1.7 * bigMechMul(e.esc), ox, oz);
+    if (G.decks) pc = hopStep(e, ox, oz, pc, 1.7 * bigMechMul(e.esc), dt, e.hopT > G.elapsed);
+    /* zaprel sa (kapsa medzi kameňmi, stena domu)? Nakráčal 5 m a skoro
+       sa nepohol: skúsi to bokom, nabudúce z druhej strany a väčším
+       oblúkom. Po snímkach sa to merať nedá, v kapse sa mech chveje. */
+    e.tryD = (e.tryD || 0) + Math.hypot(efx * mv + erx * strafe, efz * mv + erz * strafe) * dt;
+    if (pc[0] !== e.x || pc[1] !== e.z) {
+      if (!tracked || !G.decks || !deckEdges(e.x, e.z, 1.7 * bigMechMul(e.esc))) e.tryHit = true;
+      else if (!(e.edgeT > G.elapsed)) { e.edgeT = G.elapsed + 1.5; e.strafeDir *= -1; } /* zábradlie mosta: úkrok na druhú stranu */
+    }
+    if (e.tryD > 5 || e.detourT > 2) {
+      if (e.tryD > 5 && e.tryHit && Math.hypot(pc[0] - e.tryX, pc[1] - e.tryZ) < 1.5) {
+        e.detourN = G.elapsed - (e.detourAt || -99) < 20 ? Math.min(4, e.detourN + 1) : 0;
+        e.detourAt = G.elapsed;
+        e.detourT = 4.5 + e.detourN * 2;
+        e.detourDir = -(e.detourDir || e.strafeDir);
+      }
+      e.tryD = 0; e.tryHit = false; e.tryX = pc[0]; e.tryZ = pc[1];
+    }
+    var pace = groundPace(e);
+    stopSkidAt(e, pc[0] - e.x, pc[1] - e.z);
     e.x = pc[0]; e.z = pc[1];
     G.destructibles.forEach(function (d) {
       if (d.dead || d.type !== "tree") return;
       var ddx = e.x - d.x, ddz = e.z - d.z, rr = d.radius + 1.5, dd = Math.hypot(ddx, ddz);
       if (dd > 0.01 && dd < rr) {
         /* symetricky: aj nepriateľský mech strom prevalí, nezasekne sa oň */
-        var evx = efx * mv + erx * strafe, evz = efz * mv + erz * strafe,
-            ev = Math.hypot(evx, evz);
-        if (ev > 0.5) ramTree(d, evx / ev, evz / ev);
+        if (pace > 0.5) ramTree(d, e.velX / pace, e.velZ / pace);
         else { e.x = d.x + ddx / dd * rr; e.z = d.z + ddz / dd * rr; }
       }
     });
+    if (pace > 0.5) stompCars(e.x, e.z, 1.4 * e.esc);
     /* aj nepriateľ pri točení na mieste presľapuje a kroky mu znejú */
-    var gaitSpeed = mv + strafe * 0.45
-      + turnStepSpeed(dt > 0 ? dHead / dt : 0, e.esc, mv);
+    var yawRate = dt > 0 ? dHead / dt : 0;
+    var gaitSpeed = e.air ? 0 : Math.hypot(mv, strafe) + Math.abs(turnStepSpeed(yawRate, e.esc, mv));
     e.walk += gaitAdvance(e.refs, gaitSpeed, dt);
-    e.stepAcc = (e.stepAcc || 0) + Math.abs(gaitSpeed) * dt;
-    if (Math.abs(gaitSpeed) > 1.2
-        && e.stepAcc > gaitStride(e.refs, gaitSpeed)) {
-      e.stepAcc = 0;
-      sndEnemyStep(e, gaitSpeed);
-    }
+    if (footfall(e.refs) && gaitSpeed > 1.2) sndEnemyStep(e, gaitSpeed);
     e.torsoAng += clamp(torsoTarget - e.torsoAng, -e.twistRate * dt, e.twistRate * dt);
     /* paľba len na trackingom držaný cieľ (2x senzor, na dohľad,
        nie cez hustý les); vzdialenosť potom rozhoduje dosah
@@ -1233,34 +1410,35 @@ function updateEnemies(dt) {
         && G.elapsed > G.graceUntil && !G.over)
       enemyFire(e, dist);
     /* transform + animácia; vo vode brodí ako hráč (mechBaseY) */
-    var gy = mechBaseY(e.x, e.z, e.esc);
+    var gy = footY(e);
+    skidSpray(e, e.x, e.z, dt);
     e.refs.pivot.position.set(e.x, gy, e.z);
     e.refs.root.rotation.y = e.heading;
     e.refs.root.rotation.x = -Math.atan(clamp(
-      (terrainH(e.x + Math.sin(e.heading) * 4, e.z + Math.cos(e.heading) * 4)
-       - terrainH(e.x - Math.sin(e.heading) * 4, e.z - Math.cos(e.heading) * 4)) / 8,
+      groundRise(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading), 4) / 8,
       -0.8, 0.8)) * 0.5; /* naklonenie do svahu */
     e.ref.x = e.x; e.ref.z = e.z; e.ref.heading = e.heading; e.ref.baseY = gy;
     animateMech(e.refs, e.walk + e.phase, gaitSpeed, e.legWear, e.torsoAng, 0,
-      e.flashT * 0.12, 0, 1 - e.parts.la, 1 - e.parts.ra, dt);
+      e.flashT * 0.12, 0, 1 - e.parts.la, 1 - e.parts.ra, dt, hopBend(e, 0, dt),
+      { move: mv, side: strafe, yaw: yawRate });
     var hpF = clamp(e.hp / e.maxHp, 0, 1);
     var tint = 0.45 + 0.55 * hpF;
-    if (e.refs.mats) e.refs.mats.armor.albedoColor = new B.Color3(tint, tint, tint);
+    if (e.refs.mats) Object.keys(e.refs.mats).forEach(function (k) {
+      if (/^armor(:|$)/.test(k)) e.refs.baseMats[k].albedoColor.scaleToRef(tint, e.refs.mats[k].albedoColor);
+    });
     emitterRates(e.ref, "torso", hpF);
     if (Math.abs(mv) > 4 && Math.random() < dt * 1.6) {
-      var eGround = terrainH(e.x, e.z);
-      spawnDust(e.x, Math.max(eGround, WATER_Y), e.z,
-        eGround < 0.75 ? "water" : biomeAt(e.x, e.z, eGround), 2, 1);
+      spawnDust(e.x, splashY(e, e.x, e.z), e.z, splashKind(e, e.x, e.z), 2, 1);
     }
   }
 }
 
 /* ---------- kamery ---------- */
-var camPos = new B.Vector3(0, 10, -150), camTarget = new B.Vector3(0, 4, -120);
+var camPos = new B.Vector3(0, 10, -150), camTarget = new B.Vector3(0, 4, -120), camSunk = false;
 function updateCamera(dt) {
   /* výška mecha, nie dna: vo vode mech brodí (mechBaseY), kamera aj
      pohľad sa držia jeho trupu, nie 6 m hlbokého dna jazera */
-  var baseY = mechBaseY(G.px, G.pz, G.mech.scale);
+  var baseY = footY(G);
   var desired, look;
   /* po zapnutí sa kamera sama plynule vráti za mech (orbit → 0);
      so zaseknutým pásom vo vonkajšom pohľade rozhliadanie drží,
@@ -1306,7 +1484,8 @@ function updateCamera(dt) {
       camera.rotationQuaternion = torsoQ
         ? B.Quaternion.Slerp(aimQ, torsoQ, 0.35 * gaitAmp) : aimQ;
       /* zvislý bob oka okolo jeho strednej výšky: nechaj asi 45 % */
-      camera.position.y -= 0.55 * (Math.abs(Math.cos(G.walk)) - 0.5) * 0.17 * gaitAmp;
+      camera.position.y -= 0.55 * (Math.abs(Math.cos(G.walk)) - 0.5) * 0.17 * gaitAmp
+        * (playerRefs.motion ? playerRefs.motion.bob / 0.12 : 1);
       var sh = shake * 0.35;
       camera.position.x += (Math.random() - .5) * sh;
       camera.position.y += (Math.random() - .5) * sh;
@@ -1316,6 +1495,7 @@ function updateCamera(dt) {
     return;
   }
   camera.rotationQuaternion = null;
+  camera.upVector.set(0, 1, 0); /* po kokpite by ostalo naklonené podľa trupu, Babylon ho sám nevráti */
   var scale = G.mech.scale;
   /* KAMERA CEZ RAMENO, smer = smer mierenia. Kamera obieha okolo
      bodu pri ramene mecha (posunutá doprava a nad hlavu), takže mech
@@ -1330,22 +1510,38 @@ function updateCamera(dt) {
   var dist = ((far ? 29 : 13.5) * scale + (far ? 6 : 2.5)) * (portrait ? 1.22 : 1);
   var side = (far ? 3.0 : 2.4) * scale * (portrait ? 0.6 : 1);
   var lift = (far ? 9.0 : 2.7) * scale;
+  /* pody nad kabínou by inak stáli rovno vedľa mieridla */
+  if (playerRefs.fixedCab && !far) lift = Math.max(lift, (playerRefs.topY - 4.4) * scale);
   /* vypnutý mech: kamera obieha okolo neho (camOrbit), mech sa neotáča;
      zapnutý: orbit je 0 a kamera je za vežou ako doteraz */
   var yaw = G.heading - G.torso + G.camOrbit;
   var lookPitch = clamp(G.pitch + G.camOrbitPitch, -0.75, 0.85);
+  var end = G.endCam, midY = 4.9 - playerRefs.crouchDrop * (G.crouchAmt || 0);
+  if (end) { /* krúži okolo mecha: vrak leží, víťaz stojí */
+    yaw = end.yaw; lookPitch = end.dead ? -0.38 : -0.2; side = lift = 0; midY = end.dead ? 1.6 : 3.9;
+    dist = (6 + (end.dead ? 9 : 11) * scale) * (portrait ? 1.3 : 1);
+  }
   var dir = new B.Vector3(Math.sin(yaw) * Math.cos(lookPitch),
     Math.sin(lookPitch), Math.cos(yaw) * Math.cos(lookPitch));
   var right = new B.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   var pivot = new B.Vector3(G.px,
-    baseY + (4.9 - 0.85 * (G.crouchAmt || 0)) * scale, G.pz);
+    baseY + midY * scale, G.pz);
   desired = pivot.add(right.scale(side)).subtract(dir.scale(dist));
   desired.y += lift;
-  /* kamera sa neponorí do terénu, vody ani budovy za mechom */
-  var minY = terrainH(desired.x, desired.z) + 1.6;
-  if (G.inWater) minY = Math.max(minY, WATER_Y + 0.6);
-  if (desired.y < minY) desired.y = minY;
+  /* kamera sa neponorí do terénu, vody ani budovy za mechom; k mechovi
+     celému pod hladinou ide za ním */
+  for (var cc = 0; MAP.faults && cc < 7 && rough(desired.x, desired.z, 1.5) && terrainH(desired.x, desired.z) + 1.6 > desired.y; cc++)
+    desired = pivot.add(desired.subtract(pivot).scale(0.8)); /* stena za chrbtom: kamera príde bližšie, nevylezie na ňu */
+  if (!!G.sunk !== !!camSunk) { camSunk = G.sunk; G.camSnap = true; }
+  if (G.sunk) desired = deepCam(pivot, desired);
+  else {
+    var minY = terrainH(desired.x, desired.z) + 1.6;
+    if (G.inWater) minY = Math.max(minY, WATER_Y + 0.6);
+    if (desired.y < minY) desired.y = minY;
+  }
   for (var ci = 0; ci < 8 && pointInBuilding(desired.x, desired.y, desired.z, 0.4); ci++)
+    desired = pivot.add(desired.subtract(pivot).scale(0.82));
+  if (end) for (ci = 0; ci < 5 && segmentBuilding(G.px, G.pz, desired.x, desired.z); ci++) /* dom pred mechom: bližšie k nemu */
     desired = pivot.add(desired.subtract(pivot).scale(0.82));
   if (G.camSnap) { camPos.copyFrom(desired); G.camSnap = false; }
   else {
@@ -1358,7 +1554,8 @@ function updateCamera(dt) {
   var sh2 = shake * 0.5;
   camera.position.x += (Math.random() - .5) * sh2;
   camera.position.y += (Math.random() - .5) * sh2;
-  camTarget.copyFrom(camera.position).addInPlace(dir.scale(100));
+  if (end) camTarget.copyFrom(pivot);
+  else camTarget.copyFrom(camera.position).addInPlace(dir.scale(100));
   camera.setTarget(camTarget);
   shake = Math.max(0, shake - dt * 1.6);
   /* auto-priehľadnosť: menší nepriateľ priamo za hráčom nesmie zmiznúť */
@@ -1375,9 +1572,10 @@ function updateCamera(dt) {
   var fadeTarget = occluded ? 0.16 : 1;
   G.fadeCur += (fadeTarget - G.fadeCur) * Math.min(1, dt * 7);
   if (playerRefs && playerRefs.mats) {
-    ["armor", "armorDark", "accent"].forEach(function (k) {
+    Object.keys(playerRefs.mats).forEach(function (k) {
+      if (!/^(armor|armorDark|accent)(:|$)/.test(k)) return; /* aj materiály zbraní (modelPartMat) */
       var m = playerRefs.mats[k];
-      if (m) { m.alpha = G.fadeCur; m.transparencyMode = G.fadeCur < 0.99 ? 2 : 0; }
+      m.alpha = G.fadeCur; m.transparencyMode = G.fadeCur < 0.99 ? 2 : 0;
     });
   }
 }
@@ -1387,23 +1585,19 @@ function ensureHpEl(e) {
   if (e.hpEl) return;
   var el = document.createElement("div");
   el.className = "hpbar";
-  el.innerHTML = "<div class='nm'></div><div class='track'><div class='fill'></div></div>" +
-    "<div class='comps'>" + dollSVG(true) + "<span class='ctxt'></span></div>";
+  el.innerHTML = "<div class='track'><div class='fill'></div></div>";
   document.getElementById("hpBars").appendChild(el);
   e.hpEl = el;
   e.fillEl = el.querySelector(".fill");
-  e.nameEl = el.querySelector(".nm");
-  e.statsEl = el.querySelector(".ctxt");
-  e.compsEl = el.querySelector(".comps");
-  e.dollRefs = dollRefs(el.querySelector(".comps"));
 }
 function updateHealthBars(dt) {
   G.enemies.forEach(function (e) {
     ensureHpEl(e);
     var dist = Math.hypot(e.x - G.px, e.z - G.pz);
-    var topY = mechBaseY(e.x, e.z, e.esc) + (e.fallen ? 3.4 : e.barTop + 1.1);
+    var topY = footY(e) + (e.fallen ? 3.4 : e.barTop + 1.1);
     var p = projectToScreen(e.x, topY, e.z);
-    /* menovka len pri kontakte senzora/trackingu (výnimky: paľba na
+    /* nad nepriateľom je len pás zdravia, detail má panel cieľa a pravý
+       displej. Pás len pri kontakte senzora/trackingu (výnimky: paľba na
        teba na dohľad, powerup) — strop je tracking dosah, nie pevných
        300 m, inak by kontakt na 350 m menovku nemal */
     var contact = sensorContact(e);
@@ -1422,32 +1616,7 @@ function updateHealthBars(dt) {
     var hpF = clamp(e.hp / e.maxHp, 0, 1);
     e.fillEl.style.width = Math.round(hpF * 100) + "%";
     e.fillEl.style.background = partColor(hpF);
-    var nameTxt = (e.pilotMatch ? "★ " : "")
-      + (e.pilot ? e.pilot.name + " · " : "") + e.name
-      + (e.fallen ? T.sim_padnuty : "");
-    if (e.nameEl.textContent !== nameTxt) e.nameEl.textContent = nameTxt;
-    e.nameEl.style.color = e.flashT > 0 ? "#ffd9a0" : "";
-    /* detail (diagram + percentá) je identifikácia senzorom — len
-       pri kontakte; menovka z paľby detail neprezradí */
-    if (e.compsEl) e.compsEl.style.display = contact ? "" : "none";
-    if (!contact) return;
-    var legsPct = Math.round(Math.min(e.parts.ll, e.parts.rl) * 100);
-    var lampAlive = lampAliveCount(e.refs),
-        lampTotal = e.refs && e.refs.lamps ? e.refs.lamps.length : 0;
-    /* skutočné zbrane mecha (duel: aj plecné), dva riadky veľkým
-       písmom namiesto jedného drobného */
-    var wshort = { laser: T.sim_las, ppc: "PPC", ac10: "AC", lrm: "LRM", srm: "SRM", mg: "MG" };
-    var wline = (e.weapons || []).map(function (w) {
-      return (wshort[w.key] || w.key.toUpperCase())
-        + ["", " II", " III"][w.level || 0] + " " + Math.round(w.int) + "%"
-        + (w.ammo != null ? "·" + w.ammo : "");
-    }).join(" · ");
-    var stats = wline + "<br>" + T.sim_nohy + legsPct + "% · "
-      + (e.overheated ? T.input_offline : T.input_teplo + Math.round(e.heat || 0) + "%") +
-      (lampTotal && lampAlive < lampTotal ? " · 🔦 " + lampAlive + "/" + lampTotal : "") +
-      (e.fallen ? T.sim_padnuty : e.torsoJam ? T.sim_pas_2 : "");
-    if (e.statsEl.innerHTML !== stats) e.statsEl.innerHTML = stats;
-    paintDoll(e.dollRefs, enemyDollParts(e));
+    e.hpEl.classList.toggle("tgt", e === G.target); /* ktorého ukazuje panel cieľa */
   });
   for (var i = dmgNums.length - 1; i >= 0; i--) {
     var n = dmgNums[i];
@@ -1463,13 +1632,11 @@ function updateHealthBars(dt) {
     n.el.style.opacity = clamp(n.life / 0.5, 0, 1);
   }
 }
-var mmCtx = null, mmT = 0;
 function updateHUD(dt, inWater) {
   var groundH = terrainH(G.px, G.pz);
   var bio = biomeAt(G.px, G.pz, groundH);
   document.getElementById("speedo").innerHTML =
-    Math.round(Math.abs(G.speed) * 3.6) + " <small>km/h" +
-    (inWater ? T.sim_voda + Math.round((1 - waterSpeedMul(G.px, G.pz, G.mech.scale)) * 100) + " %" : "") +
+    Math.round(groundPace(G) * 3.6) + " <small>km/h" +
     (G.crouchAmt > 0.5 ? " · ⬇" : "") + "</small>";
   var heatPct = clamp(G.heat, 0, 100);
   var heatCol = G.overheated || heatPct >= 90 ? "#ff5347" : heatPct >= 80 ? "#ff7a1a"
@@ -1504,7 +1671,7 @@ function updateHUD(dt, inWater) {
     if (e.dead) return;
     var dx = e.x - aimF.x, dy = terrainH(e.x, e.z) + 3.1 * (e.esc || 1) - aimF.y,
         dz = e.z - aimF.z, d = Math.hypot(dx, dy, dz);
-    if (d < 1 || d > 640) return; /* celý dosah LRM (600 m) + rezerva */
+    if (d < 1 || d > AIM_MAX) return; /* celý dosah LRM */
     var cosA = (dx * aimD.x + dy * aimD.y + dz * aimD.z) / d;
     if (cosA > Math.cos(Math.atan(4.6 / d) + 0.035) && d < nearDist) {
       nearEnemy = e;
@@ -1529,47 +1696,21 @@ function updateHUD(dt, inWater) {
       <= 2.35 * (nearEnemy.esc || 1) + 0.5 ? "#ff8c6a" : "";
   updateMissileHUD();
   updateRocketLock(dt, nearEnemy, nearDist, aimD2);
+  updateTargetPanel(dt);
   updateCockpitMfd(dt);
   updateHealthBars(dt);
   updateTorsoDial(false);
-  ["ct", "la", "ra", "ll", "rl"].forEach(function (pk) {
-    var el = document.getElementById("ar_" + pk);
-    if (el) { el.style.width = Math.round(G.parts[pk] * 100) + "%"; el.style.background = partColor(G.parts[pk]); }
-    var pctEl = document.getElementById("arp_" + pk);
-    if (pctEl) {
-      var pv = Math.round(G.parts[pk] * 100) + "%";
-      if (pctEl.textContent !== pv) pctEl.textContent = pv;
-      pctEl.style.color = partColor(G.parts[pk]);
-    }
-  });
-  /* reflektory v paneli panciera: pruh = zdravie lámp, údaj = živé/celkom */
-  var lampEl = document.getElementById("ar_lamp"),
-      lampPctEl = document.getElementById("arp_lamp");
-  if (lampEl && playerRefs && playerRefs.lamps) {
-    var lhf = lampHpFrac(playerRefs);
-    lampEl.style.width = Math.round(lhf * 100) + "%";
-    lampEl.style.background = lampAliveCount(playerRefs) === 0 ? "#ff5347"
-      : lhf < 0.6 ? "#ffb000" : "#ffe9a0";
-    if (lampPctEl) {
-      var ltxt = lampAliveCount(playerRefs) + "/" + playerRefs.lamps.length;
-      if (lampPctEl.textContent !== ltxt) lampPctEl.textContent = ltxt;
-      lampPctEl.style.color = lampAliveCount(playerRefs) === 0 ? "#ff5347" : "#ffe9a0";
-      lampPctEl.style.fontSize = "13px"; lampPctEl.style.fontWeight = "bold";
-    }
-  }
+  paintStatRows("ar", G.parts, lampStats(playerRefs));
   paintDoll(ownDollRefs[0], ownDollParts());
   var armorPct = Math.round(G.hp / G.hpMax * 100);
   document.querySelector("#armorPanel h4").textContent = G.mech.name + " · " + armorPct + " %"; /* v čom idem — názov mecha priamo v paneli, aj v kokpite */
   var alphaHud = G.alphaFire || G.keys["KeyG"], f1Hud = G.firing || G.keys["Space"];
-  var singleHud = function (i) {
-    return !!(G.keys["Digit" + (i + 1)] || G.keys["Numpad" + (i + 1)]);
-  };
   G.loadout.forEach(function (w, i) {
     if (!w) return;
     var grp = G.groups[i] || 0, integ = G.wInt[i];
     var emptyPod = G.ammo && G.ammo[i] != null && G.ammo[i] <= 0;
     var act = !G.overheated && G.power === "on" && integ > 0 && !emptyPod &&
-      (alphaHud || singleHud(i) || (grp === 0 && f1Hud) || (grp === 1 && G.firing2));
+      (alphaHud || slotKeyDown(i) || (grp === 0 && f1Hud) || (grp === 1 && G.firing2));
     var cls = "wrow" + (i === G.selW ? " sel" : "") + (G.cds[i] > 0 ? " hot" : "") +
       (act ? " act" : "") + (integ <= 0 ? " dead" : integ <= 40 ? " dmgd" : "") +
       (emptyPod && integ > 0 ? " empty" : "");
@@ -1596,7 +1737,6 @@ function updateHUD(dt, inWater) {
     }
   });
   updateRocketAmmoHUD();
-  mmT -= dt;
-  if (mmT < 0) { mmT = 0.18; drawMinimap(); }
+  updateRadar(dt);
 }
 

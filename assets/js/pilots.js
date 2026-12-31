@@ -16,47 +16,67 @@ var ENEMY_NAMES = { "light": ["STINGER", "WASP", "HORNET"],
    všetkému (pancier, rýchlosť, senzor/tracking, poškodenie,
    kadencia, presnosť, chladenie aj munícia). Na hard obtiažnosti
    duelu (VETERÁN a ESO) a u GOLIÁŠA vždy sedí správny pilot na
-   správnom mechovi, takže bonus má istý. */
+   správnom mechovi, takže bonus má istý.
+   aim = ako často pilot mieri na nohy (spomalí ťa), trup, zbrane a
+   kokpit; súčet je 1. Či tam aj trafí, rozhodne rozptyl. */
 var PILOT_STRATS = {
   ram:       { label: T.pilots_ram_master,    prefMul: 0.45, strafeMul: 0.4, fireCdMul: 0.9,
                spreadMul: 1.15, pHitAdd: 0, heatHold: 90, speedMul: 1.06,
-               reactMul: 0.9, trackMul: 0.85, ammoMul: 1, coolingMul: 1, weaponPref: "close" },
+               reactMul: 0.9, trackMul: 0.85, ammoMul: 1, coolingMul: 1, weaponPref: "close",
+               aim: { legs: 0.6, torso: 0.4, guns: 0, head: 0 } },
   trigger:   { label: T.pilots_trigger_happy, prefMul: 0.85, strafeMul: 1.0, fireCdMul: 0.72,
                spreadMul: 1.25, pHitAdd: -0.03, heatHold: 98, speedMul: 1.02,
-               reactMul: 0.8, trackMul: 0.9, ammoMul: 0.8, coolingMul: 1, weaponPref: "rapid" },
+               reactMul: 0.8, trackMul: 0.9, ammoMul: 0.8, coolingMul: 1, weaponPref: "rapid",
+               aim: { legs: 0.2, torso: 0.55, guns: 0.15, head: 0.1 } },
   sniper:    { label: T.pilots_sniper,        prefMul: 1.4, strafeMul: 0.5, fireCdMul: 1.35,
                spreadMul: 0.55, pHitAdd: 0.12, heatHold: 75, speedMul: 0.94,
-               reactMul: 1.15, trackMul: 1.25, ammoMul: 1.1, coolingMul: 1, weaponPref: "long" },
+               reactMul: 1.15, trackMul: 1.25, ammoMul: 1.1, coolingMul: 1, weaponPref: "long",
+               aim: { legs: 0, torso: 0.2, guns: 0.35, head: 0.45 } },
   heat:      { label: T.pilots_heat_manager,  prefMul: 1.05, strafeMul: 0.9, fireCdMul: 1.05,
                spreadMul: 0.9, pHitAdd: 0.02, heatHold: 62, speedMul: 1.0,
-               reactMul: 1.0, trackMul: 1.0, ammoMul: 1, coolingMul: 1.25, weaponPref: "lowheat" },
+               reactMul: 1.0, trackMul: 1.0, ammoMul: 1, coolingMul: 1.25, weaponPref: "lowheat",
+               aim: { legs: 0, torso: 0.6, guns: 0.3, head: 0.1 } },
   brawler:   { label: T.pilots_brawler,       prefMul: 0.7, strafeMul: 1.3, fireCdMul: 0.9,
                spreadMul: 1.05, pHitAdd: 0.02, heatHold: 88, speedMul: 1.03,
-               reactMul: 0.9, trackMul: 0.95, ammoMul: 1.05, coolingMul: 1, weaponPref: "close" },
+               reactMul: 0.9, trackMul: 0.95, ammoMul: 1.05, coolingMul: 1, weaponPref: "close",
+               aim: { legs: 0.1, torso: 0.5, guns: 0.4, head: 0 } },
   flanker:   { label: T.pilots_flanker,       prefMul: 0.95, strafeMul: 1.9, fireCdMul: 0.95,
                spreadMul: 1.0, pHitAdd: 0, heatHold: 84, speedMul: 1.05,
-               reactMul: 0.95, trackMul: 1.0, ammoMul: 1, coolingMul: 1, weaponPref: null },
+               reactMul: 0.95, trackMul: 1.0, ammoMul: 1, coolingMul: 1, weaponPref: null,
+               aim: { legs: 0.45, torso: 0.35, guns: 0.2, head: 0 } },
   kiter:     { label: T.pilots_kiter,         prefMul: 1.25, strafeMul: 1.1, fireCdMul: 1.1,
                spreadMul: 0.85, pHitAdd: 0.04, heatHold: 80, speedMul: 1.04,
-               reactMul: 1.0, trackMul: 1.1, ammoMul: 1.1, coolingMul: 1.05, weaponPref: "long" },
+               reactMul: 1.0, trackMul: 1.1, ammoMul: 1.1, coolingMul: 1.05, weaponPref: "long",
+               aim: { legs: 0.6, torso: 0.3, guns: 0.1, head: 0 } },
   tracker:   { label: T.pilots_tracker,       prefMul: 1.0, strafeMul: 0.9, fireCdMul: 1.0,
                spreadMul: 0.9, pHitAdd: 0.03, heatHold: 84, speedMul: 1.04,
-               reactMul: 0.9, trackMul: 1.4, ammoMul: 1, coolingMul: 1, weaponPref: null },
+               reactMul: 0.9, trackMul: 1.4, ammoMul: 1, coolingMul: 1, weaponPref: null,
+               aim: { legs: 0.5, torso: 0.4, guns: 0.1, head: 0 } },
   missileer: { label: T.pilots_missileer,     prefMul: 1.2, strafeMul: 0.7, fireCdMul: 1.15,
                spreadMul: 0.95, pHitAdd: 0, heatHold: 82, speedMul: 0.97,
-               reactMul: 1.05, trackMul: 1.05, ammoMul: 1.5, coolingMul: 1, weaponPref: "missile" },
+               reactMul: 1.05, trackMul: 1.05, ammoMul: 1.5, coolingMul: 1, weaponPref: "missile",
+               aim: { legs: 0.1, torso: 0.8, guns: 0.1, head: 0 } },
   duelist:   { label: T.pilots_duelist,       prefMul: 1.0, strafeMul: 1.15, fireCdMul: 0.92,
                spreadMul: 0.8, pHitAdd: 0.06, heatHold: 88, speedMul: 1.02,
-               reactMul: 0.85, trackMul: 1.05, ammoMul: 1.05, coolingMul: 1.05, weaponPref: null },
+               reactMul: 0.85, trackMul: 1.05, ammoMul: 1.05, coolingMul: 1.05, weaponPref: null,
+               aim: { legs: 0, torso: 0.3, guns: 0.5, head: 0.2 } },
   ambusher:  { label: T.pilots_ambusher,      prefMul: 0.8, strafeMul: 0.6, fireCdMul: 0.95,
                spreadMul: 0.85, pHitAdd: 0.05, heatHold: 86, speedMul: 0.98,
-               reactMul: 0.6, trackMul: 1.15, ammoMul: 1, coolingMul: 1, weaponPref: "energy" },
+               reactMul: 0.6, trackMul: 1.15, ammoMul: 1, coolingMul: 1, weaponPref: "energy",
+               aim: { legs: 0, torso: 0.4, guns: 0.2, head: 0.4 } },
   berserker: { label: T.pilots_berserker,     prefMul: 0.65, strafeMul: 1.2, fireCdMul: 0.85,
                spreadMul: 1.2, pHitAdd: -0.02, heatHold: 100, speedMul: 1.05,
-               reactMul: 0.85, trackMul: 0.8, ammoMul: 0.9, coolingMul: 0.95, weaponPref: "close" },
+               reactMul: 0.85, trackMul: 0.8, ammoMul: 0.9, coolingMul: 0.95, weaponPref: "close",
+               aim: { legs: 0.1, torso: 0.9, guns: 0, head: 0 } },
   guardian:  { label: T.pilots_guardian,      prefMul: 1.1, strafeMul: 0.8, fireCdMul: 1.05,
                spreadMul: 0.9, pHitAdd: 0.03, heatHold: 80, speedMul: 0.96,
-               reactMul: 1.0, trackMul: 1.1, ammoMul: 1.15, coolingMul: 1.1, weaponPref: null }
+               reactMul: 1.0, trackMul: 1.1, ammoMul: 1.15, coolingMul: 1.1, weaponPref: null,
+               aim: { legs: 0.1, torso: 0.5, guns: 0.4, head: 0 } },
+  /* cvičný cieľ: noAttack = nevystrelí (ani poležiačky) a úmyselne nenaráža */
+  dummy:     { label: T.pilots_dummy,         prefMul: 1.0, strafeMul: 1.0, fireCdMul: 1.0,
+               spreadMul: 1.0, pHitAdd: 0, heatHold: 84, speedMul: 1.0,
+               reactMul: 1.0, trackMul: 1.0, ammoMul: 1, coolingMul: 1, weaponPref: null,
+               aim: { legs: 0, torso: 1, guns: 0, head: 0 }, noAttack: true }
 };
 var PILOTS = [
   { name: "LÍŠKA",    pref: "locust",       strat: "ambusher" },
@@ -80,7 +100,10 @@ var PILOTS = [
   { name: "GENERÁL",  pref: "battlemaster", strat: "duelist" },
   { name: "KRÁĽ",     pref: "battlemaster", strat: "guardian" }
 ];
+/* Nie je v rosteri, takže sa do bežných misií ani štatistík nedostane. */
+var DUMMY_PILOT = { name: T.data_dummy, pref: null, strat: "dummy" };
 function pickPilot(def, opts) {
+  if (opts.diff != null && DIFFS[opts.diff].dummy) return DUMMY_PILOT;
   if (!G.usedPilots) G.usedPilots = {};
   var hardMatch = !!opts.boss || (opts.duel && opts.diff != null && opts.diff >= 2);
   var pool = PILOTS.filter(function (pl) {
@@ -170,6 +193,8 @@ var PILOT_COMBOS = {
   });
 })();
 function enemyLoadoutFor(def, pilot) {
+  /* cvičný cieľ nesie vždy základnú výzbroj mecha, nech je test opakovateľný */
+  if (pilot === DUMMY_PILOT) return { keys: defaultLoadout(def), combo: null };
   if (pilot && pilot.pref === def.id && PILOT_COMBOS[pilot.name]) {
     var combo = PILOT_COMBOS[pilot.name];
     var ckeys = def.mounts.map(function (m) { return combo.mounts[m.id] || null; });
@@ -239,7 +264,7 @@ function enemyWeaponLevels(def, keys, cls, ai, opts, combo) {
 }
 /* ---------- ŽIVOTNÉ ŠTATISTIKY PILOTOV ----------
    Každému z 20 AI pilotov sa interne eviduje celý život: misie,
-   výhry/prehry, úmrtia a prežitia, zabitia NTN, spôsobené a prijaté
+   výhry/prehry, úmrtia a prežitia, zabitia hráča, spôsobené a prijaté
    poškodenie, škoda na meste/konvoji, salvy, zásahy, prehriatia,
    nasadenia na preferovanom mechovi a čas v boji. Na konci misie
    z toho vzniknú ocenenia v štýle Worms a tabuľka pilotov misie;
@@ -264,7 +289,7 @@ function pilotStatsOf(name) {
 }
 function pilotMechName(id) {
   for (var i = 0; i < MECHS.length; i++)
-    if (MECHS[i].id === id) return MECHS[i].name;
+    if (MECHS[i].id === id) return enemyMechName(MECHS[i]);
   return String(id || "").toUpperCase();
 }
 function fmtPilotTime(sec) {
@@ -290,7 +315,7 @@ function registerPilotDeployment(e, def, opts) {
     if (e.pilotMatch) st.prefDeployments++;
   }
   var rec = { name: e.pilot.name, strat: e.pilot.strat, mechId: def.id,
-    mechName: def.name, match: !!e.pilotMatch, boss: !!opts.boss,
+    mechName: opts.duel ? def.name : enemyMechName(def), match: !!e.pilotMatch, boss: !!opts.boss,
     duel: !!opts.duel, spawnT: G.elapsed || 0, deathT: null, alive: true,
     shots: 0, hits: 0, dmgDealt: 0, dmgTaken: 0, objDmg: 0,
     overheats: 0, kills: 0, enteredCombat: false, timeAlive: 0 };
@@ -328,8 +353,8 @@ function pilotStatNums(st) {
   return "<span><b>" + st.missions + T.pilots_misii
     + "<span class='hot'><b>" + st.wins + "–" + st.losses + T.pilots_vyhry_prehry
     + "<span><b>" + st.deaths + " / " + st.survived + T.pilots_padol_prezil
-    + "<span class='hot'><b>" + st.kills + T.pilots_zabiti_ntn
-    + "<span><b>" + Math.round(st.dmgDealt) + T.pilots_dmg_ntn
+    + "<span class='hot'><b>" + st.kills + T.pilots_zabiti + DRIVER.name + "</span>"
+    + "<span><b>" + Math.round(st.dmgDealt) + T.pilots_dmg_hraca + DRIVER.name + "</span>"
     + "<span><b>" + Math.round(st.dmgTaken) + T.pilots_dmg_prijal
     + (st.objDmg > 0 ? "<span><b>" + Math.round(st.objDmg) + T.pilots_dmg_ciel : "")
     + "<span><b>" + st.shots + T.pilots_salv
@@ -353,7 +378,7 @@ function renderPilotStats() {
   var sum = played.length
     ? T.pilots_odohranych_misii + DRIVER.missions + "</b>"
       + (lw ? T.pilots_najviac_vyhier + lw.name + " (" + lw.v + ")</b>" : "")
-      + (lk ? T.pilots_zabil_ntn + lk.name + " (" + lk.v + "×)</b>" : "")
+      + (lk ? T.pilots_zabil + DRIVER.name + " <b>" + lk.name + " (" + lk.v + "×)</b>" : "")
       + (ld ? T.pilots_najvacsia_hrozba + ld.name + " (" + Math.round(ld.v) + T.pilots_dmg : "")
     : T.pilots_20_pilotov_caka_na_prvu_misiu_statistiky_sa_zacnu_pi;
   var html = "<button type='button' class='ps-toggle' id='pilotStatsToggle' aria-expanded='"
@@ -420,7 +445,7 @@ function pilotEndStatsHtml() {
   }
   var awards = [];
   if (G.killerName)
-    awards.push([T.pilots_zabijak_ntn, G.killerName, T.pilots_posledny_zasah_bol_jeho]);
+    awards.push([T.pilots_zabijak + DRIVER.name, G.killerName, T.pilots_posledny_zasah_bol_jeho]);
   var t;
   if ((t = top("dmgDealt", 1)))
     awards.push([T.pilots_najvacsia_hrozba_2, t.name,
@@ -482,7 +507,7 @@ function pilotEndStatsHtml() {
       + (rec.boss ? T.pilots_golias : "")
       + " · " + (rec.alive ? T.pilots_prezil : T.pilots_padol)
       + "</span></div><div class='ps-nums'>"
-      + "<span><b>" + Math.round(rec.dmgDealt) + T.pilots_dmg_ntn
+      + "<span><b>" + Math.round(rec.dmgDealt) + T.pilots_dmg_hraca + DRIVER.name + "</span>"
       + (rec.objDmg > 0 ? "<span><b>" + Math.round(rec.objDmg) + T.pilots_dmg_ciel : "")
       + "<span><b>" + Math.round(rec.dmgTaken) + T.pilots_dmg_prijal
       + "<span><b>" + rec.shots + " / " + rec.hits + T.pilots_salv_zasahov

@@ -26,12 +26,14 @@ function startCenterLegs(){
   return true;
 }
 addEventListener("keydown",function(e){
-  if(!G||!G.running)return; G.keys[e.code]=true;
+  if(!G||!G.running)return;
+  if(G.endCam){ if(!e.repeat)skipEndCam(); return; }
+  G.keys[e.code]=true;
   /* 1–4 = paľba jednotlivej zbrane (tryFire číta držané klávesy);
      tu len zvýrazníme jej riadok v paneli ZBRANE */
   if(e.code.indexOf("Digit")===0||e.code.indexOf("Numpad")===0){
-    var n=parseInt(e.code.slice(e.code.indexOf("Digit")===0?5:6))-1;
-    if(n>=0&&n<G.loadout.length)G.selW=n;
+    var n=parseInt(e.code.slice(e.code.indexOf("Digit")===0?5:6));
+    G.mech.mounts.forEach(function(mt,i){ if(slotKey(mt)===n)G.selW=i; });
   }
   if(e.code==="KeyP"&&!e.repeat){ toggleTimePause(); }
   if(e.code==="KeyC"&&!e.repeat){ cycleCam(); }
@@ -105,7 +107,7 @@ function applyMouseDelta(dx,dy){
     if(dy)G.pitch=clamp(G.pitch-dy*.0032,PITCH_MIN,PITCH_MAX);
     return;
   }
-  if(dx){ G.centerTorso=false; G.centerLegsAmt=0; G.torso=clamp(G.torso-dx*.0032,-torsoLimit(),torsoLimit()); } // limit veže podľa mecha: skaut ±170°, najväčší ±45°
+  if(dx){ G.centerTorso=false; G.centerLegsAmt=0; G.torso=clamp(G.torso-dx*.0032,-torsoLimit(),torsoLimit()); } // limit veže podľa mecha: skaut ±170°, najväčší ±55°
   if(dy)G.pitch=clamp(G.pitch-dy*.0032,PITCH_MIN,PITCH_MAX);
 }
 function mouseAim(e){
@@ -152,8 +154,14 @@ function mouseFireUp(e){
   if(e.button===0)G.firing=false;
   if(e.button===2)G.firing2=false;
 }
-addEventListener("pointermove",function(e){ if(e.pointerType==="touch")return; sawPointerMouse=true; mouseAim(e); });
-addEventListener("pointerdown",function(e){ if(e.pointerType==="touch")return; sawPointerMouse=true; mouseFireDown(e); });
+/* Kým je jedno tlačidlo dole, prehliadač ďalšie neohlási cez pointerdown a
+   pointerup, ale ako pohyb s číslom tlačidla (inak má -1). Bez toho by pri
+   držanom ľavom pravé nestrieľalo. */
+var BUTTON_BIT=[1,4,2];
+addEventListener("pointermove",function(e){ if(e.pointerType==="touch")return; sawPointerMouse=true;
+  if(e.button>=0){ if(e.buttons&BUTTON_BIT[e.button])mouseFireDown(e); else mouseFireUp(e); }
+  mouseAim(e); });
+addEventListener("pointerdown",function(e){ skipEndCam(); if(e.pointerType==="touch")return; sawPointerMouse=true; mouseFireDown(e); });
 addEventListener("pointerup",function(e){ if(e.pointerType==="touch")return; mouseFireUp(e); });
 addEventListener("pointercancel",function(){ if(G){G.firing=false;G.firing2=false;} zoomSrc.wheel=false; resetMouseLast(); });
 addEventListener("mousemove",function(e){ if(!sawPointerMouse)mouseAim(e); });
@@ -176,7 +184,6 @@ addEventListener("wheel",function(e){ if(!G||!G.running||G.paused||G.over||IS_MO
   if(G.power==="off")G.camOrbitPitch=clamp(G.camOrbitPitch+(e.deltaY<0?.07:-.07),-0.9,0.9); else G.pitch=clamp(G.pitch+(e.deltaY<0?.07:-.07),PITCH_MIN,PITCH_MAX); },{passive:true});
 addEventListener("contextmenu",function(e){ if(G&&G.running)e.preventDefault(); }); // pravý klik = paľba SK2, nie kontextové menu
 
-function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
 /* Pomoc v hangári začína zrolovaná — výber mecha, výzbroje, misie a tlačidlo ŠTART sú vidieť bez skrolovania cez celú A4 textu; klik pomoc rozbalí/zbalí */
 function wireHelpToggle(btnId,panelId,arrowId){
   var btn=document.getElementById(btnId), panel=document.getElementById(panelId);
@@ -188,7 +195,7 @@ function wireHelpToggle(btnId,panelId,arrowId){
 }
 wireHelpToggle("helpToggle","controlsHelp","helpArrow");
 wireHelpToggle("engineToggle","engineHelp","engineArrow"); /* hangár je tichý: žiadne klikanie pri výbere */
-document.getElementById("launchBtn").onclick=function(){ if(validateLoadout(MECHS[selMech],loadout).count===0){ hangarMsg=T.input_mech_nema_ziadnu_zbran_osad_aspon_jednu; renderHangar(); document.getElementById("loadout").scrollIntoView({behavior:"smooth",block:"center"}); return; } audio(); sndUpg(); startGame(); };
+document.getElementById("launchBtn").onclick=function(){ if(validateLoadout(MECHS[selMech],loadout).count===0){ hangarMsg=T.input_mech_nema_ziadnu_zbran_osad_aspon_jednu; renderHangar(); document.getElementById("loadout").scrollIntoView({behavior:"smooth",block:"center"}); return; } audio(); startGame(); };
 document.getElementById("againBtn").onclick=function(){ startGame(); };
 document.getElementById("hangarBtn").onclick=function(){ toHangar(); };
 document.getElementById("hangarBtn2").onclick=function(){ toHangar(); };
@@ -247,9 +254,7 @@ function updateCockpitMfd(dt){
   var ll=document.getElementById("cockLockLight");
   if(ll){ var nearD=1e9; G.enemies.forEach(function(en){ if(sensorContact(en))nearD=Math.min(nearD,Math.hypot(en.x-G.px,en.z-G.pz)); });
     ll.setAttribute("fill",nearD<18?"#ff4fd8":nearD<45?"#ffb000":"#3a4a5a"); }
-  /* cieľ na displeji: najbližší kontakt v dosahu senzora tvojho mecha */
-  var e=null, bd=1e9;
-  G.enemies.forEach(function(en){ if(!sensorContact(en))return; var d=Math.hypot(en.x-G.px,en.z-G.pz); if(d<bd){ bd=d; e=en; } });
+  var view=G.targetView, e=view&&view.live?G.target:null; /* pickTarget */
   if(!e){
     txt("mfdTgtState",T.input_bez_ciela); txt("mfdTgtName",T.input_ziadny_kontakt);
     mfdBar("mfdTgtHpBar",0); txt("mfdTgtHpTxt","—");
@@ -259,7 +264,7 @@ function updateCockpitMfd(dt){
     txt("mfdTgtLaserTxt","—"); txt("mfdTgtAcTxt","—"); txt("mfdTgtLegsTxt","—"); txt("mfdTgtWaistTxt","—");
     paintDoll(tgtDollRefs,{head:0,ct:0,la:0,ra:0,wl:0,wr:0,waist:0,ll:0,rl:0});
     txt("mfdTgtNote",G.power==="off"?T.input_pasivny_radar+playerPassive()+" M":G.power==="boot"?T.input_start_reaktora:T.input_senzor+playerSensor()+" M");
-    drawCockpitScreens3D(null);
+    drawCockpitScreens3D(view);
     return;
   }
   var dist=Math.hypot(e.x-G.px,e.z-G.pz);
@@ -313,7 +318,7 @@ function updateCockpitMfd(dt){
   if(isRearArc(e.x,e.z,e.heading+(e.torsoAng||0),G.px,G.pz))notes.push(T.input_chrbat_vystaveny+fmtMult(e.rear||1.4));
   if(e.parts&&e.parts.head<.45)notes.push(T.input_hlava_kriticka);
   txt("mfdTgtNote",notes.join(" · "));
-  drawCockpitScreens3D(e);
+  drawCockpitScreens3D(view);
 }
 /* POWER DOWN / POWER UP — tlačidlo ⏻ hore vľavo alebo klávesa V.
    Vypnutý mech nerobí nič: zostane v polohe, v ktorej ho vypneš —
@@ -341,7 +346,7 @@ function togglePower(){
     /* poloha sa nemení: stojaci zostane stáť, čupiaci čupieť */
     G.camOrbit=0; G.camOrbitPitch=0; /* rozhliadanie začne tam, kde kamera je — bez skoku (odchýlky od mierenia) */
     showMsg(T.input_vypnuty,T.input_pasivny_radar+playerPassive()+" m",1800);
-    tone(320,.5,"sawtooth",.05,60); noiseBurst(.25,400,.08);
+    tone(320,.5,"sawtooth",.05,60); sndOwn("clunk",.4);
   }else if(G.power==="off"){
     G.power="boot"; G.bootT=1.8;
     G.bootFlareT=4.2; G.flareId=(G.flareId||0)+1; /* výboj: štart vidno na dvojnásobný dosah senzora, potom slabne */
@@ -374,7 +379,7 @@ function toggleCrouch(){
   audio();
   G.crouch=!G.crouch;
   showMsg(G.crouch?T.input_cupim:T.input_stojim,"",900);
-  noiseBurst(.3,300,.07); tone(G.crouch?110:80,.45,"sawtooth",.035,G.crouch?55:150);
+  sndOwn("clunk",.3); tone(G.crouch?110:80,.45,"sawtooth",.035,G.crouch?55:150);
   syncCrouchBtn();
 }
 document.getElementById("crouchBtn").onclick=function(){ toggleCrouch(); };
@@ -410,6 +415,11 @@ document.getElementById("sndBtn").onclick=function(){
   syncSndBtn();
   setTimeout(syncSndBtn,350);
 };
+document.getElementById("musicBtn").onclick=function(){
+  musicOn=!(musicOn&&!sndMuted);
+  if(musicOn&&sndMuted){ sndMuted=false; if(masterGain)masterGain.gain.value=1.12; }
+  syncMusic();
+};
 document.getElementById("pauseTimeBtn").onclick=function(){ toggleTimePause(); };
 function toggleTimePause(){ if(!G)return; G.timePaused=!G.timePaused; document.getElementById("pauseTimeBtn").textContent=G.timePaused?T.input_cas_2:T.input_cas_3; showMsg(G.timePaused?T.input_cas_4:T.input_cas_5,"",900); }
 function togglePause(on){ if(!G)return; G.paused=on; resetMouseLast(); document.getElementById("pauseOverlay").classList.toggle("hidden",!on); if(on&&document.pointerLockElement)document.exitPointerLock(); }
@@ -424,7 +434,7 @@ function bindFireHold(id,prop){
   function off(){ if(G)G[prop]=false; el.classList.remove("held"); }
   el.addEventListener("touchend",off); el.addEventListener("touchcancel",off);
   el.addEventListener("mousedown",function(){ if(G)G[prop]=true; el.classList.add("held"); });
-  addEventListener("mouseup",off);
+  addEventListener("mouseup",function(){ if(el.classList.contains("held"))off(); }) /* nie pri pustení myši nad hrou, tam pravé drží ďalej */;
 }
 bindFireHold("fire2Btn","firing2");
 bindFireHold("alphaBtn","alphaFire");
