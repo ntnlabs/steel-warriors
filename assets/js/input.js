@@ -199,6 +199,8 @@ function wireHelpToggle(btnId,panelId,arrowId){
 wireHelpToggle("helpToggle","controlsHelp","helpArrow");
 wireHelpToggle("engineToggle","engineHelp","engineArrow"); /* hangár je tichý: žiadne klikanie pri výbere */
 document.getElementById("launchBtn").onclick=function(){ if(validateLoadout(MECHS[selMech],loadout).count===0){ hangarMsg=T.input_mech_nema_ziadnu_zbran_osad_aspon_jednu; renderHangar(); document.getElementById("loadout").scrollIntoView({behavior:"smooth",block:"center"}); return; } audio(); startGame(); };
+document.getElementById("endHide").onclick=function(){ hideEnd(); };
+document.getElementById("endShow").onclick=function(){ showEnd(); };
 document.getElementById("againBtn").onclick=function(){ startGame(); };
 document.getElementById("hangarBtn").onclick=function(){ toHangar(); };
 document.getElementById("hangarBtn2").onclick=function(){ toHangar(); };

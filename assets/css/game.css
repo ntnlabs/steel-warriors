@@ -424,6 +424,11 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 @keyframes loadIn{from{visibility:hidden}to{visibility:visible}}
 #game.endcam>:not(canvas):not(.overlay):not(#errBox){display:none!important} /* záverečná kamera: len obraz, bez prístrojov */
 .overlay .box{background:var(--panel);border:2px solid var(--amber);padding:22px;max-width:680px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;text-align:center}
+.overlay.mini{background:none;align-items:flex-end;pointer-events:none} /* zbalená tabuľka konca: vidno záverečnú kameru */
+.overlay.mini .box,.endbar{display:none}
+.overlay.mini .endbar{display:flex;gap:16px;align-items:center;padding:12px 18px;border-color:var(--amber);color:var(--amber);font-size:13px}
+.endbar b{font-size:16px;letter-spacing:2px}
+.endhide{float:right;margin:-8px -8px 0 10px;color:var(--amber)}
 .overlay h2{margin:0 0 6px;color:var(--amber);letter-spacing:3px;font-size:24px}
 .overlay p,.overlay .endstats{font-size:13px;line-height:1.8;color:var(--muted)}
 .overlay p b,.overlay .endstats b{color:var(--text)}

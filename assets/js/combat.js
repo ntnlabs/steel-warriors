@@ -1579,20 +1579,23 @@ function startEndCam(dead) {
   G.camMode = 0; applyCamMode();
   document.getElementById("game").classList.add("endcam");
   skyT = 0; /* v noci si kamera prisvieti (updateSky) */
-  if (dead) { startWreck(); return; }
-  /* stromy, ktoré by na dráhe kamery stáli pred víťazom, zmiznú pri strihu; za ním les ostane */
+  if (dead) startWreck(); else clearEndView(false);
+}
+/* stromy, ktoré by na dráhe kamery stáli pred víťazom, zmiznú pri strihu; za ním
+   les ostane. round = kamera obíde celý kruh, zmiznú všetky okolo mecha. */
+function clearEndView(round) {
   G.destructibles.forEach(function (d) {
     var dx = d.x - G.px, dz = d.z - G.pz;
     if (d.dead || d.type !== "tree" || Math.hypot(dx, dz) > 11 + 11 * G.mech.scale) return;
     var a = Math.atan2(-dx, -dz) - G.endCam.yaw, sweep = END_CAM_T * END_CAM_TURN;
     a = (a + 0.5 + 4 * Math.PI) % (2 * Math.PI) - 0.5;
-    if (a < sweep + 0.5) { uproot(d); d.mesh.setEnabled(false); }
+    if (round || a < sweep + 0.5) { uproot(d); d.mesh.setEnabled(false); }
   });
 }
 function updateEndCam(dt) {
   var c = G.endCam;
   c.t += dt; c.yaw += dt * END_CAM_TURN;
-  if (c.t > END_CAM_T) showEnd();
+  if (c.t > END_CAM_T && !c.stay) showEnd();
   if (!c.dead) return updatePlayer(dt); /* víťaz ešte dokráča a zastane */
   updateFall(playerRef, dt);
   emitterRates(playerRef, "torso", 0);
@@ -1625,9 +1628,19 @@ function startWreck() {
 }
 function showEnd() {
   var end = document.getElementById("endOverlay");
-  if (!end.classList.contains("hidden")) return;
-  end.classList.remove("hidden");
+  if (!end.classList.contains("hidden") && !end.classList.contains("mini")) return;
+  end.classList.remove("hidden", "mini");
   if (document.pointerLockElement) document.exitPointerLock();
+}
+/* Zbalí tabuľku a nechá krúžiť záverečnú kameru, kým hráč neklikne alebo
+   nestlačí kláves (skipEndCam). Po prehratom meste či konvoji kamera ešte
+   nebežala, spustí sa až tu. */
+function hideEnd() {
+  if (!G || !G.over) return;
+  if (!G.endCam) startEndCam(false);
+  if (!G.endCam.dead) clearEndView(true);
+  G.endCam.stay = true; G.endCam.t = END_CAM_T;
+  document.getElementById("endOverlay").classList.add("mini");
 }
 /* ako misia dopadla: nadpis na konci aj v histórii v hangári */
 function endTitle(won, why, mission) {
@@ -1653,6 +1666,7 @@ function gameOver(won) {
   if (fines) payParts.push(T.combat_pokuty + signedMoney(-fines));
   document.getElementById("endTitle").textContent = endTitle(won, G.loseReason, G.mission.id);
   document.getElementById("endTitle").style.color = won ? "var(--amber)" : "var(--red)";
+  document.getElementById("endBarTitle").textContent = document.getElementById("endTitle").textContent;
   document.getElementById("endStats").innerHTML =
     (won && G.mission.id === "convoy"
         ? T.combat_konvoj_je_v_mestecku + G.convoyAlive + T.combat_4_vozidiel_dovezenych +
