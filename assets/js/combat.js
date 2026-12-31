@@ -1598,6 +1598,7 @@ function gameOver(won) {
   var secs = Math.round(G.elapsed); /* herný čas: pauza sa nepočíta */
   var payParts = [], fines = G.fines + G.carFines;
   if (G.contract) payParts.push(T.combat_zmluva + money(G.contract));
+  if (G.mkCut) payParts.push("Mk " + ["", "II", "III"][G.topMk] + " " + signedMoney(-G.mkCut));
   if (fines) payParts.push(T.combat_pokuty + signedMoney(-fines));
   document.getElementById("endTitle").textContent = endTitle(won, G.loseReason, G.mission.id);
   document.getElementById("endTitle").style.color = won ? "var(--amber)" : "var(--red)";

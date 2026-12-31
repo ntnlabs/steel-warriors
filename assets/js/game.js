@@ -134,6 +134,7 @@ function startGameInner() {
   };
   G.loadout = loadout.slice(0, mechDef.slots);
   G.upg = upgrades.slice(0, mechDef.slots);
+  G.topMk = Math.max.apply(null, G.upg.map(function (lvl, i) { return G.loadout[i] ? lvl : 0; })); /* zníži odmenu (MK_CUT); vylepšenie z krabice sa neráta */
   G.groups = groups.slice(0, mechDef.slots);
   G.loadout.forEach(function (w, i) { G.cds[i] = 0; G.wInt[i] = 100; G.hot[i] = false; G.ammo[i] = rocketSalvosFor(mechDef.tons, w); });
   G.selW = Math.max(0, G.loadout.findIndex(function (w) { return !!w; }));

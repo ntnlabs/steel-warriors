@@ -8,19 +8,23 @@
 /* ---------- PENIAZE ----------
    Zárobok z misie = kredit za každý bod + zmluvná odmena (pay v MISSIONS,
    pri dueli v DIFFS), ak je misia splnená, − pokuta za autá. Kto narobil
-   viac škody než osohu, dopláca, na účte však nejde pod nulu. Vylepšenie patrí konkrétnej
+   viac škody než osohu, dopláca, na účte však nejde pod nulu. Lepšie zbrane
+   uberú z odmeny MK_CUT; pokuty sa platia celé. Vylepšenie patrí konkrétnej
    zbrani na konkrétnom mounte a dá sa predať za plnú cenu. */
 var MK_PRICE = { /* [Mk II, Mk III] */
   mg: [600, 1200], laser: [800, 1600], srm: [1000, 2000],
   lrm: [1200, 2400], ac10: [1400, 2800], ppc: [1600, 3200]
 };
+var MK_CUT = [0, 0.05, 0.1]; /* podľa najlepšej zbrane, s ktorou hráč vyrazil: Mk I, II, III */
 function money(n) { return String(n).replace(/\B(?=(\d{3})+$)/g, T.thousand) + " CR"; }
 function signedMoney(n) { return (n < 0 ? "−" : "+") + money(Math.abs(n)); }
 function missionPay(mi) { return mi.duel ? DIFFS[duelDiff].pay : mi.pay || 0; }
 function payDriver(won) {
   G.contract = won ? missionPay(G.mission) : 0;
-  G.pay = G.score + G.contract - G.carFines;
-  if (G.mission.duel && DIFFS[duelDiff].dummy) G.pay = G.fines = G.carFines = 0; /* cvičný cieľ neplatí */
+  var fines = G.fines + G.carFines, earned = G.score + G.fines + G.contract;
+  G.mkCut = Math.round(Math.max(0, earned) * MK_CUT[G.topMk]);
+  G.pay = earned - G.mkCut - fines;
+  if (G.mission.duel && DIFFS[duelDiff].dummy) G.pay = G.mkCut = G.fines = G.carFines = 0; /* cvičný cieľ neplatí */
   DRIVER.credits = Math.max(0, DRIVER.credits + G.pay);
 }
 /* Zmena levelu zbrane o +1 / −1; false = hráč na to nemá. */

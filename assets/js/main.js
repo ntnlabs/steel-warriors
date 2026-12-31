@@ -77,6 +77,7 @@ function frame() {
   }
   if (gameOn()) { updateHUD(time, inWater); checkQuality(rawMs); }
   updateRainSound();
+  updateSiren();
   scene.render();
   if (meter) meter(rawMs, performance.now() - now);
 }

@@ -28,7 +28,7 @@ var SOUND_FILES = {
   servoLoop: [1, 0.85], idleLoop: [1, 1.1], turboLoop: [1, 0.22], clunk: [2, 1.4], creakShort: [3, 0.8], creak: [2, 0.85],
   explosion: [3, 1.36], slam: [2, 1.3], mechDown: [3, 1.1], clang: [3, 1.7], crunch: [3, 1.5],
   treeFall: [3, 0.75], houseFall: [2, 1], carCrush: [3, 0.9], splash: [2, 1.3],
-  thunder: [2, 2.1], reactorStart: [1, 0.35], sonar: [1, 1], rainLoop: [1, 1], steamLoop: [1, 1], fanLoop: [1, 1]
+  thunder: [2, 2.1], reactorStart: [1, 0.35], sonar: [1, 1], rainLoop: [1, 1], steamLoop: [1, 1], fanLoop: [1, 1], alarm: [1, 0.5]
 };
 function loadSounds() {
   SND = {};
@@ -53,22 +53,28 @@ function syncSndBtn() {
     : T.audio_zvuk_este_nebezi + (sndErr ? " (" + sndErr + ")" : "") +
       T.audio_klikni_rozbehne_sa_a_zapipa_na_test;
 }
-/* HUDBA: na úvodnej obrazovke a v misii hrá loading.mp3 (v misii tichšie,
-   pod zvukmi boja), v hangári hangar.mp3. loop je presná dĺžka slučky v sekundách; mp3 má na oboch
+/* HUDBA: na úvodnej obrazovke hrá loading.mp3, v hangári hangar.mp3,
+   v misii skladba z MISSIONS (music, inak patrol), tichšie, pod zvukmi boja.
+   loop je presná dĺžka slučky v sekundách; mp3 má na oboch
    koncoch pol sekundy navyše (koniec slučky pred začiatkom a začiatok za
-   koncom), aby na spoji nebola medzera. rise = ako rýchlo skladba nabehne. */
+   koncom), aby na spoji nebola medzera. rise = ako rýchlo skladba nabehne.
+   level = hlasitosť skladby v misii. Rozbalená má okolo 60 MB, preto sa
+   po misii zahodí a nabudúce sa vezme z pamäte prehliadača. */
 var MUSIC = {
   loading: { loop: 50, rise: 0.1, data: loadFile("assets/music/loading.mp3" + MODEL_VER) },
-  hangar: { loop: 3275851 / 48000, rise: 0.7 }
+  hangar: { loop: 3275851 / 48000, rise: 0.7 },
+  patrol: { loop: 7759811 / 48000, rise: 1.5, level: 0.23 },
+  combat: { loop: 7295982 / 48000, rise: 1.5, level: 0.23 },
+  dubai: { loop: 7603200 / 48000, rise: 1.5, level: 0.23 }
 };
-var MUSIC_GAIN = 0.12, MISSION_GAIN = 0.08, musicOn = true, music = { now: null, src: null, g: null };
+var MUSIC_GAIN = 0.12, musicOn = true, music = { now: null, src: null, g: null };
 MUSIC.loading.data.catch(function () {}); /* chybu ohlási syncMusic */
 function syncMusic() {
   var on = musicOn && !sndMuted, fight = document.getElementById("menu").classList.contains("hidden");
   document.querySelectorAll(".musicBtn").forEach(function (b) {
     b.classList.toggle("rtx-on", on); b.setAttribute("aria-pressed", on);
   });
-  var name = !on || document.hidden ? null : loading.over && !fight ? "hangar" : "loading";
+  var name = !on || document.hidden ? null : fight ? MISSIONS[selMission].music || "patrol" : loading.over ? "hangar" : "loading";
   if (!AC || AC.state !== "running" || name === music.now) return;
   var m = MUSIC[name];
   if (m && !m.buf) { /* predošlá skladba hrá, kým sa táto nestiahne */
@@ -77,7 +83,7 @@ function syncMusic() {
     (m.data || fetch("assets/music/" + name + ".mp3" + MODEL_VER).then(function (r) { if (!r.ok) throw new Error(r.status); return r; }))
       .then(function (r) { return r.arrayBuffer(); })
       .then(function (data) { return AC.decodeAudioData(data); })
-      .then(function (buf) { m.buf = buf; syncMusic(); })
+      .then(function (buf) { m.wait = false; m.buf = buf; syncMusic(); })
       .catch(function (e) { m.wait = false; sndErr = T.audio_zvuk_3 + name + ".mp3: " + (e && e.message || e); });
     return;
   }
@@ -88,10 +94,11 @@ function syncMusic() {
     music.src.stop(t + 2.5); music.src = null;
   }
   music.now = name;
+  Object.keys(MUSIC).forEach(function (k) { if (k !== name && MUSIC[k].level) MUSIC[k].buf = null; });
   if (!m) return;
   var src = music.src = AC.createBufferSource();
   src.buffer = m.buf; src.loop = true; src.loopStart = 0.25; src.loopEnd = 0.25 + m.loop;
-  music.g = AC.createGain(); music.g.gain.value = 0; music.g.gain.setTargetAtTime(fight ? MISSION_GAIN : MUSIC_GAIN, t, fight ? 1.5 : m.rise);
+  music.g = AC.createGain(); music.g.gain.value = 0; music.g.gain.setTargetAtTime(m.level || MUSIC_GAIN, t, m.rise);
   src.connect(music.g); music.g.connect(masterGain);
   src.start(0, 0.5);
 }
@@ -1035,23 +1042,32 @@ function sndReactorStart(pos) {
   playBuf(pick(SND.reactorStart), { gain: pos ? 0.05 + sp.gain : 0.8, pan: sp.pan, dark: sp.dark, wet: pos ? sp.wet : 0.05 });
   playBuf(pick(SND.clunk), { gain: pos ? 0.5 * sp.gain + 0.05 : 0.35, pan: sp.pan, dark: Math.min(sp.dark, 5000), wet: 0.08, at: 1.5 });
 }
-/* poplachová siréna: jedno zavytie z miesta pos, s ozvenou medzi domami */
-function sndSiren(pos) {
-  if (!audio()) return;
-  var sp = spatial(pos), t = AC.currentTime, f = AC.createBiquadFilter(), g = AC.createGain(), pan = AC.createStereoPanner(), wet = AC.createGain();
-  f.type = "lowpass"; f.frequency.value = Math.min(1500, sp.dark); f.Q.value = 1.5;
-  pan.pan.value = sp.pan; wet.gain.value = 0.7;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.02 + 0.06 * sp.gain, t + 0.5);
-  g.gain.setValueAtTime(0.02 + 0.06 * sp.gain, t + 2); g.gain.linearRampToValueAtTime(0, t + 3.1);
-  [-9, 9].forEach(function (cents) {
-    var o = AC.createOscillator();
-    o.type = "sawtooth"; o.detune.value = cents; o.frequency.setValueAtTime(190, t);
-    o.frequency.exponentialRampToValueAtTime(430, t + 1.1); o.frequency.setValueAtTime(430, t + 1.9);
-    o.frequency.exponentialRampToValueAtTime(200, t + 3.1);
-    o.connect(f); o.start(t); o.stop(t + 3.2);
-  });
-  f.connect(g); g.connect(pan); pan.connect(sfxBus);
-  if (verbIn) { pan.connect(wet); wet.connect(verbIn); }
+/* Poplach v Dubaji: slučka z miesta krádeže, kým G.special.siren > 0.
+   Reproduktory má po celom meste, preto ju za domami ani v diaľke celkom
+   nestratíš; ozvenu medzi domami dá reverb. */
+var sirenNodes = null;
+function updateSiren() {
+  if (!AC || !SND.alarm) return;
+  var sp = G && G.running && !G.over && G.special, on = !!sp && sp.siren > 0, t = AC.currentTime, n = sirenNodes;
+  if (!on) {
+    if (n) { n.g.gain.cancelScheduledValues(t); n.g.gain.setTargetAtTime(0, t, 0.03); n.src.stop(t + 0.3); sirenNodes = null; }
+    return;
+  }
+  if (!n) {
+    n = sirenNodes = { src: AC.createBufferSource(), f: AC.createBiquadFilter(), g: AC.createGain(), pan: AC.createStereoPanner(), at: 0 };
+    var wet = AC.createGain(); wet.gain.value = 0.7;
+    n.src.buffer = SND.alarm[0]; n.src.loop = true;
+    n.f.type = "lowpass"; n.f.Q.value = 0.4; n.g.gain.value = 0;
+    n.src.connect(n.f); n.f.connect(n.g); n.g.connect(n.pan); n.pan.connect(sfxBus);
+    n.pan.connect(wet); wet.connect(verbIn);
+    n.src.start();
+  }
+  if (t < n.at) return;
+  var s = spatial(sp.sirenAt), soft = n.at ? 0.2 : 0.02;
+  n.at = t + 0.1;
+  n.g.gain.setTargetAtTime(G.paused ? 0 : SND.alarm[0].level * (0.25 + 0.75 * s.gain), t, soft);
+  n.f.frequency.setTargetAtTime(Math.max(2200, s.dark), t, soft);
+  n.pan.pan.setTargetAtTime(s.pan * 0.8, t, soft);
 }
 function sndRamImpact(point, power, playerInvolved) {
   if (!audio() || !point) return;

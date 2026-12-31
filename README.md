@@ -82,7 +82,7 @@ assets/
                             bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.webp
   models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.webp
   sounds/                   zvuky <názov>_<variant>.flac ; zoznam a hlasitosti sú v js/audio.js
-  music/                    hudba: loading na úvodnú obrazovku a do misií, hangar do hangára (slučky s presahom, dĺžky sú v js/audio.js)
+  music/                    hudba: loading na úvodnú obrazovku, hangar do hangára, patrol, combat a dubai do misií (slučky s presahom, dĺžky sú v js/audio.js, skladbu misie určuje music v js/data.js)
   models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.webp
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód s vlastnými licenciami)
   img/                      obrázky (loading = úvodná obrazovka, nahlad = náhľad odkazu pri zdieľaní)
@@ -156,7 +156,8 @@ V testovacej verzii počasie vydrží len 1 až 3 minúty (v ostrej 3 až 7) a f
 
 Misia vynesie kredit za každý bod a pri splnení aj zmluvnú odmenu: `pay`
 pri misiách a obtiažnostiach duelu v `js/data.js`. Civilná budova stojí
-50 kreditov (`fine` v `js/data.js`), auto `CAR_FINE` v `js/cars.js`. Ceny vylepšení sú
+50 kreditov (`fine` v `js/data.js`), auto `CAR_FINE` v `js/cars.js`.
+Lepšie zbrane odmenu znižujú (`MK_CUT` v `js/profile.js`). Ceny vylepšení sú
 v `MK_PRICE` v `js/profile.js`.
 
 Profil, história misií, štatistiky pilotov a výzbroj mechov sú v `localStorage`
@@ -196,9 +197,8 @@ fragmenty, medzi ktoré kód vkladá čísla a mená.
   priestorovo (vzdialenosť, panoráma, kryt tlmí zvuk).
 - Grafika je procedurálna: pancierové textúry, decaly aj terén sa
   generujú kódom v `assets/js/graphics.js` a `assets/js/world.js`.
-- Profil pilota a štatistiky pilotov zatiaľ žijú len v relácii
-  stránky (jeden dátový objekt, pripravený na neskoršie uloženie
-  na server).
+- Profil pilota a štatistiky pilotov sú jeden dátový objekt,
+  pripravený na neskoršie uloženie na server.
 
 ## Licencia
 
@@ -214,6 +214,7 @@ v `assets/vendor/`, ten má vlastné licencie:
 Pri výmene verzie vymeň aj licenčné súbory.
 
 Zvuky v `assets/sounds/` vznikli z textových opisov generátorom OpenAI,
-hudba v `assets/music/` sú skladby „SL Night Shift“ a „SL Going Up“; všetko aj
+hudba v `assets/music/` sú skladby „SL Night Shift“, „SL Going Up“ a tri
+skladby do misií; všetko aj
 s obrázkami `loading.webp` a `nahlad.jpg` v `assets/img/` pripravila Adriana (ChatGPT). Platí pre ne CC BY-SA 4.0 v rozsahu práv, ktoré k výstupu umelej
 inteligencie vznikajú.
