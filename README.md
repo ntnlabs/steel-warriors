@@ -82,7 +82,7 @@ assets/
   music/                    hudba k úvodnej obrazovke a do hangára (slučky s presahom, dĺžky sú v js/audio.js)
   models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.webp
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód s vlastnými licenciami)
-  img/                      obrázky (loading = úvodná obrazovka)
+  img/                      obrázky (loading = úvodná obrazovka, nahlad = náhľad odkazu pri zdieľaní)
 ```
 
 Skripty sú klasické (globálny rozsah, žiadne moduly ani build krok)
@@ -133,6 +133,9 @@ pred vydaním netreba nič prepínať:
   je NTN a fungujú parametre nižšie.
 - **Každá iná adresa** je ostrá verzia: beta pre pilota GUEST, mechy, ktoré si
   hráč musí získať, sú zamknuté a parametre v adrese nerobia nič.
+
+Náhľad odkazu pri zdieľaní má v `index.html` (značky `og:`) napevno adresu
+`https://ntnlabs.github.io/steel-warriors/`; pri inej adrese ju treba zmeniť tam.
 
 Ostrú verziu si doma pozrieš cez `http://127.0.0.1:8000/` namiesto `localhost`.
 
@@ -188,5 +191,5 @@ Pri výmene verzie vymeň aj licenčné súbory.
 
 Zvuky v `assets/sounds/` vznikli z textových opisov generátorom OpenAI,
 hudba v `assets/music/` sú skladby „SL Night Shift“ a „SL Going Up“; všetko aj
-s obrázkom `assets/img/loading.webp` pripravila Adriana (ChatGPT). Platí pre ne CC BY-SA 4.0 v rozsahu práv, ktoré k výstupu umelej
+s obrázkami `loading.webp` a `nahlad.jpg` v `assets/img/` pripravila Adriana (ChatGPT). Platí pre ne CC BY-SA 4.0 v rozsahu práv, ktoré k výstupu umelej
 inteligencie vznikajú.
