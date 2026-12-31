@@ -112,7 +112,9 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
 /* ---------- kamery: za mechom / v kokpite / taktický ---------- */
 var bloomOn = true;
 function applyBloom() {
-  try { if (typeof pipe !== "undefined" && pipe) pipe.bloomEnabled = bloomOn; } catch (e) {}
+  /* Babylon pri tom celý obrazový reťazec postaví znova; materiálov mapy sa
+     to netýka, bez quietMats by ich však všetky prerátal a hra zamrzla */
+  try { if (typeof pipe !== "undefined" && pipe) quietMats(function () { pipe.bloomEnabled = bloomOn; }); } catch (e) {}
   try { glow.isEnabled = bloomOn; } catch (e) {}
   var b = document.getElementById("rtxBtn");
   b.textContent = bloomOn ? T.playerview_bloom_on : T.playerview_bloom_off;

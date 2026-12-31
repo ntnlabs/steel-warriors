@@ -979,7 +979,19 @@ function matsFor(def) {
    dispose() predvolene ničí aj particleTexture, takže zdieľaný
    sparkTex by umrel po prvom výbuchu — volať dispose(false). */
 var cloneMatSeq = 0;
+/* Babylon po každej zmene vlastnosti materiálu obehne všetky objekty mapy
+   (v lese vyše tri tisíc), či ho nenosia. Pri novom materiáli a pri zmene,
+   po ktorej je všetko ako predtým, je to zbytočné a hra na tom viditeľne
+   zasekne; vo vnútri quietMats sa preto neobieha nič. */
+function quietMats(change) {
+  var proto = B.Material.prototype, mark = proto._markAllSubMeshesAsDirty;
+  proto._markAllSubMeshesAsDirty = function () {};
+  try { return change(); } finally { proto._markAllSubMeshesAsDirty = mark; }
+}
 function cloneMatShared(mat, name) {
+  return quietMats(function () { return copyMat(mat, name); });
+}
+function copyMat(mat, name) {
   /* textúry sa na chvíľu klonovania odpoja: clone() by inak z každej
      vyrobil prázdnu kópiu, ktorú už nikto nepoužije ani nezničí */
   var keys = ["albedoTexture", "bumpTexture", "metallicRoughnessTexture", "metallicTexture", "emissiveTexture",

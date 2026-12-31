@@ -239,22 +239,40 @@ function outlineOf(parts) {
   out.layerMask = 0; out.isPickable = false; out.setEnabled(false);
   return parts.outline = out;
 }
+/* Kópia dielu so spoločnou geometriou. mesh.clone() by prenášal stovky
+   vlastností po jednej, a mech má dielov vyše sto: príchod nepriateľa by
+   bolo vidno ako trhnutie. */
+function copyPart(from, name, parent) {
+  var m = new B.Mesh(name, scene);
+  from.geometry.applyToMesh(m);
+  m.layerMask = from.layerMask;
+  m.parent = parent;
+  return m;
+}
+/* Čo sa inak chystá až pri prvom mechovi svojho typu, sa pripraví vopred. */
+function warmMechs() {
+  MECHS.forEach(matsFor);
+  [mechModels, weaponModels].forEach(function (all) {
+    Object.keys(all).forEach(function (id) {
+      var parts = all[id].parts;
+      (Array.isArray(parts) ? [parts] : Object.keys(parts).map(function (k) { return parts[k]; })).forEach(outlineOf);
+    });
+  });
+}
 /* Zavesí kópie dielov na uzol mecha. Volá sa s nastaveným BUILD_CTX,
    vráti zavesené kópie. */
 function hangModelParts(parts, parent, mats, base) {
   var whole = outlineOf(parts);
   if (whole) {
-    whole = whole.clone("outline", parent, true);
-    whole.metadata = null; whole.isOutline = true;
-    whole.setEnabled(true);
+    whole = copyPart(whole, "outline", parent);
+    whole.material = outlineOf(parts).material;
+    whole.isOutline = true; whole.isPickable = false;
     reg(whole, true, false, false);
   }
   return parts.map(function (p) {
     var flat = !!MODEL_FLAT[p.num];
-    var m = p.mesh.clone(p.mesh.name, parent, true);
-    m.metadata = null;
+    var m = copyPart(p.mesh, p.mesh.name, parent);
     m.material = modelPartMat(p, mats, base);
-    m.setEnabled(true);
     m.isPickable = !flat;
     m.outlined = !!p.dull;
     reg(m, !flat && !p.dull, true, false);

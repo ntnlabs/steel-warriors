@@ -1000,9 +1000,12 @@ function addCrater(x, z, r) {
     }
   });
   /* disk až po deformácii, nech kopíruje už preliačený terén */
-  var cm = new B.StandardMaterial("craterMat", scene);
-  cm.diffuseColor = B.Color3.FromHexString("#241c14"); cm.alpha = 0.88;
-  cm.disableLighting = true; cm._own = true;
+  var cm = quietMats(function () {
+    var m = new B.StandardMaterial("craterMat", scene);
+    m.diffuseColor = B.Color3.FromHexString("#241c14"); m.alpha = 0.88;
+    m.disableLighting = true; m._own = true;
+    return m;
+  });
   var c = makeGroundDisc(x, z, r, cm, 0.5);
   G.craters.push(c);
 }

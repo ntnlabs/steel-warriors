@@ -11,15 +11,24 @@ var pendingBooms = [];  /* reťazové výbuchy sudov s oneskorením */
 var pendingWeaponBooms = []; /* zbrane na zničenej časti vybuchujú postupne */
 var debrisBodies = [];  /* fyzikálne trosky s TTL */
 
-/* vlastný materiál ohnivej gule či tlakovej vlny. Nikto ho ešte nenosí, tak
-   nech pri nastavovaní neobieha všetky objekty mapy (v lese ich je päťtisíc). */
-function boomMat(name, col, alpha) {
+/* vlastný materiál ohnivej gule či tlakovej vlny */
+function boomMat(name, col, alpha) { return quietMats(function () {
   var m = new B.StandardMaterial(name, scene);
-  m._markAllSubMeshesAsDirty = function () {};
   m.emissiveColor = col; m.diffuseColor = new B.Color3(0, 0, 0);
   m.alpha = alpha; m.disableLighting = true; m.backFaceCulling = false; m._own = true;
-  delete m._markAllSubMeshesAsDirty;
   return m;
+}); }
+/* Úlomky výbuchov majú vlastné shadery. Od každého druhu je na mape od začiatku
+   jeden skrytý, nech sa preložia pri načítaní misie, nie pri prvom výbuchu. */
+function warmDebris() {
+  var seat = node(worldRoot, "warmDebris", 0, 0, 0), bits = [B.MeshBuilder.CreateBox("wpnShard", { size: 0.1 }, scene)];
+  bits[0].material = MECH.gunmetal;
+  if (propModelsReady) {
+    bits.push(propChunk("crate", 0.1, 0.1, 0.1));
+    hangProp("shard_01", seat, BOOMS.barrelBoom.dye).forEach(function (m) { shadows.addShadowCaster(m); });
+  }
+  bits.forEach(function (m) { m.parent = seat; reg(m, true, true, false); });
+  seat.setEnabled(false);
 }
 function addEffect(mesh, kind, life, vel, spin) {
   effects.push({ mesh: mesh, kind: kind, ttl: life, life: life, vel: vel || null, spin: spin || null });
@@ -467,9 +476,12 @@ function explode(prop, by) {
   sw.position.copyFrom(pos); sw.position.y = Math.max(0.5, pos.y);
   sw.material = boomMat("shockMat", new B.Color3(1, 0.72, 0.42), 0.34); sw.isPickable = false;
   addEffect(sw, "shock", 0.3 + 0.2 * big);
-  var scorchMat = new B.StandardMaterial("scorchMat", scene);
-  scorchMat.diffuseColor = new B.Color3(0.05, 0.04, 0.03); scorchMat.alpha = 0.5;
-  scorchMat.disableLighting = true; scorchMat._own = true;
+  var scorchMat = quietMats(function () {
+    var m = new B.StandardMaterial("scorchMat", scene);
+    m.diffuseColor = new B.Color3(0.05, 0.04, 0.03); m.alpha = 0.5;
+    m.disableLighting = true; m._own = true;
+    return m;
+  });
   var scorch = makeGroundDisc(pos.x, pos.z, 2.7 * big, scorchMat);
   scorch.isPickable = false;
   addEffect(scorch, "scorch", 26);

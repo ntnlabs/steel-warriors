@@ -31,9 +31,10 @@ function holdStart(now) {
   if (!G.loadT) {
     G.loadT = now;
     if (qualityStep < 0) { qualityStep = 0; applyBloom(); }
+    warmDebris();
     document.getElementById("loadOverlay").classList.remove("hidden");
   }
-  if (!scene.isReady() && now - G.loadT < 8000) return;
+  if (!(warmTreeShadows() && scene.isReady()) && now - G.loadT < 8000) return;
   G.loading = false; qualityWait = 15; qualityMs = [];
   document.getElementById("loadOverlay").classList.add("hidden");
 }
@@ -176,7 +177,7 @@ renderHangar();
     new Promise(function (done) { setTimeout(done, 20000); })]);
   function ready(ok) {
     physicsReady = ok;
-    models.then(function () {
+    models.then(warmMechs).then(function () {
       if (btn) { btn.disabled = false; btn.innerHTML = T.launch_ready; }
     });
   }

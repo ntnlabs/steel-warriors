@@ -51,6 +51,19 @@ function forestEmpty(kinds) {
   Object.keys(forest.batches).forEach(function (id) { if (kinds.indexOf(forest.batches[id].kind) >= 0) forest.batches[id].n = 0; });
 }
 
+/* Tieň vzdialených a vyvrátených stromov má vlastné programy; bez tohto by
+   sa prekladali až pri prvom strome a hra by trhla. Vráti, či sú hotové. */
+function warmTreeShadows() {
+  return Object.keys(treeShapes).map(function (key) {
+    return [0, 1].map(function (many) { /* po jednom a v dávke */
+      var m = treeShapes[key];
+      m.forcedInstanceCount = many;
+      var ok = shadows.isReady(m.subMeshes[0], true, false);
+      m.forcedInstanceCount = 0;
+      return ok;
+    }).every(Boolean);
+  }).every(Boolean);
+}
 /* strom z modelu sa prihlási do lesa; volá sa, keď už má mriežky na mieste */
 function plantInForest(d) {
   var kids = d.mesh.getChildMeshes(), m = kids[0].getWorldMatrix().m;
