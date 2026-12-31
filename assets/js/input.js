@@ -180,7 +180,7 @@ addEventListener("blur",function(){ resetMouseLast();
 document.addEventListener("visibilitychange",function(){ if(document.hidden)resetMouseLast(); });
 addEventListener("wheel",function(e){ if(!G||!G.running||G.paused||G.over||IS_MOBILE)return;
   /* počas držaného zoomu koliesko mení priblíženie, inak ako doteraz sklon */
-  if(zoomHeld()){ zoomMag=clamp(zoomMag*(e.deltaY<0?1.25:0.8),1.6,5); return; }
+  if(zoomHeld()){ zoomMag=clamp(zoomMag*(e.deltaY<0?1.25:0.8),1.6,zoomMax()); return; }
   if(G.power==="off")G.camOrbitPitch=clamp(G.camOrbitPitch+(e.deltaY<0?.07:-.07),-0.9,0.9); else G.pitch=clamp(G.pitch+(e.deltaY<0?.07:-.07),PITCH_MIN,PITCH_MAX); },{passive:true});
 addEventListener("contextmenu",function(e){ if(G&&G.running)e.preventDefault(); }); // pravý klik = paľba SK2, nie kontextové menu
 

@@ -132,13 +132,14 @@ function toggleBloom() {
 }
 /* ZOOM — len kým držíš: klávesa Z, stredné tlačidlo kolieska myši
    alebo tlačidlo 🔍 ZOOM (mobil). Pustenie = plynulý návrat, žiadny
-   toggle. Točenie kolieska POČAS zoomu mení priblíženie (1,6×–5×,
-   pamätá sa v relácii); mimo zoomu koliesko ďalej mieri hore/dole
+   toggle. Točenie kolieska POČAS zoomu mení priblíženie (od 1,6×
+   po ZOOM_BASE, s optikou z marketu po 4×); mimo zoomu koliesko ďalej mieri hore/dole
    ako doteraz. Z je voľná, koliesko bolo použité na sklon — preto
    zoom drží jeho stlačenie, nie točenie. Optika funguje v každom
    pohľade aj pri vypnutom mechu (rozhliadanie zo zálohy), senzor
    ani identifikáciu nemení — vidíš ďalej očami, nie radarom. */
-var zoomMag = 2.6;  /* zvolené priblíženie */
+var zoomMag = ZOOM_BASE; /* zvolené priblíženie; misia začína najväčším */
+function zoomMax() { return inGear("optics", ZOOM_BASE); }
 var zoomCur = 1;    /* aktuálne (plynulé) priblíženie, 1 = bez zoomu */
 var zoomSrc = { key: false, wheel: false, btn: false };
 function zoomHeld() { return zoomSrc.key || zoomSrc.wheel || zoomSrc.btn; }

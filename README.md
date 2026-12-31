@@ -34,6 +34,7 @@ assets/
   js/engine.js              Babylon engine, scéna, svetlá, post-processing
   js/loading.js             sťahovanie modelov a úvodná obrazovka s pásikom
   js/data.js                mapy, misie, senzorové pravidlá, profil pilota
+  js/gear.js                market: výbava mechov za kredity, ceny a účinky
   js/hangar.js              hangár (výber mecha / výzbroje / misie, DUEL)
   js/mech-models.js         hotové 3D modely mechov a zbraní (glTF) — načítanie a zavesenie na kĺby
   js/tree-models.js         hotové 3D modely stromov a kríkov (glTF)
@@ -86,6 +87,7 @@ assets/
   models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.webp
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód s vlastnými licenciami)
   img/                      obrázky (loading = úvodná obrazovka, nahlad = náhľad odkazu pri zdieľaní)
+  img/missions/             obrázky na dlaždiciach misií, <id misie>.webp 480 × 270, odfotené z hry
 ```
 
 Skripty sú klasické (globálny rozsah, žiadne moduly ani build krok)
@@ -157,7 +159,8 @@ V testovacej verzii počasie vydrží len 1 až 3 minúty (v ostrej 3 až 7) a f
 Misia vynesie kredit za každý bod a pri splnení aj zmluvnú odmenu: `pay`
 pri misiách a obtiažnostiach duelu v `js/data.js`. Civilná budova stojí
 50 kreditov (`fine` v `js/data.js`), auto `CAR_FINE` v `js/cars.js`.
-Lepšie zbrane odmenu znižujú (`MK_CUT` v `js/profile.js`). Ceny vylepšení sú
+Lepšie zbrane odmenu znižujú (`MK_CUT` v `js/profile.js`). Výbava z marketu
+(`GEAR` v `js/gear.js`) nie. Ceny vylepšení sú
 v `MK_PRICE` v `js/profile.js`.
 
 Profil, história misií, štatistiky pilotov a výzbroj mechov sú v `localStorage`

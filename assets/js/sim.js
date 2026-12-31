@@ -508,7 +508,7 @@ function updatePlayer(dt) {
       || Math.abs(G.joy.x) > 0.35)) G.centerLegsAmt = 0;
   if (G.centerLegsAmt && !powered) G.centerLegsAmt = 0; /* vypnutý mech nohami nehýbe */
   if (G.centerLegsAmt && powered) {
-    var lStep = mechDef.turn * 0.85 * 1.6 * dt
+    var lStep = inGear("legs", mechDef.turn) * 0.85 * 1.6 * dt
       * (1 - G.legWear * 0.25) * (1 - 0.3 * G.crouchAmt);
     var dLeg = clamp(G.centerLegsAmt, -lStep, lStep);
     G.heading -= dLeg;
@@ -539,7 +539,7 @@ function updatePlayer(dt) {
   var shift = k["ShiftLeft"] || k["ShiftRight"], side = 0;
   /* Shift + A/D bez W/S = úkrok do strany; v behu sa mech ďalej zatáča */
   if (shift && !fwd) { side = -turn; turn = 0; }
-  G.heading -= turn * mechDef.turn * dt * 0.85 * (1 - G.legWear * 0.25)
+  G.heading -= turn * inGear("legs", mechDef.turn) * dt * 0.85 * (1 - G.legWear * 0.25)
     * (1 - 0.3 * G.crouchAmt);
   var run = shift && G.crouchAmt < 0.5 ? 1.5 : 1;
   var groundH = terrainH(G.px, G.pz);
@@ -547,7 +547,7 @@ function updatePlayer(dt) {
   G.inWater = inWater; mech.inWater = inWater;
   /* najviac bez Shiftu: náklad -10/+30 %, boost = bonusové krabice */
   var topSpeed = mechDef.speed * 0.25 * (1 + G.boost) * loadoutSpeedMul(G.loadout, mechDef,
-    G.loadout.map(function (w, i) { return G.wInt[i] > 0; }));
+    G.loadout.map(function (w, i) { return G.wInt[i] > 0; }), G.gearT);
   /* čupiaci mech kráča o polovicu pomalšie — cena za menšiu signatúru */
   var legPace = topSpeed * Math.max(0.38, 1 - G.legWear) * (1 - 0.5 * G.crouchAmt)
     * wreckSpeedMul(G.px, G.pz);
@@ -617,7 +617,7 @@ function updatePlayer(dt) {
      (ventilovanie 16/s zo 100 na 28, asi 4,5 s) vo vode skončí skôr. */
   var coolRate = G.overheated ? 16 : mechDef.heat * 0.5;
   if (G.power === "off") coolRate = Math.max(coolRate, 20);
-  coolRate *= wetCool(inWater);
+  coolRate = inGear("cooler", coolRate) * wetCool(inWater);
   G.heat = Math.max(0, G.heat - coolRate * dt);
   if (G.overheated && G.heat <= 28) {
     G.overheated = false;

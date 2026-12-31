@@ -181,7 +181,7 @@ audio(); /* kde prehliadač dovolí zvuk bez kliknutia, hudba hrá hneď; inde j
   function ready(ok) {
     physicsReady = ok;
     models.then(warmMechs).then(function () {
-      if (btn) { btn.disabled = false; btn.innerHTML = T.launch_ready; }
+      if (btn) { btn.disabled = false; syncLaunch(); }
       endLoading();
     });
   }

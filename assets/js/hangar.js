@@ -77,14 +77,14 @@ function renderMissionLog(){
     });
 }
 
-/* Na vylepšenie zbrane hráč nemá peniaze: tlačidlo na chvíľu sčervenie
+/* Na vylepšenie hráč nemá peniaze alebo by ho mech neuniesol: tlačidlo na chvíľu sčervenie
    a zabzučí. V testovacej verzii je vylepšenie zadarmo. */
-function denyUpgrade(b){
+function denyUpgrade(b,why){
   sndDenied();
   if(b.classList.contains("denied"))return;
   var was=b.innerHTML;
   b.style.width=b.offsetWidth+"px"; /* dlhší text nesmie rozhýbať panel */
-  b.classList.add("denied"); b.textContent=T.hangar_bez_penazi;
+  b.classList.add("denied"); b.textContent=why||T.hangar_bez_penazi;
   setTimeout(function(){ b.classList.remove("denied"); b.style.width=""; b.innerHTML=was; },1600);
 }
 
@@ -99,7 +99,7 @@ var hangarLoadouts={};
 function hangarState(mech){
   if(!hangarLoadouts[mech.id]){
     var lo=defaultLoadout(mech);
-    hangarLoadouts[mech.id]={loadout:lo,upgrades:lo.map(function(){return 0;}),mk:lo.map(function(){return {};}),
+    hangarLoadouts[mech.id]={gear:{},loadout:lo,upgrades:lo.map(function(){return 0;}),mk:lo.map(function(){return {};}),
       groups:lo.map(function(k){return (k==="lrm"||k==="srm")?1:0;})}; // predvolene priame zbrane SK1, rakety SK2
   }
   return hangarLoadouts[mech.id];
@@ -141,7 +141,7 @@ function renderHangar(){
  renderPilotStats();
  var g=document.getElementById("mechGrid"); g.innerHTML="";
  MECHS.forEach(function(m,i){
-   var _sm=loadoutSpeedMul(hangarState(m).loadout,m), _sp=Math.round((_sm-1)*100);
+   var on=hangarState(m).gear, _sm=loadoutSpeedMul(hangarState(m).loadout,m,null,gearWeight(m)), _sp=Math.round((_sm-1)*100);
    var locked=!mechUnlocked(m);
    var b=document.createElement("button"); b.className="card"+(i===selMech?" sel":"")+(locked?" locked":"");
    if(locked){
@@ -154,14 +154,14 @@ function renderHangar(){
    }else{
      b.innerHTML="<h3>"+m.name+" <span style='color:var(--muted);font-size:12px'>"+m.desig+"</span></h3><div class='cls'>"+m.cls+" · "+m.tons+" t</div>"
       +"<div class='mech-art'>"+mechArt(m)+"</div><p>"+m.desc+"</p>"
-      +stat(T.armor,m.armor/520*100,Math.round(m.armor),"")
+      +stat(T.armor,geared(on,"plates",m.armor)/520*100,Math.round(geared(on,"plates",m.armor)),"")
       +stat(T.hangar_rychlost,m.speed*_sm/43*100,Math.round(m.speed*_sm)+(_sp?" ("+(_sp>0?"+":"")+_sp+"%)":""),"amber")
-      +stat(T.hangar_chladenie,m.heat/20*100,m.heat,"cyan")
+      +stat(T.hangar_chladenie,geared(on,"cooler",m.heat)/20*100,String(Math.round(geared(on,"cooler",m.heat)*10)/10).replace(".",T.decimal),"cyan")
       +stat(T.hangar_mounty,m.slots/4*100,m.slots,"")
       +stat(T.hangar_nosnost,m.limits.weight/40*100,m.limits.weight+" t","")
       +stat(T.energy,m.limits.energy/40*100,m.limits.energy,"cyan")
       +stat(T.hangar_veza,m.twist/170*100,"±"+m.twist+"°","amber")
-      +stat(T.hangar_senzor,(m.sensor||176)/200*100,(m.sensor||176)+" m","cyan")
+      +stat(T.hangar_senzor,geared(on,"radar",m.sensor)/200*100,geared(on,"radar",m.sensor)+" m","cyan")
       +(m.profile?"<p class='profile'>"+m.profile+"</p>":"");
    }
    b.onclick=function(){
@@ -183,7 +183,7 @@ function renderHangar(){
      var mt=mech.mounts[s], w=loadout[s]?WEAPONS[loadout[s]]:null, up=upgrades[s];
      var row=document.createElement("div"); row.className="slot";
      /* zbraň, s ktorou by mech prekročil váhu mountu, svoju váhu alebo energiu, je v zozname sivá */
-     function fits(k){ var trial=loadout.slice(); trial[s]=k; return k===loadout[s]||validateLoadout(mech,trial).ok; }
+     function fits(k){ var trial=loadout.slice(); trial[s]=k; return k===loadout[s]||validateLoadout(mech,trial,gearWeight(mech)).ok; }
      var opts="<option value=''"+(!loadout[s]?" selected":"")+T.hangar_prazdny_mount
        +WKEYS.filter(function(k){return mountTakes(mt,k);}).map(function(k){var wk=WEAPONS[k], lvl=st.mk[s][k]||0;return "<option value='"+k+"'"+(k===loadout[s]?" selected":"")+(fits(k)?"":" disabled")+">"+wk.name+(lvl?T.hud_mk+MK[lvl]:"")+T.hangar_dmg+Math.round(wk.dmg*(1+lvl*.3))+(wk.count?" ×"+wk.count:"")+(rocketSalvosFor(mech.tons,k)!=null?" · "+rocketSalvosFor(mech.tons,k)+T.hangar_salv:"")+T.hangar_dosah+weaponRange(k,mt)+T.hangar_m_teplo+wk.heat+" · "+wk.weight+T.hangar_t_energia+wk.energy+"</option>";}).join("");
      row.innerHTML="<div class='lbl'>"+mt.label+"<small>"+(mt.only?T.hangar_len_rakety:"")+(mt.reach?T.hangar_dostrel+Math.round((mt.reach-1)*100)+T.percent+" · ":"")+T.hangar_mount_max+mt.maxWeight+T.hangar_t_klavesa+slotKey(mt)+"</small></div>"
@@ -202,7 +202,7 @@ function renderHangar(){
      lo.appendChild(row);
    })(s);
  }
- var lv=validateLoadout(mech,loadout);
+ var lv=validateLoadout(mech,loadout,gearWeight(mech));
  var lim=document.createElement("div"); lim.className="limits";
  function lrow(nm,val,limit,unit,tickPct,tickTitle){
    return "<div class='lrow"+(val>limit?" over":"")+"'><span class='lnm'>"+nm+"</span>"
@@ -214,7 +214,7 @@ function renderHangar(){
     ľahší náklad zrýchľuje, ťažší spomaľuje (loadoutSpeedMul) */
  var recW=Math.round(mech.limits.weight*0.75*100)/100;
  var recTxt=(""+recW).replace(".",T.decimal);
- var _lm=loadoutSpeedMul(loadout,mech), _lp=Math.round((_lm-1)*100);
+ var _lm=loadoutSpeedMul(loadout,mech,null,gearWeight(mech)), _lp=Math.round((_lm-1)*100);
  lim.innerHTML=lrow(T.hangar_vaha_zbrani,lv.weight,mech.limits.weight," t",75,T.hangar_odporucana_vaha+recTxt+T.hangar_t_rychlost_0)
    +lrow(T.energy,lv.energy,mech.limits.energy,"")
    +lrow(T.hangar_mounty,lv.count,mech.mounts.length,"")
@@ -225,30 +225,92 @@ function renderHangar(){
  var sc=document.getElementById("specialCount");
  if(sc)sc.textContent=T.hangar_specialne_misie+((DRIVER.won.blackbox?1:0)+(DRIVER.won.carnage?1:0))+" / 2"
 ;
- var mg=document.getElementById("missionGrid"); mg.innerHTML="";
- MISSIONS.forEach(function(mi,i){
-   var b=document.createElement("button"); b.className="card"+(i===selMission?" sel":"")+(mi.special?" special":"");
-   var rec=DRIVER.byMission[mi.id]||0;
-   var mp=mi.id==="duel"?MAPS[duelMap]:MAPS[mi.id], pay=missionPay(mi);
-   b.innerHTML=(mi.special?T.hangar_special:"")
-     +"<h3>"+mi.icon+" "+mi.name+"</h3><p>"+mi.desc+"</p>"
-     +(mp?"<p class='record'"+(mi.id==="duel"?" id='duelCardMap'":"")+">"+T.hangar_mapa+mp.name+" · "+mp.w+" × "+mp.d+" m</p>":"")
-     +(pay||mi.duel?"<p class='record'"+(mi.duel?" id='duelCardPay'":"")+">"+T.hangar_odmena+money(pay)+"</p>":"")
-     +(DRIVER.won[mi.id]?T.hangar_splnena:"")
-    +(rec?"<p class='record'>"+T.hangar_rekord_2+rec+T.hangar_bodov_3+"</p>":"");
-   b.onclick=function(){ selMission=i;
-     /* Len prepnúť zvýraznenie a duel panel. Prestavba celého hangára
-        zničila kliknutú kartu, stránka sa scvrkla a scroll vyskočil hore. */
-     for(var k=0;k<mg.children.length;k++)mg.children[k].classList.toggle("sel",k===i);
-     syncStartTimeCtl();
-     renderDuelCfg(); };
-   mg.appendChild(b);
- });
+ renderMarket();
+ renderMissions();
  syncStartTimeCtl();
  renderDuelCfg();
  saveProfile();
  if((window.scrollY||0)!==_sy)window.scrollTo(0,_sy);
 }
+/* ---------- VÝBER MISIE ----------
+   Karty svetov a pod nimi dlaždice s obrázkom. Podrobnosti ukáže okno
+   (missionTip): po TIP_WAIT ms nad dlaždicou, pásik na jej spodku ukazuje,
+   koľko chýba; kliknutie alebo ťuknutie misiu vyberie a okno otvorí hneď. */
+var selWorld=null, TIP_WAIT=1500, TIP_NEXT=450; /* TIP_NEXT = keď už jedno okno svietilo */
+var tip={el:document.getElementById("missionTip"), timer:0, seen:0};
+function renderMissions(){
+ var tabs=document.getElementById("worldTabs"), grid=document.getElementById("missionGrid");
+ selWorld=selWorld||worldOf(MISSIONS[selMission]);
+ hideTip();
+ tabs.innerHTML=WORLDS.map(function(w){
+   var all=MISSIONS.filter(function(mi){ return worldOf(mi)===w.id&&mi.id!=="free"; }); /* voľná jazda sa splniť nedá */
+   return "<button type='button' class='worldtab"+(w.id===selWorld?" sel":"")+"' aria-pressed='"+(w.id===selWorld)+"' data-world='"+w.id+"'>"
+     +w.name+"<small>★ "+all.filter(function(mi){ return DRIVER.won[mi.id]; }).length+" / "+all.length+"</small></button>";
+ }).join("");
+ tabs.querySelectorAll("button").forEach(function(b){ b.onclick=function(){ selWorld=b.getAttribute("data-world"); renderMissions(); }; });
+ grid.innerHTML="";
+ MISSIONS.forEach(function(mi,i){
+   if(worldOf(mi)!==selWorld)return;
+   var b=document.createElement("button"), pay=missionPay(mi);
+   b.type="button"; b.className="mtile"+(i===selMission?" sel":"")+(mi.special?" special":"");
+   b.innerHTML="<img src='assets/img/missions/"+mi.id+".webp"+MODEL_VER+"' alt='' width='480' height='270'>"
+     +(mi.special?T.hangar_special:"")+(DRIVER.won[mi.id]?"<span class='mwon'>★</span>":"")
+     +"<span class='mname'>"+mi.name+"</span><i class='hold'></i>";
+   b.onclick=function(){
+     selMission=i;
+     grid.querySelectorAll(".mtile").forEach(function(o){ o.classList.toggle("sel",o===b); });
+     syncStartTimeCtl(); renderDuelCfg(); syncLaunch(); saveProfile(); showTip(b,mi);
+   };
+   b.addEventListener("pointerenter",function(e){ if(e.pointerType==="mouse")holdTip(b,mi); });
+   b.addEventListener("pointerleave",function(e){ if(e.pointerType==="mouse")hideTip(); });
+   b.addEventListener("focus",function(){ if(b.matches(":focus-visible"))holdTip(b,mi); });
+   b.addEventListener("blur",hideTip);
+   grid.appendChild(b);
+ });
+ syncLaunch();
+}
+/* na tlačidle štartu je aj misia: vybraná môže byť v inom svete, než je otvorený */
+function syncLaunch(){
+ var b=document.getElementById("launchBtn");
+ if(!b.disabled)b.innerHTML=T.launch_ready+"<small>"+MISSIONS[selMission].name+"</small>";
+}
+function holdTip(tile,mi){
+ var wait=performance.now()-tip.seen<400?TIP_NEXT:TIP_WAIT;
+ hideTip();
+ tip.tile=tile;
+ tile.querySelector(".hold").style.transitionDuration=wait+"ms";
+ tile.classList.add("holding");
+ tip.timer=setTimeout(function(){ showTip(tile,mi); },wait);
+}
+function hideTip(){
+ clearTimeout(tip.timer);
+ if(tip.tile){ tip.tile.classList.remove("holding"); tip.tile.querySelector(".hold").style.transitionDuration=""; }
+ if(!tip.el.classList.contains("hidden"))tip.seen=performance.now();
+ tip.el.classList.add("hidden"); tip.tile=null;
+}
+function showTip(tile,mi){
+ hideTip();
+ var map=mi.duel?MAPS[duelMap]:MAPS[mi.id], pay=missionPay(mi), rec=DRIVER.byMission[mi.id]||0;
+ function row(name,val){ return "<div><span>"+name+"</span><b>"+val+"</b></div>"; }
+ tip.el.innerHTML="<h3>"+mi.icon+" "+mi.name+"</h3><p>"+mi.desc+"</p><div class='tiprows'>"
+   +row(T.tip_mapa,map.name+" · "+map.w+" × "+map.d+" m")
+   +(mi.enemies?row(T.tip_nepriatelia,mi.enemies):"")
+   +(mi.startHour!=null?row(T.tip_cas,fmtHour(mi.startHour)):"")
+   +(pay?row(T.tip_odmena,money(pay)):"")
+   +(rec?row(T.tip_rekord,rec+T.hangar_bodov):"")
+   +(DRIVER.won[mi.id]?row(T.tip_stav,"★ "+T.tip_splnena):"")+"</div>";
+ tip.tile=tile;
+ tip.el.classList.remove("hidden");
+ /* vedľa dlaždice, na úzkej obrazovke pod ňou; vždy celé v okne */
+ var r=tile.getBoundingClientRect(), w=tip.el.offsetWidth, h=tip.el.offsetHeight, gap=10, vw=document.documentElement.clientWidth;
+ var x=r.right+gap, y=r.top;
+ if(x+w>vw-gap)x=r.left-gap-w;
+ if(x<gap){ x=Math.max(gap,Math.min(r.left,vw-gap-w)); y=r.bottom+gap; if(y+h>innerHeight-gap&&r.top-gap-h>gap)y=r.top-gap-h; }
+ else y=Math.max(gap,Math.min(y,innerHeight-gap-h));
+ tip.el.style.left=x+scrollX+"px"; tip.el.style.top=y+scrollY+"px";
+}
+addEventListener("pointerdown",function(e){ if(tip.tile&&!(e.target.closest&&e.target.closest(".mtile")))hideTip(); });
+addEventListener("keydown",function(e){ if(e.key==="Escape")hideTip(); });
 /* DUEL 1:1 — voľba mapy, protivníka a obtiažnosti. Panel sa ukáže,
    keď je vybraná misia DUEL; voľby držia v premenných duelMap /
    duelMech / duelDiff a startGame ich použije. */
@@ -283,10 +345,6 @@ function renderDuelCfg(){
  box.querySelectorAll("[data-map]").forEach(function(b){ b.onclick=function(){ duelMap=b.getAttribute("data-map"); renderDuelCfg(); }; });
  box.querySelectorAll("[data-mech]").forEach(function(b){ b.onclick=function(){ duelMech=parseInt(b.getAttribute("data-mech"),10); renderDuelCfg(); }; });
  box.querySelectorAll("[data-diff]").forEach(function(b){ b.onclick=function(){ duelDiff=parseInt(b.getAttribute("data-diff"),10); renderDuelCfg(); }; });
- /* Popis mapy na DUEL karte drží krok s voľbou v paneli. */
- var dm=document.getElementById("duelCardMap"), dmp=MAPS[duelMap];
- if(dm&&dmp)dm.textContent=T.hangar_mapa+dmp.name+" · "+dmp.w+" × "+dmp.d+" m";
- document.getElementById("duelCardPay").textContent=T.hangar_odmena+money(missionPay(mi));
  if((window.scrollY||0)!==_sy)window.scrollTo(0,_sy);
 }
 var timeOut=document.getElementById("startTimeOut");
@@ -337,7 +395,6 @@ function switchLang(lang){
  setLang(lang);
  applyDefTexts();
  hangarMsg=null;
- document.getElementById("launchBtn").innerHTML=T.launch_ready;
  syncHelpArrow("helpToggle","helpArrow");
  syncHelpArrow("engineToggle","engineArrow");
  syncBloomBtn();

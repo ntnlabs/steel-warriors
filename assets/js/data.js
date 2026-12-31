@@ -88,8 +88,9 @@ function mountTakes(mt,key){ return !mt.only||mt.only.indexOf(key)>=0; }
 function defaultLoadout(mech){ return mech.mounts.map(function(mt){ return mech.loadout[mt.id]||null; }); }
 /* Validácia osadenia voči mountom a limitom — rovnaké pravidlá ako v deme:
    každý mount má vlastný limit váhy, mech celkové limity váhy a energie. */
-function validateLoadout(mech,keys){
-  var weight=0,energy=0,count=0,ok=true;
+/* gear = váha výbavy z marketu (gearWeight), len hráč */
+function validateLoadout(mech,keys,gear){
+  var weight=gear||0,energy=0,count=0,ok=true;
   mech.mounts.forEach(function(mt,i){
     var k=keys[i]; if(!k)return;
     var w=WEAPONS[k]; if(!w)return;
@@ -107,9 +108,9 @@ function validateLoadout(mech,keys){
    spomali. alive = volitelne pole, ktore zbrane este existuju:
    znicena zbran prestane vazit. Plati symetricky hracovi aj
    nepriatelom podla zbrani, ktore skutocne nesu. */
-function loadoutSpeedMul(keys,mech,alive){
+function loadoutSpeedMul(keys,mech,alive,gear){
   if(!mech||!mech.limits||!mech.limits.weight)return 1;
-  var weight=0;
+  var weight=gear||0;
   (keys||[]).forEach(function(k,i){
     if(!k||!WEAPONS[k])return;
     if(alive&&!alive[i])return;
@@ -142,7 +143,7 @@ function torsoLimit(){ return (G&&G.mech?G.mech.twist:80)*Math.PI/180; }
    (LOCUST 100 · JENNER 94 · WOLVERINE 88 · BATTLEMASTER 78 m), rovnaké
    pravidlá dohľadu ako aktívny. Počas štartu (G.power==="boot") je
    signatúra už späť, systémy (aj senzor) nabehnú až po dobehnutí bootT. */
-function playerSensor(){ return Math.round(((G&&G.mech&&G.mech.sensor)||176)*weatherMul(G&&G.mech,"sensor")); }
+function playerSensor(){ return Math.round(inGear("radar",(G&&G.mech&&G.mech.sensor)||176)*weatherMul(G&&G.mech,"sensor")); }
 /* POČASIE: jasno, bežný opar, hmla alebo dážď; žrebuje sa na začiatku misie
    a počas nej sa mení (weather.js).
    fog = násobok hustoty oparu, mist = o koľko je zatiahnutá obloha.
@@ -521,6 +522,13 @@ function routeDist(x,z){
   }
   return best;
 }
+/* SVETY: karty nad misiami v hangári. Misia bez world patrí do prvého.
+   Obrázok misie je assets/img/missions/<id>.webp (480 × 270). */
+var WORLDS=[
+ {id:"cs",get name(){return T.world_cs}},
+ {id:"dubai",get name(){return T.world_dubai}}
+];
+function worldOf(mi){ return mi.world||WORLDS[0].id; }
 var MISSIONS=[
  {id:"patrol",get name(){return T.data_hliadka_v_udoli},icon:"◈",pay:400,enemies:4,get desc(){return T.data_velke_udolie_900_900_m_jazero_pust_snezny_vrch_aj_me},obj:function(g){return T.data_mechy+g.kills+" / 4"}},
  {id:"city",get name(){return T.data_boj_o_novu_banu},icon:"▦",music:"combat",pay:600,enemies:5,buildings:6,get desc(){return T.data_nepriatel_obsadil_mestecko_a_drzi_sa_medzi_budovami},obj:function(g){return T.data_mechy+g.kills+T.data_5_budovy+g.bldDestroyed+" / 6"}},
@@ -533,7 +541,7 @@ var MISSIONS=[
  {id:"centipede",get name(){return T.data_centipede},icon:"⇈",music:"combat",pay:1200,enemies:12,get desc(){return T.data_centipede_popis},obj:function(g){return T.data_koniec_mesta+Math.max(0,Math.round(cityEnd()-g.pz))+" m · "+T.data_mechy+g.kills+" / "+g.mission.enemies}},
  {id:"minefield",get name(){return T.data_minove_pole},icon:"✹",pay:600,enemies:0,get desc(){return T.data_minove_pole_popis},obj:function(g){return T.data_koniec_mesta+Math.max(0,Math.round(cityEnd()-g.pz))+" m"}},
  {id:"flags",get name(){return T.data_flags},icon:"⚐",pay:1000,enemies:9,get desc(){return T.data_flags_popis},obj:function(g){return flagsText()+" · "+T.data_mechy+g.kills}},
- {id:"dubai",get name(){return T.data_dubaj},icon:"◭",music:"dubai",pay:1300,enemies:7,startHour:22,get desc(){return T.data_dubaj_popis},obj:function(g){var sp=g.special||{};return (sp.phase?T.data_dubaj_spat:T.data_dubaj_jadro)+Math.round(Math.hypot((sp.phase?sp.homeX:sp.x||0)-g.px,(sp.phase?sp.homeZ:sp.z||0)-g.pz))+" m"}},
+ {id:"dubai",world:"dubai",get name(){return T.data_dubaj},icon:"◭",music:"dubai",pay:1300,enemies:7,startHour:22,get desc(){return T.data_dubaj_popis},obj:function(g){var sp=g.special||{};return (sp.phase?T.data_dubaj_spat:T.data_dubaj_jadro)+Math.round(Math.hypot((sp.phase?sp.homeX:sp.x||0)-g.px,(sp.phase?sp.homeZ:sp.z||0)-g.pz))+" m"}},
  {id:"derby",get name(){return T.data_derby},icon:"✺",music:"combat",pay:300,enemies:0,get desc(){return T.data_derby_popis},obj:function(){return derbyText()}},
  {id:"blackbox",get name(){return T.data_cierna_skrinka},icon:"✦",pay:1200,enemies:5,special:true,startHour:22.5,get desc(){return T.data_specialna_misia_v_lesoch_na_severovychode_lezi_vrak},obj:function(g){var sp=g.special||{};var tx=sp.phase?sp.homeX:sp.x,tz=sp.phase?sp.homeZ:sp.z;var d=Math.round(Math.hypot((tx||0)-g.px,(tz||0)-g.pz));return sp.phase>=2?T.data_skrinka_doma:sp.phase?T.data_navrat_so_skrinkou+d+" m":T.data_cierna_skrinka_2+d+" m"}},
  {id:"carnage",get name(){return T.data_carnage},icon:"☠",music:"combat",pay:1300,enemies:12,special:true,startHour:22.5,get desc(){return T.data_specialna_misia_uzky_koridor_a_ty_presne_v_strede_na},obj:function(g){return T.data_raptory+g.kills+" / 12"}},
@@ -568,7 +576,7 @@ var DIFFS=[
    Profil sa ukladá v prehliadači (profile.js). Dátový tvar je zámerne
    jeden objekt, aby sa neskôr dal celý uložiť na server (rebríček,
    multiplayer) bez prepisovania hry. */
-var DRIVER={get name(){return TEST_BUILD?"NTN":T.pilot_guest},points:0,credits:0,kills:0,missions:0,wins:0,best:0,derby:0,byMission:{},byMech:{},won:{},log:[]};
+var DRIVER={get name(){return TEST_BUILD?"NTN":T.pilot_guest},points:0,credits:0,kills:0,missions:0,wins:0,best:0,derby:0,byMission:{},byMech:{},won:{},gear:{},log:[]};
 var LOG_MAX=100; /* koľko posledných misií si história pamätá */
 /* Špeciálny mech sa odomkne po splnení oboch špeciálnych misií;
    do odomknutia sa v textoch hry nespomína — ani meno, ani nič. */

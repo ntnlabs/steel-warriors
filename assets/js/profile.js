@@ -44,7 +44,7 @@ var PROFILE_KEY = "sl89-profil";
 function saveProfile() {
   try {
     localStorage.setItem(PROFILE_KEY, JSON.stringify({ v: 1, driver: DRIVER,
-      pilots: PILOT_STATS, mechs: hangarLoadouts, mech: MECHS[selMech].id }));
+      pilots: PILOT_STATS, mechs: hangarLoadouts, mech: MECHS[selMech].id, mission: MISSIONS[selMission].id }));
   } catch (e) { /* bez úložiska */ }
 }
 /* Z uloženého sa berie len to, čo hra pozná a čo má správny typ: medzi dvoma
@@ -69,7 +69,10 @@ function loadProfile() {
     if (m.id === p.mech && mechUnlocked(m)) selMech = i;
     if (!s || !Array.isArray(s.loadout) || !Array.isArray(s.mk) || !Array.isArray(s.groups)) return;
     var keys = m.mounts.map(function (mt, j) { return WEAPONS[s.loadout[j]] ? s.loadout[j] : null; });
-    if (validateLoadout(m, keys).ok) st.loadout = keys;
+    var gear = {};
+    GEAR.forEach(function (g) { if (s.gear && s.gear[g.id] === true && gearOwned(g.id)) gear[g.id] = true; });
+    if (validateLoadout(m, keys).ok) { st.loadout = keys; st.gear = gear; }
+    if (!validateLoadout(m, st.loadout, gearWeight(m)).ok) st.gear = {}; /* s výbavou by neuniesol zbrane */
     m.mounts.forEach(function (mt, j) {
       WKEYS.forEach(function (k) {
         var lvl = s.mk[j] && s.mk[j][k];
@@ -80,6 +83,7 @@ function loadProfile() {
     });
   });
   pickMech(selMech);
+  MISSIONS.forEach(function (mi, i) { if (mi.id === p.mission) selMission = i; });
 }
 function resetProfile() {
   try { localStorage.removeItem(PROFILE_KEY); } catch (e) { /* nič uložené nebolo */ }
