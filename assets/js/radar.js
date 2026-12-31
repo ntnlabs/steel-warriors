@@ -13,7 +13,7 @@ var radarCtx = document.getElementById("radarScreen").getContext("2d");
 var RADAR_OUT = 75, RADAR_IN = 61;  /* polomer obrazovky a kruhu dosahu, medzi nimi je okraj so šípkami */
 var RADAR_KEEP = 30;                /* s: ako dlho si pamätá miesto strateného nepriateľa */
 var ALARM_ON = 5, ALARM_FADE = 5;    /* s: výstraha po štarte cudzieho reaktora svieti a potom zhasína */
-var RADAR_COL = { enemy: "#ff5347", fallen: "#ffb000", alarm: "#ffe000", goal: "#ffb000", crate: "#53ff9a", friend: "#ffe9a0" };
+var RADAR_COL = { enemy: "#ff5347", fallen: "#ffb000", alarm: "#ffe000", goal: "#ffb000", crate: "#53ff9a", friend: "#ffe9a0" }, RADAR_HOUSE = "#d9c98c";
 
 function updateRadar(dt) {
   var r = G.radar || (G.radar = { scanT: 0, drawT: 0, range: playerSensorRange(), near: [], crates: [] });
@@ -141,7 +141,11 @@ function drawRadar(r) {
     mark(v.x, v.z, v.dead ? "#8a4a3e" : v.arrived ? "#8dff6a" : RADAR_COL.friend, box, v.dead ? false : null);
   });
   r.crates.forEach(function (b) { mark(b.x, b.z, RADAR_COL.crate, box, plus); });
-  (G.guards || []).forEach(function (d) { if (d.known && !d.dead) mark(d.x, d.z, RADAR_COL.enemy, box); });
+  /* strážna veža je nepriateľ, len kým na nej niekto stojí; prázdna je obyčajná stavba */
+  (G.guards || []).forEach(function (d) {
+    var manned = d.guard && !d.guard.dead && d.guard.perch === d;
+    if (d.known && !d.dead) mark(d.x, d.z, manned ? RADAR_COL.enemy : RADAR_HOUSE, box, manned ? null : false);
+  });
   G.enemies.forEach(function (e) {
     if (e.dead) return;
     var s = e.radarSpot;
@@ -193,7 +197,7 @@ function radarGround(c, r, sc) {
     DUBAI_PLATFORMS.forEach(function (p) { rect(p[0], p[1], 24, 24); });
     DUBAI_RAMPS.concat(DUBAI_BRIDGES).forEach(function (p) { rect(p[0], p[1], 12, p.length < 3 ? 24 : 12); });
   }
-  c.fillStyle = "#d9c98c";
+  c.fillStyle = RADAR_HOUSE;
   r.near.forEach(function (d) { rect(d.x, d.z, d.w, d.d); });
   c.strokeStyle = "rgba(255,255,255,.4)"; c.lineWidth = 1.2;
   c.strokeRect(X(-MAP.w / 2), Z(MAP.d / 2), MAP.w * sc, MAP.d * sc);

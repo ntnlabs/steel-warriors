@@ -46,6 +46,7 @@ function buildPlayerMech(def, loadoutArr, groupsArr) {
   }
   mechRoot.getChildren().slice().forEach(function (ch) { ch.dispose(false, false); });
   disposeMechMats(playerRefs); /* klony a šošovky starého mecha */
+  mechRoot.rotationQuaternion = null; mechRoot.rotation.set(0, 0, 0); /* po páde vraku (startWreck) */
   var refs = buildMech(def, loadoutMapOf(def, loadoutArr), true);
   refs.root.parent = mechRoot;
   refs.root.position.set(0, 0, 0);
@@ -272,6 +273,7 @@ function levelCockpit() {
 
 function makeScreen(name, x, y, z, ry) {
   var dt = new B.DynamicTexture(name + "Tex", { width: 512, height: 320 }, scene, true);
+  dt.update(); /* bez prvého nakreslenia sa scéna nikdy nehlási ako hotová (holdStart) */
   dt.anisotropicFilteringLevel = 8;
   var m = new B.StandardMaterial(name + "Mat", scene);
   m.emissiveTexture = dt; m.diffuseTexture = dt; m.diffuseColor = new B.Color3(1, 1, 1);

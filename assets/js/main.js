@@ -8,21 +8,34 @@
 /* ---------- hlavná slučka ---------- */
 var lastFrame = performance.now(), skyT = 0;
 /* KVALITA OBRAZU: keď hra trvalo nestíha 24 snímok, uberie po jednom
-   kroku. Ráta sa medián zo 72 snímok, takže záseky pri načítaní,
-   kompilácii shaderov či prepnutí okna obraz nezhoršia. */
-var qualityMs = [], qualityStep = -1, qualityWait = 60;
+   kroku. Ráta sa medián, takže ojedinelé záseky obraz nezhoršia. Kým prvýkrát
+   nestíha dosť, meria krátko (24 snímok), aby sa slabší stroj netrápil celú
+   prvú misiu; potom zo 72 snímok. */
+var qualityMs = [], qualityStep = -1, qualityWait = 0, qualityFits = false;
 function checkQuality(ms) {
   if (qualityStep > 2 || document.hidden) return;
   if (qualityWait > 0) { qualityWait--; return; } /* po štarte a po každom kroku */
-  if (qualityStep < 0) { qualityStep = 0; qualityWait = 60; applyBloom(); return; }
-  if (qualityMs.push(ms) < 72) return;
-  var median = qualityMs.sort(function (a, b) { return a - b; })[36];
+  if (qualityMs.push(ms) < (qualityFits ? 72 : 24)) return;
+  var median = qualityMs.sort(function (a, b) { return a - b; })[qualityMs.length >> 1];
   qualityMs = [];
-  if (median < 1000 / 24) return;
-  qualityStep++; qualityWait = 60;
+  if (median < 1000 / 24) { qualityFits = true; return; }
+  qualityStep++; qualityWait = 15; /* zmena kroku sama zasekne pár snímok */
   if (qualityStep === 1) engine.setHardwareScalingLevel(1);
   else if (qualityStep === 2) { bloomOn = false; applyBloom(); }
   else engine.setHardwareScalingLevel(1.35);
+}
+/* ŠTART MISIE: svet stojí, kým grafická karta nemá preložené všetky programy
+   (shadery). Inak sa prekladali až v boji a prvá misia trhala. V ďalších
+   misiách sú už hotové a čakanie nie je vidno (nápis má v CSS oneskorenie). */
+function holdStart(now) {
+  if (!G.loadT) {
+    G.loadT = now;
+    if (qualityStep < 0) { qualityStep = 0; applyBloom(); }
+    document.getElementById("loadOverlay").classList.remove("hidden");
+  }
+  if (!scene.isReady() && now - G.loadT < 8000) return;
+  G.loading = false; qualityWait = 15; qualityMs = [];
+  document.getElementById("loadOverlay").classList.add("hidden");
 }
 /* ?meraj (len testovacia verzia): kto brzdí. CPU = práca skriptu na snímke,
    GPU = práca grafickej karty (prehliadač ju nemusí prezradiť), v ms. */
@@ -46,7 +59,8 @@ function frame() {
   var rawMs = now - lastFrame, dt = clamp(rawMs / 1000, 0.001, 0.05);
   lastFrame = now;
   if (waterMat) waterMat.setFloat("time", now / 1000);
-  if (G && G.running && !G.paused) {
+  if (G && G.running && G.loading) holdStart(now);
+  if (G && G.running && !G.paused && !G.loading) {
     G.elapsed += dt;
     if (!G.timePaused) G.time = (G.time + dt * G.timeSpeed / 150) % 24;
     /* posily podľa misie */
@@ -77,9 +91,9 @@ function frame() {
         if (G.mission.id === "protect") spawnRaidWave(n); else spawnWave(n);
       }
     } else if (G.enemies.length > 0) G.waveT = null;
-    var pu = updatePlayer(dt);
+    var pu = G.wreck ? updateWreck(dt) : updatePlayer(dt);
     updateCamera(dt); /* pred paľbou: zameriavač = stred aktuálneho obrazu */
-    tryFire(dt);
+    if (!G.wreck) tryFire(dt);
     updateEnemies(dt);
     updateMechCollisions(dt); /* pevné telá mechov + nárazové poškodenie */
     kickKegs();

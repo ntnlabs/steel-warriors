@@ -370,8 +370,8 @@ function updateDubai(dt) {
   }
   if (sp.siren > 0) { /* siréna na začiatku úteku */
     if ((sp.wail = (sp.wail || 0) - dt) <= 0) {
-      sp.wail = 1.5; sp.siren--;
-      tone(sp.siren % 2 ? 460 : 620, 1.4, "sawtooth", 0.018 + 0.002 * sp.siren, sp.siren % 2 ? 620 : 460);
+      sp.wail = 3.2; sp.siren--;
+      sndSiren(new B.Vector3(sp.x, 14, sp.z));
     }
   }
   if (Math.hypot(sp.homeX - G.px, sp.homeZ - G.pz) < 24) {
@@ -381,10 +381,10 @@ function updateDubai(dt) {
 /* jadro zmizne z podstavca a hráč ho nesie na chrbte */
 function stealCore() {
   var sp = G.special, back = playerRefs.torso, k = 0.3 / G.mech.scale;
-  sp.phase = 1; sp.siren = 14;
+  sp.phase = 1; sp.siren = 7;
   addScore(150);
   showMsg(T.dubaj_jadro_mas, T.combat_navrat_na_start, 2600);
-  tone(880, 0.18, "sine", 0.06, 1320);
+  sndOwn("clunk", 1); sndOwn("reactorStart", 1.1); /* jadro zapadne na chrbát a nabehne */
   dropDeck(G.coreDeck); G.corePool.dispose();
   G.core.getChildMeshes().forEach(function (m) { m.unfreezeWorldMatrix(); m.isPickable = false; m.metadata = { shootable: false }; });
   G.core.parent = back;

@@ -55,7 +55,7 @@ function syncSndBtn() {
 }
 /* HUDBA V HANGÁRI: slučku skladá tools/hudba.py; mp3 má na oboch koncoch
    pol sekundy navyše, aby na spoji nebola medzera. Mimo hangára dohasne. */
-var MUSIC_LOOP = 32 * 4 * 60 / 92, MUSIC_GAIN = 0.3, musicOn = true, music = { buf: null, src: null, wait: false };
+var MUSIC_LOOP = 32 * 4 * 60 / 92, MUSIC_GAIN = 0.12, musicOn = true, music = { buf: null, src: null, wait: false };
 function syncMusic() {
   var on = musicOn && !sndMuted, b = document.getElementById("musicBtn");
   b.classList.toggle("rtx-on", on); b.setAttribute("aria-pressed", on);
@@ -836,6 +836,7 @@ function tone(f,d,type,g,slide){
   o.connect(gn); gn.connect(sfxBus||ac.destination); o.start(); o.stop(ac.currentTime+d);
 }
 function sndClick(){tone(660,.05,"square",.055);}
+function sndTick(g){tone(1900,.02,"square",g,700);} /* hangár: cvaknutie prepínača */
 /* PASÍVNY RADAR PÍPA — ponorkový sonar / motion tracker z Votrelca:
    len keď si vypnutý a pasívny radar niečo zachytí. Čím bližší je
    najbližší kontakt, tým rýchlejšie a vyššie pípa; na okraji dosahu
@@ -963,12 +964,19 @@ function updateHeatSound(dt) {
   var humK = smooth01((heat - 33) / 27);          /* 33–60 % hučanie */
   var hissK = smooth01((heat - 50) / 32);         /* 50–82 % para */
   var whistleK = smooth01((heat - 85) / 15);      /* 85–100 % pískanie */
-  /* prehriaty OFFLINE: pretlak píska, kým reaktor nevychladne —
-     stav počuješ aj bez pozerania na pruh, aj keď teplo už klesá */
+  /* prehriaty OFFLINE: pretlak píska, kým reaktor nevychladne — stav počuješ
+     aj bez pozerania na pruh. S teplom slabne a potom ešte rovnomerne vyprchá;
+     pískanie dohasne prvé, lebo znamená vypnuté zbrane. */
   if (inGame && G.overheated) {
-    hissK = Math.max(hissK, 0.85);
-    whistleK = Math.max(whistleK, 0.8);
+    var press = clamp((heat - 28) / 72, 0, 1);
+    hissK = Math.max(hissK, 0.6 + 0.25 * press);
+    whistleK = Math.max(whistleK, 0.55 + 0.25 * press);
   }
+  if (inGame) {
+    hissK = Math.max(hissK, (heatNodes.hissK || 0) - dt * 0.16);
+    whistleK = Math.max(whistleK, (heatNodes.whistleK || 0) - dt * 0.5);
+  }
+  heatNodes.hissK = hissK; heatNodes.whistleK = whistleK;
   var t = AC.currentTime;
   heatNodes.hum.g.gain.setTargetAtTime(0.26 * humK, t, 0.22);
   heatNodes.hum.f.frequency.setTargetAtTime(400 + 700 * humK + 400 * hissK, t, 0.25);
@@ -1004,6 +1012,24 @@ function sndReactorStart(pos) {
   var sp = spatial(pos || null);
   playBuf(pick(SND.reactorStart), { gain: pos ? 0.05 + sp.gain : 0.8, pan: sp.pan, dark: sp.dark, wet: pos ? sp.wet : 0.05 });
   playBuf(pick(SND.clunk), { gain: pos ? 0.5 * sp.gain + 0.05 : 0.35, pan: sp.pan, dark: Math.min(sp.dark, 5000), wet: 0.08, at: 1.5 });
+}
+/* poplachová siréna: jedno zavytie z miesta pos, s ozvenou medzi domami */
+function sndSiren(pos) {
+  if (!audio()) return;
+  var sp = spatial(pos), t = AC.currentTime, f = AC.createBiquadFilter(), g = AC.createGain(), pan = AC.createStereoPanner(), wet = AC.createGain();
+  f.type = "lowpass"; f.frequency.value = Math.min(1500, sp.dark); f.Q.value = 1.5;
+  pan.pan.value = sp.pan; wet.gain.value = 0.7;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.02 + 0.06 * sp.gain, t + 0.5);
+  g.gain.setValueAtTime(0.02 + 0.06 * sp.gain, t + 2); g.gain.linearRampToValueAtTime(0, t + 3.1);
+  [-9, 9].forEach(function (cents) {
+    var o = AC.createOscillator();
+    o.type = "sawtooth"; o.detune.value = cents; o.frequency.setValueAtTime(190, t);
+    o.frequency.exponentialRampToValueAtTime(430, t + 1.1); o.frequency.setValueAtTime(430, t + 1.9);
+    o.frequency.exponentialRampToValueAtTime(200, t + 3.1);
+    o.connect(f); o.start(t); o.stop(t + 3.2);
+  });
+  f.connect(g); g.connect(pan); pan.connect(sfxBus);
+  if (verbIn) { pan.connect(wet); wet.connect(verbIn); }
 }
 function sndRamImpact(point, power, playerInvolved) {
   if (!audio() || !point) return;

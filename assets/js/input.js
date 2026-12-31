@@ -26,7 +26,9 @@ function startCenterLegs(){
   return true;
 }
 addEventListener("keydown",function(e){
-  if(!G||!G.running)return; G.keys[e.code]=true;
+  if(!G||!G.running)return;
+  if(G.wreck){ if(!e.repeat)skipWreck(); return; }
+  G.keys[e.code]=true;
   /* 1–4 = paľba jednotlivej zbrane (tryFire číta držané klávesy);
      tu len zvýrazníme jej riadok v paneli ZBRANE */
   if(e.code.indexOf("Digit")===0||e.code.indexOf("Numpad")===0){
@@ -105,7 +107,7 @@ function applyMouseDelta(dx,dy){
     if(dy)G.pitch=clamp(G.pitch-dy*.0032,PITCH_MIN,PITCH_MAX);
     return;
   }
-  if(dx){ G.centerTorso=false; G.centerLegsAmt=0; G.torso=clamp(G.torso-dx*.0032,-torsoLimit(),torsoLimit()); } // limit veže podľa mecha: skaut ±170°, najväčší ±45°
+  if(dx){ G.centerTorso=false; G.centerLegsAmt=0; G.torso=clamp(G.torso-dx*.0032,-torsoLimit(),torsoLimit()); } // limit veže podľa mecha: skaut ±170°, najväčší ±75°
   if(dy)G.pitch=clamp(G.pitch-dy*.0032,PITCH_MIN,PITCH_MAX);
 }
 function mouseAim(e){
@@ -159,7 +161,7 @@ var BUTTON_BIT=[1,4,2];
 addEventListener("pointermove",function(e){ if(e.pointerType==="touch")return; sawPointerMouse=true;
   if(e.button>=0){ if(e.buttons&BUTTON_BIT[e.button])mouseFireDown(e); else mouseFireUp(e); }
   mouseAim(e); });
-addEventListener("pointerdown",function(e){ if(e.pointerType==="touch")return; sawPointerMouse=true; mouseFireDown(e); });
+addEventListener("pointerdown",function(e){ skipWreck(); if(e.pointerType==="touch")return; sawPointerMouse=true; mouseFireDown(e); });
 addEventListener("pointerup",function(e){ if(e.pointerType==="touch")return; mouseFireUp(e); });
 addEventListener("pointercancel",function(){ if(G){G.firing=false;G.firing2=false;} zoomSrc.wheel=false; resetMouseLast(); });
 addEventListener("mousemove",function(e){ if(!sawPointerMouse)mouseAim(e); });

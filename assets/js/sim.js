@@ -1510,11 +1510,12 @@ function updateCamera(dt) {
      zapnutý: orbit je 0 a kamera je za vežou ako doteraz */
   var yaw = G.heading - G.torso + G.camOrbit;
   var lookPitch = clamp(G.pitch + G.camOrbitPitch, -0.75, 0.85);
+  if (G.wreck) { yaw = G.wreck.yaw; lookPitch = -0.38; dist = (6 + 9 * scale) * (portrait ? 1.3 : 1); side = lift = 0; } /* krúži okolo vraku */
   var dir = new B.Vector3(Math.sin(yaw) * Math.cos(lookPitch),
     Math.sin(lookPitch), Math.cos(yaw) * Math.cos(lookPitch));
   var right = new B.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   var pivot = new B.Vector3(G.px,
-    baseY + (4.9 - playerRefs.crouchDrop * (G.crouchAmt || 0)) * scale, G.pz);
+    baseY + (G.wreck ? 1.6 : 4.9 - playerRefs.crouchDrop * (G.crouchAmt || 0)) * scale, G.pz);
   desired = pivot.add(right.scale(side)).subtract(dir.scale(dist));
   desired.y += lift;
   /* kamera sa neponorí do terénu, vody ani budovy za mechom; k mechovi
@@ -1539,7 +1540,8 @@ function updateCamera(dt) {
   var sh2 = shake * 0.5;
   camera.position.x += (Math.random() - .5) * sh2;
   camera.position.y += (Math.random() - .5) * sh2;
-  camTarget.copyFrom(camera.position).addInPlace(dir.scale(100));
+  if (G.wreck) camTarget.copyFrom(pivot);
+  else camTarget.copyFrom(camera.position).addInPlace(dir.scale(100));
   camera.setTarget(camTarget);
   shake = Math.max(0, shake - dt * 1.6);
   /* auto-priehľadnosť: menší nepriateľ priamo za hráčom nesmie zmiznúť */

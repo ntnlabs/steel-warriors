@@ -236,6 +236,21 @@ function syncStartTimeCtl(){
  slider.value=startHour;
  timeOut.textContent=fmtHour(startHour)+" · "+phaseName(startHour);
 }
+/* CVAKANIE V HANGÁRI: ticho pri prechode na inú položku, hlasnejšie pri voľbe.
+   Tlačidlo štartu mlčí. */
+(function(){
+ var menu=document.getElementById("menu"), over=null, last=0;
+ function tick(e,g){
+   var el=e.target.closest&&e.target.closest("button,select,input"), now=performance.now();
+   if(!AC||!el||el.id==="launchBtn")return;
+   if(g<0.03&&(el===over||now-last<120)){ over=el; return; } /* voľba prestaví zoznam pod myšou, to nie je prechod */
+   over=el; last=now; sndTick(g);
+ }
+ menu.addEventListener("click",function(e){ if(e.target.tagName!=="SELECT")tick(e,.05); });
+ menu.addEventListener("change",function(e){ tick(e,.05); });
+ menu.addEventListener("pointerover",function(e){ if(e.pointerType==="mouse")tick(e,.018); });
+ menu.addEventListener("focusin",function(e){ tick(e,.018); });
+})();
 document.getElementById("startTime").addEventListener("input",function(e){startHour=parseFloat(e.target.value); timeOut.textContent=fmtHour(startHour)+" · "+phaseName(startHour);});
 timeOut.textContent=fmtHour(startHour)+" · "+phaseName(startHour);
 

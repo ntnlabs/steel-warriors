@@ -392,6 +392,9 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 }
 /* overlay konca / pauzy */
 .overlay{position:absolute;inset:0;background:rgba(4,6,3,.86);display:flex;align-items:center;justify-content:center;padding:16px;z-index:30}
+#loadOverlay{background:#04060a;color:var(--amber);font-size:20px;letter-spacing:4px;animation:loadIn .01s .25s both}
+@keyframes loadIn{from{visibility:hidden}to{visibility:visible}}
+#game.wreck>:not(canvas):not(.overlay):not(#errBox){display:none!important} /* vrak: len obraz, bez prístrojov */
 .overlay .box{background:var(--panel);border:2px solid var(--amber);padding:22px;max-width:680px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;text-align:center}
 .overlay h2{margin:0 0 6px;color:var(--amber);letter-spacing:3px;font-size:24px}
 .overlay p,.overlay .endstats{font-size:13px;line-height:1.8;color:var(--muted)}

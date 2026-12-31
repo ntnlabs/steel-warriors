@@ -1111,6 +1111,7 @@ function playerHitLatSide(point) {
    meta = zasiahnutý diel z mechHit */
 function damagePlayer(dmg, fromX, fromZ, weaponKey, level, point, attacker, splash, meta) {
   if (!G || G.over) return;
+  if (fromX != null) G.hitFrom = [fromX, fromZ]; /* vrak padá od strelca */
   if (attacker) attacker._shotAtT = G.elapsed; /* zásah potvrdí strelca aj pre menovku */
   var rear = fromX != null && isRearArc(G.px, G.pz, G.heading - G.torso, fromX, fromZ);
   /* násobky ako u nepriateľa: hlava ×2, nohy ×0,6, chrbát len pri trupe */
@@ -1506,6 +1507,51 @@ function wonText(armor) {
   return armor >= 0.9 ? T.combat_ciel_splneny_cely : armor >= 0.6 ? T.combat_ciel_splneny_zaplaty
     : armor >= 0.25 ? T.combat_ciel_splneny_diery : T.combat_ciel_splneny_zdrapy;
 }
+/* VRAK: zničený mech hráča sa zvalí ako nepriateľský (startFall), horí a kamera
+   okolo neho krúži (updateCamera). Tabuľka príde o WRECK_T sekúnd alebo po
+   klávese či kliknutí; prvú sekundu a pol sa nepreskakuje, hráč ešte strieľa. */
+var WRECK_T = 5;
+function startWreck() {
+  var a = G.hitFrom, dir = a ? new B.Vector3(G.px - a[0], 0, G.pz - a[1]) : aimDirVec();
+  G.air = null; G.lights = false; G.keys = {};
+  G.wreck = { t: 0, yaw: G.heading - G.torso + (G.camOrbit || 0) };
+  G.camMode = 0; applyCamMode();
+  var ref = playerRef;
+  ref.x = G.px; ref.z = G.pz; ref.heading = G.heading; ref.baseY = footY(G);
+  ref.refs.pivot = mechRoot; ref.refs.root.rotation.y = G.heading;
+  mechRoot.rotation.set(0, 0, 0);
+  startFall(ref, "head", dir, new B.Vector3(G.px, ref.baseY + 4 * G.mech.scale, G.pz));
+  /* očadený pancier, veľký oheň a kráter; stromy okolo výbuch zvalí, inak by vrak zakryli */
+  Object.keys(ref.refs.mats).forEach(function (k) {
+    if (/^(armor|accent)/.test(k)) ref.refs.baseMats[k].albedoColor.scaleToRef(0.35, ref.refs.mats[k].albedoColor);
+  });
+  var fires = ensureEmitters(ref, "torso"), big = 1.3 + G.mech.scale;
+  [fires.fire, fires.smoke].forEach(function (ps) {
+    ps.minSize *= big; ps.maxSize *= big; ps.maxLifeTime *= 1.5;
+    ps.minEmitBox.scaleInPlace(4); ps.maxEmitBox.scaleInPlace(4);
+  });
+  addCrater(G.px, G.pz, 3.2 + G.mech.tons / 28);
+  G.destructibles.forEach(function (d) {
+    var dx = d.x - G.px, dz = d.z - G.pz;
+    if (d.dead || d.type !== "tree" || Math.hypot(dx, dz) > 9 + 9 * G.mech.scale) return;
+    d.dead = true; fallTree(d, dx, dz);
+  });
+  document.getElementById("game").classList.add("wreck");
+}
+function updateWreck(dt) {
+  G.wreck.t += dt; G.wreck.yaw += dt * 0.5;
+  updateFall(playerRef, dt);
+  emitterRates(playerRef, "torso", 0);
+  if (G.wreck.t > WRECK_T) showEnd();
+  return { inWater: G.inWater };
+}
+function skipWreck() { if (G && G.wreck && G.wreck.t > 1.5) showEnd(); }
+function showEnd() {
+  var end = document.getElementById("endOverlay");
+  if (!end.classList.contains("hidden")) return;
+  end.classList.remove("hidden");
+  if (document.pointerLockElement) document.exitPointerLock();
+}
 function gameOver(won) {
   if (G.over) return;
   G.over = true; G.firing = false; G.firing2 = false; G.alphaFire = false;
@@ -1513,6 +1559,7 @@ function gameOver(won) {
     explodeFx(G.px, terrainH(G.px, G.pz) + 3, G.pz,
       Math.min(3.1, 1.6 + G.mech.tons / 60), true, G.mech.tons);
     sndWreck("mechDown", null, G.mech.tons);
+    if (G.hp <= 0) startWreck();
   }
   commitDriver(won);
   var secs = Math.round(G.elapsed); /* herný čas: pauza sa nepočíta */
@@ -1545,11 +1592,8 @@ function gameOver(won) {
     (DRIVER.byMission[G.mission.id] || 0) + "</b>" +
     (G.killerName ? T.combat_zabil_ta_pilot + G.killerName + "</b>." : "") +
     pilotEndStatsHtml();
+  if (G.wreck) return; /* tabuľku ukáže updateWreck */
   var gid = gameId;
-  setTimeout(function () {
-    if (gid !== gameId) return;
-    document.getElementById("endOverlay").classList.remove("hidden");
-    if (document.pointerLockElement) document.exitPointerLock();
-  }, won ? 600 : 1400);
+  setTimeout(function () { if (gid === gameId) showEnd(); }, won ? 600 : 1400);
 }
 

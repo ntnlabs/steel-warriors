@@ -64,6 +64,8 @@ function cleanupGame() {
   dmgNums.forEach(function (n) { if (n.el.parentNode) n.el.parentNode.removeChild(n.el); });
   dmgNums = [];
   document.getElementById("hpBars").innerHTML = "";
+  document.getElementById("game").classList.remove("wreck");
+  document.getElementById("loadOverlay").classList.add("hidden");
   disposeRefSystems(playerRef);
   cleanupWorld();
 }
@@ -101,7 +103,7 @@ function startGameInner() {
   MAP = mission.id === "duel" ? MAPS[duelMap] : (MAPS[mission.id] || MAPS.patrol); /* každá misia vlastná mapa, duel podľa voľby */
   if (document.activeElement && document.activeElement.blur)
     document.activeElement.blur(); /* medzerník má strieľať, nie klikať na fokusované tlačidlo */
-  G = { running: true, paused: false, over: false,
+  G = { running: true, paused: false, over: false, loading: true, /* loading: pozri holdStart */
     mech: mechDef, mission: mission,
     px: MAP.start[0], pz: MAP.start[1], heading: MAP.heading,
     torso: 0, torsoJam: null, legWear: 0, pitch: 0, pitchTouch: 0,

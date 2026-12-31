@@ -71,6 +71,8 @@ function steamLevel(o) {
   if (o.overheated) return 0.45 + 0.55 * clamp(o.heat / 100, 0, 1);
   return o.heat < STEAM_HEAT ? 0 : 0.3 + 0.7 * clamp((o.heat - STEAM_HEAT) / 25, 0, 1);
 }
+/* pretlak po vychladnutí nezmizne naraz, vyprchá (rovnako syčí updateHeatSound) */
+function steamNow(o, dt) { return o.steam = Math.max(steamLevel(o), (o.steam || 0) - dt * 0.16); }
 /* výduch na ľavej (−1) alebo pravej (1) strane: kde je a kam fúka */
 function ventOf(refs, id, side) {
   var vent = (mechModels[id] && MODEL_MECHS[id].vents) || STEAM_VENT, world = refs.torso.getWorldMatrix();
@@ -89,11 +91,11 @@ function steamFrom(o, refs, id, size, k) {
 }
 function updateSteam(dt) {
   steamJets.length = 0; steamT += dt;
-  var on = !!(G && G.running && !G.paused && !G.over), own = on ? steamLevel(G) : 0, sum = 0;
+  var on = !!(G && G.running && !G.paused && !G.over), own = on ? steamNow(G, dt) : 0, sum = 0;
   if (own) steamFrom(G, playerRefs, G.mech.id, G.mech.scale, own);
   if (on) G.enemies.forEach(function (e) {
     if (e.dead || e.heat == null) return;
-    var k = steamLevel(e);
+    var k = steamNow(e, dt);
     if (k && Math.hypot(e.x - G.px, e.z - G.pz) < STEAM_FAR) steamFrom(e, e.refs, e.def.id, e.esc, k);
   });
   steamJets.forEach(function (j) { sum += j.k; });
