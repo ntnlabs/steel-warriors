@@ -107,7 +107,7 @@ function hangarState(mech){
 var _hs0=hangarState(MECHS[selMech]);
 var loadout=_hs0.loadout, upgrades=_hs0.upgrades, groups=_hs0.groups; // groups: palebná skupina mountu (0 = SK1, 1 = SK2)
 function pickMech(i){ selMech=i; var hs=hangarState(MECHS[i]); loadout=hs.loadout; upgrades=hs.upgrades; groups=hs.groups; }
-var startHour=9.5, startCam=0; // 0 = za mechom, 1 = zhora, 2 = v kokpite (vyberá sa v hangári, v hre prepína C)
+var startHour=9.5, startCam=0; // 0 = za mechom, 1 = zhora, 2 = v kokpite (vyberá sa v hangári, v hre prepína C; pamätá si ho setStartCam)
 
 /* Silueta na karte: všetky mechy sú rovnako vysoké (ART_H px), líšia sa
    len proporciami. Skutočnú veľkosť ukáže až bojisko. */

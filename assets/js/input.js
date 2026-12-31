@@ -210,11 +210,15 @@ function cycleCam(){
   if(!G||!G.running)return;
   G.camMode=G.camMode===0?2:G.camMode===2?1:0; // odzadu -> kokpit -> zhora -> odzadu
   applyCamMode();
+  setStartCam(G.camMode); // ďalšia misia začne týmto pohľadom
   showMsg(T[CAM_NAMES[G.camMode]],"",1200); // len jedno slovo, krátko — žiadny popis
   sndClick();
 }
+/* Pohľad na začiatku misie: naposledy zvolený v hangári alebo klávesom C.
+   Prehliadač si ho pamätá osobitne, nový profil ho nezmení. */
 function setStartCam(mode){
   startCam=mode;
+  try{ localStorage.setItem("sl89-cam",mode); }catch(e){} // bez úložiska platí do zatvorenia stránky
   var b=document.getElementById("camOptBehind"), c=document.getElementById("camOptCockpit"),
       t=document.getElementById("camOptTop");
   b.classList.toggle("sel",mode===0); b.setAttribute("aria-pressed",mode===0?"true":"false");
@@ -224,6 +228,11 @@ function setStartCam(mode){
 document.getElementById("camOptBehind").onclick=function(){ setStartCam(0); };
 document.getElementById("camOptCockpit").onclick=function(){ setStartCam(2); };
 document.getElementById("camOptTop").onclick=function(){ setStartCam(1); };
+(function(){
+  var saved=null;
+  try{ saved=localStorage.getItem("sl89-cam"); }catch(e){}
+  if(saved==="1"||saved==="2")setStartCam(+saved);
+})();
 /* DISPLEJE V KOKPITE — vľavo vlastný mech, vpravo najbližší kontakt.
    Aktualizujú sa ~8× za sekundu, len v kokpite. */
 function mfdBar(id,pct){
