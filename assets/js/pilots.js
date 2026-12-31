@@ -78,30 +78,33 @@ var PILOT_STRATS = {
                reactMul: 1.0, trackMul: 1.0, ammoMul: 1, coolingMul: 1, weaponPref: null,
                aim: { legs: 0, torso: 1, guns: 0, head: 0 }, noAttack: true }
 };
+/* nap = ako dlho (s) pilot spí ďalej, keď ho v odstavenom mechovi zobudí
+   zásah či hluk, alebo keď ho trafia na strážnej plošine */
 var PILOTS = [
-  { name: "LÍŠKA",    pref: "locust",       strat: "ambusher" },
-  { name: "VIETOR",   pref: "locust",       strat: "flanker" },
-  { name: "PAVÚK",    pref: "locust",       strat: "tracker" },
-  { name: "PIN",     pref: "locust",       strat: "sniper" },
-  { name: "SRŠEŇ",    pref: "locust",       strat: "trigger" },
-  { name: "BARAN",    pref: "jenner",       strat: "ram" },
-  { name: "KOVÁČ",    pref: "jenner",       strat: "brawler" },
-  { name: "BLESK",    pref: "jenner",       strat: "trigger" },
-  { name: "TIGER",    pref: "jenner",       strat: "duelist" },
-  { name: "VLK",      pref: "jenner",       strat: "tracker" },
-  { name: "MEDVEĎ",   pref: "wolverine",    strat: "guardian" },
-  { name: "BULLS-EYE",    pref: "wolverine",    strat: "sniper" },
-  { name: "ICE",      pref: "wolverine",    strat: "heat" },
-  { name: "ROCKET-MAN", pref: "wolverine",    strat: "missileer" },
-  { name: "RYS",      pref: "wolverine",    strat: "flanker" },
-  { name: "KLADIVO",  pref: "battlemaster", strat: "ram" },
-  { name: "DOKTOR",   pref: "battlemaster", strat: "heat" },
-  { name: "GUNNER",    pref: "battlemaster", strat: "trigger" },
-  { name: "GENERÁL",  pref: "battlemaster", strat: "duelist" },
-  { name: "KRÁĽ",     pref: "battlemaster", strat: "guardian" }
+  { name: "LÍŠKA",    pref: "locust",       strat: "ambusher", nap: 0 },
+  { name: "VIETOR",   pref: "locust",       strat: "flanker", nap: 1 },
+  { name: "PAVÚK",    pref: "locust",       strat: "tracker", nap: 0.5 },
+  { name: "PIN",     pref: "locust",       strat: "sniper", nap: 2 },
+  { name: "SRŠEŇ",    pref: "locust",       strat: "trigger", nap: 0 },
+  { name: "BARAN",    pref: "jenner",       strat: "ram", nap: 3 },
+  { name: "KOVÁČ",    pref: "jenner",       strat: "brawler", nap: 2.5 },
+  { name: "BLESK",    pref: "jenner",       strat: "trigger", nap: 0 },
+  { name: "TIGER",    pref: "jenner",       strat: "duelist", nap: 0.5 },
+  { name: "VLK",      pref: "jenner",       strat: "tracker", nap: 0.5 },
+  { name: "MEDVEĎ",   pref: "wolverine",    strat: "guardian", nap: 6 },
+  { name: "BULLS-EYE",    pref: "wolverine",    strat: "sniper", nap: 1.5 },
+  { name: "ICE",      pref: "wolverine",    strat: "heat", nap: 3 },
+  { name: "ROCKET-MAN", pref: "wolverine",    strat: "missileer", nap: 4 },
+  { name: "RYS",      pref: "wolverine",    strat: "flanker", nap: 0.5 },
+  { name: "KLADIVO",  pref: "battlemaster", strat: "ram", nap: 4 },
+  { name: "DOKTOR",   pref: "battlemaster", strat: "heat", nap: 2 },
+  { name: "GUNNER",    pref: "battlemaster", strat: "trigger", nap: 1 },
+  { name: "GENERÁL",  pref: "battlemaster", strat: "duelist", nap: 1 },
+  { name: "KRÁĽ",     pref: "battlemaster", strat: "guardian", nap: 5 }
 ];
 /* Nie je v rosteri, takže sa do bežných misií ani štatistík nedostane. */
 var DUMMY_PILOT = { name: "DUMMY", pref: null, strat: "dummy" };
+function pilotNap(e) { return (e.pilot.nap || 0) * (0.75 + Math.random() * 0.5); }
 function pickPilot(def, opts) {
   if (opts.diff != null && DIFFS[opts.diff].dummy) return DUMMY_PILOT;
   if (!G.usedPilots) G.usedPilots = {};

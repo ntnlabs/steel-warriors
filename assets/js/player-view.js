@@ -10,7 +10,7 @@ var BUILD_CTX = null; /* aktuálna časť tela pre značkovanie zásahov */
 var BUILD_LITE = false; /* nepriatelia bez skrutiek/káblov, šetrí draw cally */
 var IS_MOBILE = (typeof matchMedia !== "undefined" && matchMedia("(pointer:coarse)").matches) || innerWidth < 760;
 /* sklon trupu dole 30°, hore 35°: rovnako všetky mechy, tvoje aj nepriateľské */
-var PITCH_MIN = -Math.PI / 6, PITCH_MAX = 35 * Math.PI / 180;
+var PITCH_MIN = -Math.PI / 6, PITCH_MAX = 35 * Math.PI / 180, PITCH_RATE = 1.15; /* rad/s */
 function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 var WEAPON_HP = { mg: 25, laser: 32, srm: 38, lrm: 38, ac10: 50, ppc: 55 };
 var playerDef = MECHS[2] || MECHS[0];
@@ -870,27 +870,14 @@ function updateLights() {
      dvom najbližším; mech s rozbitými lampami nesvieti vôbec */
   var lit = [];
   G.enemies.forEach(function (e) {
-    var eDist = Math.hypot(G.px - e.x, G.pz - e.z);
-    /* v boji mieri na teba, alebo kde ťa videl naposledy; sklon sa mení
-       plynule, nie skokom pri každom strome medzi vami */
-    var wantPitch = 0;
-    if (e.state === "combat") {
-      var tgtY = e.tracked ? playerBodyPoint(4.65, 0).y : terrainH(e.knownX, e.knownZ) + 5;
-      var tgtD2 = e.tracked ? eDist : Math.hypot(e.knownX - e.x, e.knownZ - e.z);
-      wantPitch = clamp(Math.atan2(tgtY - (terrainH(e.x, e.z) + e.barTop * 0.75),
-        Math.max(10, tgtD2)), -0.35, 0.35);
-    }
-    var eAimPitch = (e._aimPitch || 0) + (wantPitch - (e._aimPitch || 0))
-      * Math.min(1, (G.elapsed - (e._aimT || 0)) * 3);
-    e._aimPitch = eAimPitch; e._aimT = G.elapsed;
     var eTrack = null;
     if (lampGroup(e.refs, "track")) {
       if (e.state === "combat" && e.tracked) {
         eTrack = { yawLocal: trackTurn(e.refs, Math.atan2(G.px - e.x, G.pz - e.z),
-          e.heading + (e.torsoAng || 0)), pitch: eAimPitch };
+          e.heading + (e.torsoAng || 0)), pitch: e.pitch };
       } else eTrack = { yawLocal: trackTurn(e.refs, 0, 0), pitch: 0 };
     }
-    stabilizeLamps(e.refs, eAimPitch, eTrack);
+    stabilizeLamps(e.refs, e.pitch, eTrack);
     /* kužele podľa vypínača pilota (updateEnemyLights); pri štarte
        reaktora len bliknú, potom rozhoduje pilot — záloha na konvoj
        zostane potme, kým nezaútočí. Cez deň nesvieti nikto. */
@@ -918,7 +905,7 @@ function updateLights() {
     if (pos) sp.position.copyFrom(pos);
     var eYaw = grp.role === "go" ? e.heading
       : grp.role === "track" ? eyaw + (e.refs.trackYaw || 0) : eyaw;
-    var eBeamPitch = (e._aimPitch || 0) * grp.aimFollow - grp.tilt;
+    var eBeamPitch = e.pitch * grp.aimFollow - grp.tilt;
     sp.direction.set(Math.sin(eYaw) * Math.cos(eBeamPitch),
       Math.sin(eBeamPitch),
       Math.cos(eYaw) * Math.cos(eBeamPitch)).normalize();

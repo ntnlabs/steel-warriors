@@ -347,12 +347,13 @@ function updateFall(ref, dt) {
   refs.pelvis.rotation.y = 0;
   refs.torso.rotation.y = 0.16 * e * (f.dir.x >= 0 ? 1 : -1);
   var lean = refs.gait && refs.gait.leanX != null ? 1 - e : 0; /* náklon z behu dobehne počas pádu */
-  refs.torso.rotation.x = refs.hunch + 0.4 * e + (lean && lean * refs.gait.leanX);
+  var tilt = (refs.tilt || 0) * (1 - e); /* aj sklon, v ktorom mieril */
+  refs.torso.rotation.x = refs.hunch + 0.4 * e + (lean && lean * refs.gait.leanX) - tilt;
   if (lean) refs.torso.rotation.z = lean * refs.gait.leanZ;
   if (!refs.fixedCab) refs.head.rotation.x = 0.52 * e;
   if (!refs.fixedCab) refs.head.rotation.z = 0.38 * e * (f.dir.x >= 0 ? -1 : 1);
-  refs.armL.shoulder.rotation.x = refs.armL.baseShoulderX + 0.9 * e;
-  refs.armR.shoulder.rotation.x = refs.armR.baseShoulderX + 0.62 * e;
+  refs.armL.shoulder.rotation.x = refs.armL.baseShoulderX + 0.9 * e - 0.65 * tilt;
+  refs.armR.shoulder.rotation.x = refs.armR.baseShoulderX + 0.62 * e - 0.65 * tilt;
   refs.armL.shoulder.rotation.z = 0.05 + 0.55 * e;
   refs.armR.shoulder.rotation.z = -0.05 - 0.4 * e;
   var badLeg = ref.fallCause === "legL" ? refs.legL : ref.fallCause === "legR" ? refs.legR : null;

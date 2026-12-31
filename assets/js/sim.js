@@ -371,6 +371,7 @@ function animateMech(refs, phase, speed, limp, torsoYaw, pitch, recoil, armRaise
   refs.torso.rotation.y = torsoYaw; /* trup mieri nezávisle od nôh */
   var lean = leanTorso(refs, torsoYaw, dt, go && go.move || 0);
   var leanX = lean.leanX || 0;
+  refs.tilt = pitch;
   refs.torso.rotation.x = refs.hunch + leanX - pitch + recoil + 0.10 * cr;
   refs.torso.rotation.z = Math.sin(phase + Math.PI / 2) * 0.028 * (mo.roll || 1) * amp + (lean.leanZ || 0);
   if (refs.armL.shoulder) {
@@ -492,9 +493,9 @@ function updatePlayer(dt) {
     G.centerLegsAmt -= dLeg;
     if (Math.abs(G.centerLegsAmt) < 0.0001) G.centerLegsAmt = 0;
   }
-  if (canAim && k["KeyR"]) G.pitch = clamp(G.pitch + dt * 1.15, PITCH_MIN, PITCH_MAX);
-  if (canAim && k["KeyF"]) G.pitch = clamp(G.pitch - dt * 1.15, PITCH_MIN, PITCH_MAX);
-  if (canAim && G.pitchTouch) G.pitch = clamp(G.pitch + G.pitchTouch * dt * 1.15, PITCH_MIN, PITCH_MAX);
+  if (canAim && k["KeyR"]) G.pitch = clamp(G.pitch + dt * PITCH_RATE, PITCH_MIN, PITCH_MAX);
+  if (canAim && k["KeyF"]) G.pitch = clamp(G.pitch - dt * PITCH_RATE, PITCH_MIN, PITCH_MAX);
+  if (canAim && G.pitchTouch) G.pitch = clamp(G.pitch + G.pitchTouch * dt * PITCH_RATE, PITCH_MIN, PITCH_MAX);
   if (G.power === "off") {
     /* vypnutý mech: veža sa nehýbe, ale pilot sa rozhliada — Q/E, R/F
        aj mobilné ◀▶/▲▼ otáčajú kamerou okolo mecha, mech stojí */
@@ -929,7 +930,7 @@ function enemyFire(e, dist) {
     var toP = aim.subtract(from);
     var along = B.Vector3.Dot(toP, dir);
     var perp = along > 0 ? toP.subtract(dir.scale(along)).length() : 999;
-    var blocked = !!keg || segmentBuilding(from.x, from.z, G.px, G.pz)
+    var blocked = !!keg || (!e.clear && segmentBuilding(from.x, from.z, G.px, G.pz))
       || (hit && hit.pickedMesh.name === "rock" && hit.distance < along); /* kameň kryje ako pred strelou */
     var struck = hit && (hit.pickedMesh.metadata || {}).prop; /* sud alebo debna v dráhe lúča */
     if (struck && hit.distance < along) blocked = true;
@@ -1050,7 +1051,7 @@ function enemyAlert(e, x, z) {
   if (e.powerState === "dark") {
     /* hluk paľby zblízka zálohu prebudí, zdiaľky nie; kto čaká na hráča
        vo svojej ulici (wakeZ), nečujne vyčká */
-    if (e.wakeZ == null && Math.hypot(e.x - x, e.z - z) < 55) startEnemyPowerup(e, true);
+    if (e.wakeZ == null && Math.hypot(e.x - x, e.z - z) < 55) rouse(e);
     return;
   }
   if (e.powerState === "boot" || e.state === "combat" || e.state === "raid") return;
@@ -1059,10 +1060,19 @@ function enemyAlert(e, x, z) {
   e.state = "alert"; e.knownX = spot[0]; e.knownZ = spot[1];
   e.searchT = 0; e.searchBase = null;
 }
+/* zobudí posádku odstaveného mecha: reaktor naštartuje, až keď sa pilot preberie */
+function rouse(e) {
+  e.aggroPlayer = true;
+  if (!(e.bootDelay > 0)) e.bootDelay = pilotNap(e) || 0.01;
+}
 function enemyCombat(e, fromHit) {
   if (e.statRec) e.statRec.enteredCombat = true;
-  if (e.powerState === "dark") { startEnemyPowerup(e, true); return; }
+  if (e.powerState === "dark") { rouse(e); return; }
   if (e.powerState === "boot") { e.aggroPlayer = true; return; }
+  if (fromHit && e.perch) {
+    e.hitT = G.elapsed;
+    if (e.state === "patrol") { if (e.napT == null) e.napT = pilotNap(e); return; }
+  }
   if (e.state !== "combat") /* ide do útoku: o chvíľu si rozsvieti */
     e.lightsT = Math.min(e.lightsT != null ? e.lightsT : 0,
       0.3 + Math.random() * 0.5);
@@ -1081,6 +1091,16 @@ function enemyCombat(e, fromHit) {
 function trackLoseTime(e) {
   return trackLoseTimeForTons(G && G.mech ? G.mech.tons : 55)
     * (e.strat ? e.strat.trackMul : 1) * (e.pilotMul || 1);
+}
+/* je z hlavní e na trup hráča čistá dráha? (los berie domy bez výšky) */
+function clearShot(e) {
+  var to = playerBodyPoint(4.65, 0), y = terrainH(e.x, e.z) + e.barTop * 0.75;
+  var n = Math.ceil(Math.hypot(to.x - e.x, to.z - e.z) / 3);
+  for (var i = 1; i < n; i++) {
+    var k = i / n, px = e.x + (to.x - e.x) * k, pz = e.z + (to.z - e.z) * k, py = y + (to.y - y) * k;
+    if (py < terrainH(px, pz) || pointInBuilding(px, py, pz, 0)) return false;
+  }
+  return true;
 }
 function pickPatrol(e) {
   if (e.den) { e.patrolX = e.den.x; e.patrolZ = e.den.z; e.patrolT = 99; return; } /* Goliáš sa vracia do brlohu */
@@ -1115,7 +1135,7 @@ function updateEnemies(dt) {
     if (e.powerState === "dark" || e.powerState === "boot") {
       if (e.powerState === "dark" && e.bootDelay > 0) {
         e.bootDelay -= dt;
-        if (e.bootDelay <= 0) startEnemyPowerup(e, false);
+        if (e.bootDelay <= 0) startEnemyPowerup(e, e.aggroPlayer);
       }
       if (e.powerState === "boot") {
         e.bootT -= dt;
@@ -1168,6 +1188,7 @@ function updateEnemies(dt) {
     if (e.coverT <= 0) {
       e.coverT = 0.2;
       e.coverW = treeCoverWeight(e.x, e.z, G.px, G.pz);
+      e.clear = !!e.perch && G.elapsed - e.hitT < 5 && clearShot(e);
     }
     var denseCover = e.coverW >= 3;
     /* strop trackingu je 2x senzor aj so zapnutými reflektormi —
@@ -1178,6 +1199,13 @@ function updateEnemies(dt) {
     var trackRange = trackRangeFor(enemySensor(e), sig);
     var tracked = los && !denseCover
       && ((!dark && dist <= trackRange) || visualHold(e, dist, los, denseCover));
+    if (e.napT != null && (e.napT -= dt) <= 0) {
+      e.napT = null; e.hitT = G.elapsed; e.coverT = 0;
+      if (e.state === "patrol" && !G.over) enemyCombat(e);
+    }
+    /* stráž z plošiny za strelcom nezíde: kto ju trafil, na toho ešte
+       5 s mieri aj za dosahom sledovania a ponad nízke domy */
+    if (e.clear && e.perch && e.state === "combat" && !denseCover) tracked = true;
     e.tracked = tracked;
     updateEnemyHeat(e, dt);
     var contact = dark ? dist < 30 * sig
@@ -1236,7 +1264,7 @@ function updateEnemies(dt) {
       * loadoutSpeedMul(e.weapons.map(function (w) { return w.key; }), e.def,
           e.weapons.map(function (w) { return w.int > 0; })); /* náklad -10/+30 % symetricky */
     var slowMul = legMul * slopeSpeedMul(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading));
-    var mv = 0, strafe = 0, headTarget = e.heading, torsoTarget, aim, around = false;
+    var mv = 0, strafe = 0, headTarget = e.heading, torsoTarget, aim, around = false, look = null; /* look = [x, výška, z], kam sklopí trup */
     e.strafeT -= dt;
     if (e.strafeT <= 0) {
       e.strafeT = (2 + Math.random() * 3)
@@ -1247,6 +1275,7 @@ function updateEnemies(dt) {
       var tx = tracked ? G.px : e.knownX, tz = tracked ? G.pz : e.knownZ;
       var td = Math.hypot(tx - e.x, tz - e.z);
       aim = headTarget = tracked ? Math.atan2(tx - e.x, tz - e.z) : enemyHeadTo(e, tx, tz);
+      look = [tx, tracked ? playerBodyPoint(4.65, 0).y : terrainH(tx, tz) + 5, tz];
       if (tracked) {
         /* drží si bojovú vzdialenosť podľa triedy/výzbroje a strafuje —
            z 200 m strieľa a približuje sa len po svoj preferred range,
@@ -1310,6 +1339,7 @@ function updateEnemies(dt) {
       var raidV = nearestConvoyVehicle(e);
       var rvd = Math.hypot(raidV.x - e.x, raidV.z - e.z);
       headTarget = Math.atan2(raidV.x - e.x, raidV.z - e.z);
+      look = [raidV.x, terrainH(raidV.x, raidV.z) + 2.2, raidV.z];
       if (rvd > 48) mv = e.speed * 0.92 * slowMul;
       else strafe = 1.9 * slowMul * e.strafeDir;
       torsoTarget = e.torsoJam ? e.torsoJamAng
@@ -1329,6 +1359,7 @@ function updateEnemies(dt) {
       var raidB = nearestCityBuilding(e);
       var rd = Math.hypot(raidB.x - e.x, raidB.z - e.z);
       aim = headTarget = Math.atan2(raidB.x - e.x, raidB.z - e.z);
+      look = [raidB.x, terrainH(raidB.x, raidB.z) + Math.min(raidB.h * 0.55, 7), raidB.z];
       if (rd > 44) { mv = e.speed * 0.92 * slowMul; headTarget = enemyHeadTo(e, raidB.x, raidB.z); }
       else strafe = 1.9 * slowMul * e.strafeDir;
       torsoTarget = e.torsoJam ? e.torsoJamAng
@@ -1424,6 +1455,10 @@ function updateEnemies(dt) {
     e.walk += gaitAdvance(e.refs, gaitSpeed, dt, strafe);
     if (footfall(e.refs) && gaitSpeed > 1.2) sndEnemyStep(e, gaitSpeed);
     e.torsoAng += clamp(torsoTarget - e.torsoAng, -e.twistRate * dt, e.twistRate * dt);
+    /* sklon trupu: rovnaké medze aj rýchlosť ako hráč */
+    var tilt = look ? clamp(Math.atan2(look[1] - terrainH(e.x, e.z) - e.barTop * 0.75,
+      Math.max(6, Math.hypot(look[0] - e.x, look[2] - e.z))), PITCH_MIN, PITCH_MAX) : 0;
+    e.pitch += clamp(tilt - e.pitch, -PITCH_RATE * dt, PITCH_RATE * dt);
     /* paľba len na trackingom držaný cieľ (2x senzor, na dohľad,
        nie cez hustý les); vzdialenosť potom rozhoduje dosah
        konkrétnej zbrane (enemyUsableWeapons) */
@@ -1440,7 +1475,7 @@ function updateEnemies(dt) {
       groundRise(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading), 4) / 8,
       -0.8, 0.8)) * 0.5; /* naklonenie do svahu */
     e.ref.x = e.x; e.ref.z = e.z; e.ref.heading = e.heading; e.ref.baseY = gy;
-    animateMech(e.refs, e.walk + e.phase, gaitSpeed, e.legWear, e.torsoAng, 0,
+    animateMech(e.refs, e.walk + e.phase, gaitSpeed, e.legWear, e.torsoAng, e.pitch,
       e.flashT * 0.12, 0, 1 - e.parts.la, 1 - e.parts.ra, dt, hopBend(e, 0, dt),
       { move: mv, side: strafe, yaw: yawRate });
     var hpF = clamp(e.hp / e.maxHp, 0, 1);
