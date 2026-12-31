@@ -262,9 +262,8 @@ function enemyWeaponLevels(def, keys, cls, ai, opts, combo) {
    nasadenia na preferovanom mechovi a čas v boji. Na konci misie
    z toho vzniknú ocenenia v štýle Worms a tabuľka pilotov misie;
    celý roster je v hangári pod profilom pilota.
-   Perzistencia: rovnako ako profil pilota zatiaľ žije v tejto
-   relácii stránky — jeden objekt PILOT_STATS pripravený na to, aby
-   sa neskôr celý uložil na server bez prepisovania hry. */
+   Perzistencia: jeden objekt PILOT_STATS, ukladá sa spolu s profilom
+   hráča (profile.js). */
 function blankPilotStats() {
   return { missions: 0, deployments: 0, wins: 0, losses: 0, unfinished: 0,
     deaths: 0, survived: 0, kills: 0, shots: 0, hits: 0,

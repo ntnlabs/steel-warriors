@@ -28,7 +28,7 @@ function updateDerby(dt) {
   var sp = G.special;
   sp.left -= dt;
   if (sp.left <= 0) {
-    DRIVER.derby = Math.max(DRIVER.derby || 0, sp.houses);
+    DRIVER.derby = Math.max(DRIVER.derby, sp.houses);
     gameOver(true);
     return;
   }

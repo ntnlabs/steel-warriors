@@ -169,6 +169,7 @@ addEventListener("resize", function () {
 });
 camera.position.set(0, 12, -158);
 camera.setTarget(new B.Vector3(0, 4, -110));
+loadProfile();
 renderHangar();
 audio(); /* kde prehliadač dovolí zvuk bez kliknutia, hudba hrá hneď; inde ju spustí prvé kliknutie */
 (function initPhysics() {

@@ -847,6 +847,10 @@ function tone(f,d,type,g,slide){
 }
 function sndClick(){tone(660,.05,"square",.055);}
 function sndTick(g){tone(1900,.02,"square",g,700);} /* hangár: cvaknutie prepínača */
+function sndBuy(){ /* hangár: zaplatené */
+  tone(880,.07,"square",.05);
+  setTimeout(function(){tone(1320,.18,"square",.05);},80);
+}
 function sndDenied(){ /* hangár: odmietnuté — dve hlboké zabzučania, druhé nižšie a dlhšie */
   tone(190,.16,"sawtooth",.13,175);
   setTimeout(function(){tone(130,.34,"sawtooth",.15,115);},150);

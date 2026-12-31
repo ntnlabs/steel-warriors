@@ -68,6 +68,7 @@ assets/
   js/steam.js               para z prehriateho mecha
   js/deep.js                hlboká rieka: pohľad pod vodou, bubliny, zbrane vo vode
   js/radar.js               radar: kruh dosahu senzora, mimo neho len smery na okraji
+  js/profile.js             peniaze (odmeny, ceny vylepšení), uloženie profilu v prehliadači
   js/main.js                hlavná slučka, inicializácia
   models/mechs/             3D modely mechov bez zbraní: <id mecha>.glb.gz
   models/mechs/textures/    spoločné textúry mechov
@@ -133,7 +134,7 @@ pred vydaním netreba nič prepínať:
 - **`http://localhost`** je testovacia verzia: všetky mechy sú odomknuté,
   vylepšenie zbraní je zadarmo, pilot je NTN a fungujú parametre nižšie.
 - **Každá iná adresa** je ostrá verzia: beta pre pilota GUEST, mechy, ktoré si
-  hráč musí získať, sú zamknuté, na vylepšenie zbraní nemá peniaze a parametre
+  hráč musí získať, sú zamknuté, vylepšenie zbraní stojí kredity a parametre
   v adrese nerobia nič.
 
 Náhľad odkazu pri zdieľaní má v `index.html` (značky `og:`) napevno adresu
@@ -149,6 +150,17 @@ V testovacej verzii počasie vydrží len 1 až 3 minúty (v ostrej 3 až 7) a f
 - `?mesiac=14` — deň mesačného cyklu (0 nov, 7 prvá štvrť, 14 spln)
 - `?opar=2` — počasie (0 jasno, 1 bežný opar, 2 hmla, 3 slabý dážď, 4 dážď, 5 lejak);
   viac číslic ich strieda v rýchlom slede, napr. `?opar=15`
+
+## Peniaze a uloženie profilu
+
+Misia vynesie kredit za každý bod a pri splnení aj zmluvnú odmenu: `pay`
+pri misiách a obtiažnostiach duelu v `js/data.js`. Ceny vylepšení sú
+v `MK_PRICE` v `js/profile.js`.
+
+Profil, štatistiky pilotov a výzbroj mechov sú v `localStorage`
+prehliadača (`sl89-profil`), nič sa nikam neposiela. Prežijú Ctrl-F5
+aj zatvorenie prehliadača, nie však vymazanie údajov stránky. Zmaže ich
+aj tlačidlo NOVÝ PROFIL v hangári.
 
 ## Jazyky
 

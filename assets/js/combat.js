@@ -1609,6 +1609,8 @@ function gameOver(won) {
     T.combat_zostavajuci_pancier + Math.max(0, Math.round(G.hp / G.hpMax * 100)) + T.percent + "</b><br><br>" +
     T.combat_body_za_misiu + G.score + "</b>" +
     (G.winBonus ? T.combat_vratane_bonusu + G.winBonus + T.combat_za_splnenie_a_pancier : "") + "<br>" +
+    T.combat_odmena + money(G.pay) + "</b>" + (G.contract ? T.combat_zmluva + money(G.contract) + ")" : "") +
+    T.combat_na_ucte + money(DRIVER.credits) + "</b><br>" +
     (G.justUnlocked ? T.combat_novy_mech_catapult_v_hangari_je_odomknuty : "") +
     T.combat_profil + DRIVER.name + ": <b>" + DRIVER.points + T.combat_bodov_hodnost +
     driverRank(DRIVER.points).name + T.combat_rekord_misie +

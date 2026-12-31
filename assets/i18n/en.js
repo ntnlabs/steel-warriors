@@ -72,7 +72,7 @@ SL_LANGS.en = {
     "sec_mission": "04 · MISSION <span id=\"specialCount\">★ SPECIAL MISSIONS 0 / 2</span>",
     "sec_profile": "00 · PILOT PROFILE <span>points · rank · records</span>",
     "sec_time_cam": "03 · START TIME AND CAMERA",
-    "sec_weapons": "02 · LOADOUT <span>Mk II/III = +30/+60% DMG</span>",
+    "sec_weapons": "02 · LOADOUT <span>Mk II/III = +30/+60% DMG · BALANCE <b id=\"credits\"></b></span>",
     "special_lock": "★ SPECIAL",
     "start_time_aria": "Mission start time",
     "start_time_out": "09:30 · DAY",
@@ -158,8 +158,9 @@ SL_LANGS.en = {
       <p><b>DUEL 1v1:</b> one opponent and you; the map, their mech and the difficulty (CADET / PILOT / VETERAN / ACE, or DUMMY — a practice target that does not shoot) are chosen in the hangar under the mission card. The opponent is an equal: full armor of the chosen machine, exact size, the same base speed and a loadout picked by the pilot inside, shoulder mounts included — a signature combo in the preferred mech, otherwise a choice by strategy within the limits of the mech; it shoots with the real damage of its weapons including the Mk level of each one (+30% per level, like your upgrades). It knows the duel is on and looks for you, but combat starts only with sensor contact; higher difficulty = faster and more accurate fire, a better sensor and bonus points. <b>DEFEND THE TOWN:</b> attackers come in waves from the forests around Nová Baňa and shoot at the buildings, not at you — until a hit, the noise of your guns or sensor contact gives you away, then they turn on you. The state of the town is in the mission objective (buildings standing out of the total); if more than half of them fall, the mission is lost even if your mech is still standing. A town building that you destroy costs you 50 points. <b>CONVOY ESCORT:</b> four trucks drive north on the road through the valley and you are their escort — bring at least two to the town (+100 points for each one delivered, −150 for a truck you destroy). Somewhere around halfway an ambush is waiting: powered-down mechs in the woods by the road, no signature, crouched, dark. When the convoy enters the trap they power up — what you get is the rising sound of a reactor start, an orange discharge around the mech, a yellow exclamation mark on the edge of the radar, steam, the torso rising from its crouch and, at night, just a blink of the searchlights; then they go dark and after 1.8 s move on the trucks in darkness, switching their lights on only for the attack, and they ignore you until you hit them or come close. You can find the ambush earlier if you walk ahead of the convoy — the sensor identifies a powered-down mech only within 30 m, a crouched one within about 22 m — and gunfire close by wakes it up.</p>
       <h3>SEARCHLIGHTS AND NIGHT</h3>
       <p><b>Searchlights:</b> switch them with <b>L</b> or the <b>🔦 LIGHTS</b> button at the top left; at mission start they are always off, even at night — turn them on when you want them. Powering down and an emergency shutdown from overheating switch them off, and they do not come back on by themselves. Not every night is the same: every mission has its own moon phase — at full moon (4 nights out of 30) you can see the terrain without lights, at new moon you see almost nothing without them. The weather is random too: clear (25%), ordinary haze (43%), thick fog (17%) or rain (15%). In fog all sensors, yours and theirs, have 30% less range and enemy pilots see you with their own eyes at only half the distance; weapon range does not change. Rain comes in three strengths: LIGHT RAIN, RAIN and DOWNPOUR. The stronger it is, the less you see (sensors by 5 to 20%, pilots' eyes by 15 to 45%) and the more mechs slip: feet spin when you set off, turns push you wide and stopping takes longer. A slow walk holds, a run does not. Cooling is 1, 2 or 5% better depending on the strength of the rain. The RAPTOR does not slip in the rain and sees as well as in the dry. Two jobs, depending on the mech: <b>the lamps at the waist light where you walk</b> — the direction of the legs, even with the turret turned aside — a wide, weaker cone; and <b>the lamps at the sides of the head light where you look and aim</b> — turret and full elevation, up and down — a narrow, stronger cone that lights the spot under your crosshair at night. The RAPTOR has just one of each, the VIPER one at the waist and two at the head, the BATTLEMASTER 4 at the waist fanned across the front, plus 2 at the head. The WOLVERINE has two at the waist and one swiveling searchlight on the left shoulder that follows the target: it looks at the nearest sensor contact, otherwise at the point you are aiming at. To the right its own head and weapon pod are in the way, that is the Wolverine's blind spot. On an enemy the torso lamps shine where its legs point, and the ones at the head shine at you in combat and straight ahead on patrol. <b>Every lamp can be shot out</b> — a direct hit on a lamp deals the full weapon damage to it (+10 points), a frontal torso hit has a 30% chance to scratch it for 40% of the damage; a broken lamp hangs crooked and the others keep shining, just weaker. Yours break the same way — the state is on the button (e.g. 3/4) and in the armor panel. Without searchlights you see next to nothing at night, only stars, the moon and lit windows. With them you see farther, but the light gives you away — an enemy sensor picks you up about 35% farther out (a broken lamp gives nothing away), and your sensor picks up a lit enemy just the same; lights do not extend tracking, the ceiling is always twice the sensor range. Enemy pilots run their own lights: patrols and searches at night are fully lit, the march on the convoy or the town is dark and they light up to attack; an ambusher stays dark until combat. During the day everyone has them off. The convoy trucks have lights at night too, so you will see beams beyond sensor range; a powered-down mech in ambush is dark, at reactor start its searchlights only blink. <b>Lights at night:</b> an AI pilot with no working lamps — broken or switched off — sees worse and loses up to 50% of accuracy (some lamps = proportionally less), while its radar keeps running. That is why it lights up to attack. This applies only at night — by day and at dusk broken lights do not affect an AI pilot and are not even reported.</p>
-      <h3>POINTS AND CIVILIAN BUILDINGS</h3>
+      <h3>POINTS, MONEY AND CIVILIAN BUILDINGS</h3>
       <p><b>Buildings are civilian targets:</b> a building that you destroy is −50 points in every mission except BATTLE FOR NOVÁ BAŇA, where demolition is an order (+50), and FREE ROAM (+50). You do not pay for a building destroyed by the enemy.</p>
+      <p><b>Money:</b> you leave every mission with one credit per point, even if you fail it. Completing it adds the contract reward shown on the mission card. The practice target in a duel pays nothing. In the hangar, credits upgrade your weapons to Mk II and Mk III, each one separately; a downgrade refunds the full price. A weapon you swap out goes into storage together with its upgrade. Your profile, credits and loadout are remembered by your browser.</p>
       <h3>HUD AND GAUGES</h3>
       <p>The <b>✦ BLOOM [T]</b> button in game (top left) or the <b>T</b> key toggles bloom and post-processing glow. <b>The torso dial</b> at the very top center of the screen is a top-down wireframe of your mech: the green rectangle of the legs always points up (walking direction) and the amber torso with its shoulders and barrels turns against it, so the shape tells you the direction and the amount of twist; the big arrows under the model make it even clearer (▲ = torso in line with the legs, ◀/▶ = sideways, ▼ = backwards) and the arc around it is the turret limit of your mech. Switching the camera with <b>C</b> shows just one word — CHASE, COCKPIT or TOP.</p>
       <h3>SENSOR, PATROLS, SPAWNS</h3>
@@ -239,6 +240,9 @@ SL_LANGS.en = {
     combat_4_vozidiel_dovezenych: " / 4 trucks delivered (+",
     combat_bodov_hodnost: " points</b> · rank <b>",
     combat_bodov_zaloha_pri_ceste_to_skusala_nevyslo_jej_to: " points). The roadside ambush gave it a try. It did not work out for them.",
+    combat_odmena: "◈ Reward: <b>+",
+    combat_zmluva: " (contract: ",
+    combat_na_ucte: " · balance <b>",
     combat_body_za_misiu: "★ Mission points: <b>",
     combat_budov_utocnikov_treba_zastavit_skor_nez_sa_dostanu_k: " buildings. Attackers have to be stopped before they reach the houses.",
     combat_budovy: "</b> · Buildings: <b>",
@@ -377,6 +381,7 @@ SL_LANGS.en = {
     data_znic_goliasa_sprievod_zniceny: "Destroy GOLIATH · escort destroyed: ",
     data_znicene: "Destroyed: ",
     decimal: ".",
+    thousand: ",",
     percent: "%",
     dubaj_jadro_mas: "THE CORE IS YOURS",
     enemies_konvoj: "CONVOY −",
@@ -395,6 +400,10 @@ SL_LANGS.en = {
     graphics_pozor: "CAUTION",
     hangar_aria_label_zbran_na_mounte: " aria-label='Weapon on mount ",
     hangar_bez_penazi: "INSUFFICIENT FUNDS",
+    hangar_kreditov: "</b><span>CREDITS</span></div>",
+    hangar_odmena: "REWARD: ",
+    hangar_novy_profil: "↺ NEW PROFILE",
+    hangar_naozaj_zmazat: "DELETE IT ALL?",
     hangar_bodov: " points",
     hangar_bodov_2: "</b><span>POINTS</span></div>",
     hangar_bodov_3: " POINTS",
