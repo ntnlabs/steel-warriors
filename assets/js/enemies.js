@@ -346,6 +346,7 @@ function enemyRaidFire(e, bld) {
   var blind = nightBlindMul(e);
   var to = new B.Vector3(bld.x + (Math.random() - .5) * 3 / blind, ty,
     bld.z + (Math.random() - .5) * 3 / blind);
+  markShot(e, to, bld);
   if (wp.key === "laser") {
     sndWeapon("laser", from, wp.level || 0);
     spawnTracer(from, to, ensureTracerMats().laserEnemy, 0.045, 0.15);
@@ -598,6 +599,7 @@ function enemyConvoyFire(e, v) {
   var blind = nightBlindMul(e);
   var to = new B.Vector3(v.x + (Math.random() - .5) * 2.4 / blind,
     terrainH(v.x, v.z) + 2.2, v.z + (Math.random() - .5) * 3.4 / blind);
+  markShot(e, to, v);
   if (wp.key === "laser") {
     sndWeapon("laser", from, wp.level || 0);
     spawnTracer(from, to, ensureTracerMats().laserEnemy, 0.045, 0.15);

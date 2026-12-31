@@ -289,6 +289,31 @@ function tryFire(dt) {
     fireWeapon(i);
   });
 }
+/* Odkiaľ a ktorým smerom by zbraň hráča práve teraz vystrelila.
+   Konvergencia: hlavne mieria do bodu zameriavača, nie rovnobežne
+   s ním — zásah pristane tam, kam ukazuješ, aj na blízko. Bod je
+   priesečník mieridla so svetom, nie zámok na cieľ. Sklon hlavne
+   dopočíta počítač: do účinného dostrelu strela dopadne na kríž, ďalej
+   už padá pod neho a mieridlo treba nadvihnúť. */
+function playerShot(idx) {
+  var key = G.loadout[idx], from = mountPosPlayer(idx), ray = aimRay();
+  var mt = G.mech.mounts[idx], reach = mt.reach || 1, range = weaponRange(key, mt);
+  var aimP = aimPointVec();
+  if (aimCache.sky) aimP = ray.from.add(ray.dir.scale(range));
+  /* cieľ bližšie než ústie (hlaveň opretá o mecha): strela vyjde pred ním */
+  var lead = B.Vector3.Dot(aimP.subtract(from), ray.dir);
+  if (lead < 1) from = from.add(ray.dir.scale(lead - 1));
+  var dir = aimP.subtract(from);
+  dir = dir.length() > 0.5 ? dir.normalize() : aimDirVec();
+  if (WEAPONS[key].arc) dir = elevDir(Math.atan2(dir.x, dir.z), shotElev(key, from, aimP, reach));
+  return { from: from, dir: dir, range: range, reach: reach };
+}
+function aimPlayerGuns(dt) {
+  aimGuns(playerRefs, G.elapsed - G.lastShotT < AIM_HOLD && G.power === "on" && !G.overheated, dt, function (mount) {
+    var w = mech.weapons.filter(function (v) { return v.mount === mount; })[0];
+    return w && G.loadout[w.idx] && G.wInt[w.idx] > 0 ? playerShot(w.idx).dir : null;
+  });
+}
 function fireWeapon(idx) {
   var key = G.loadout[idx], w = WEAPONS[key];
   if (!key || !w) return;
@@ -332,21 +357,7 @@ function fireWeapon(idx) {
         G.pz + (Math.random() - .5) * 18);
   });
   var pw = playerWeapon(idx);
-  var from = mountPosPlayer(idx);
-  /* konvergencia: hlavne mieria do bodu zameriavača, nie rovnobežne
-     s ním — zásah pristane tam, kam ukazuješ, aj na blízko. Bod je
-     priesečník mieridla so svetom, nie zámok na cieľ. Sklon hlavne
-     dopočíta počítač: do účinného dostrelu strela dopadne na kríž, ďalej
-     už padá pod neho a mieridlo treba nadvihnúť. */
-  var mt = G.mech.mounts[idx], reach = mt.reach || 1, range = weaponRange(key, mt);
-  var aimP = aimPointVec();
-  if (aimCache.sky) { var sky = aimRay(); aimP = sky.from.add(sky.dir.scale(range)); }
-  /* cieľ bližšie než ústie (hlaveň opretá o mecha): strela vyjde pred ním */
-  var sight = aimRay().dir, lead = B.Vector3.Dot(aimP.subtract(from), sight);
-  if (lead < 1) from = from.add(sight.scale(lead - 1));
-  var dir = aimP.subtract(from);
-  dir = dir.length() > 0.5 ? dir.normalize() : aimDirVec();
-  if (w.arc) dir = elevDir(Math.atan2(dir.x, dir.z), shotElev(key, from, aimP, reach));
+  var shot = playerShot(idx), from = shot.from, dir = shot.dir, reach = shot.reach, range = shot.range;
   if (pw) pw.recoil = 1;
   G.recoil = Math.min(.06, (G.recoil || 0) +
     (key === "ppc" ? .05 : key === "ac10" ? .04 : key === "laser" ? .014 : key === "mg" ? .007 : .026));
@@ -1298,6 +1309,46 @@ function kickKegs() {
   }
   step(G.px, G.pz, G.mech.scale, null);
   G.enemies.slice().forEach(function (e) { if (!e.dead) step(e.x, e.z, e.esc, e); });
+}
+/* NOHY A HAVOK: fyzika mechov nepozná, preto veci na zemi odkopnú tu, ty aj
+   nepriateľ rovnako. Debna pod kráčajúcim mechom praskne na dosky; blok, sud
+   aj diely vrakov odletia od nohy o niečo rýchlejšie, než ide mech. */
+function shoveProps() {
+  if (!physicsReady) return;
+  function feet(o, x, z, scale) {
+    var r = 1.4 * scale, y = footY(o), pace = groundPace(o);
+    /* half = polovičné rozmery telesa v jeho osiach, číslo = guľa */
+    function shove(mesh, body, half, prop) {
+      var at = mesh.getAbsolutePosition(), dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz);
+      if (d > r + 2.5 || at.y > y + 2.2 * scale || at.y < y - 2) return;
+      var gap = d - half;
+      if (half.x) {
+        var world = mesh.computeWorldMatrix(true), l = B.Vector3.TransformCoordinates(new B.Vector3(x, at.y, z), B.Matrix.Invert(world));
+        l.set(clamp(l.x, -half.x, half.x), clamp(l.y, -half.y, half.y), clamp(l.z, -half.z, half.z));
+        l = B.Vector3.TransformCoordinates(l, world);
+        gap = Math.hypot(l.x - x, l.z - z);
+      }
+      if (gap >= r) return;
+      if (d < 0.05) { dx = Math.sin(o.heading); dz = Math.cos(o.heading); d = 1; }
+      dx /= d; dz /= d;
+      if (prop && prop.kind === "crate" && pace > 0.5) {
+        fractureProp(prop, new B.Vector3(dx, 0, dz), 1.5 + pace * 0.3);
+        sndWreck("crunch", at, 9);
+        return;
+      }
+      if (buildingBlock(at.x + dx, at.z + dz, 1)) { var t = dx; dx = -dz; dz = t; } /* domy telesá nemajú: popri stene */
+      var v = body.getLinearVelocity(), dv = Math.max(2.5, (o.velX || 0) * dx + (o.velZ || 0) * dz + 1.5) - v.x * dx - v.z * dz;
+      if (dv <= 0) return;
+      dv *= body.getMassProperties().mass;
+      body.applyImpulse(new B.Vector3(dx * dv, dv * 0.12, dz * dv), new B.Vector3(at.x, at.y + 0.15, at.z));
+      if (prop && !(G.elapsed - prop.kickT < 0.8)) sndWreck(prop.kind === "block" ? "hitNear" : "clang", at, 6);
+      if (prop) prop.kickT = G.elapsed;
+    }
+    props.slice().forEach(function (p) { if (p.agg) shove(p.mesh, p.agg.body, p.mesh.getBoundingInfo().boundingBox.extendSize, p); });
+    debrisBodies.forEach(function (b) { if (b.deep && b.agg) shove(b.mesh, b.agg.body, Math.min(1, b.deep / 3)); });
+  }
+  if (!G.over) feet(G, G.px, G.pz, G.mech.scale);
+  G.enemies.forEach(function (e) { if (!e.dead && !e.fallen) feet(e, e.x, e.z, e.esc); });
 }
 /* tam, kde sa objaví nepriateľ, sud nestojí, inak by si hneď vybuchol pod nohami */
 function clearKegs(x, z, scale) {

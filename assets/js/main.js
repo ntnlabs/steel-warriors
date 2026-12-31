@@ -117,10 +117,11 @@ function advance(dt) {
     } else if (G.enemies.length > 0) G.waveT = null;
     pu = G.endCam ? updateEndCam(dt) : updatePlayer(dt);
     updateCamera(dt); /* pred paľbou: zameriavač = stred aktuálneho obrazu */
-    if (!G.endCam) tryFire(dt);
+    if (!G.endCam) { aimPlayerGuns(dt); tryFire(dt); }
     updateEnemies(dt);
     updateMechCollisions(dt); /* pevné telá mechov + nárazové poškodenie */
     kickKegs();
+    shoveProps();
     if (typeof updateConvoy === "function") updateConvoy(dt);
     updateSpecial(dt);
     updateBonuses();

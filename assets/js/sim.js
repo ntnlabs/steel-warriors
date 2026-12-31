@@ -360,20 +360,43 @@ function leanTorso(refs, torsoYaw, dt, move) {
   g.leanX = along * Math.cos(torsoYaw); g.leanZ = along * Math.sin(torsoYaw);
   return g;
 }
+/* RUKY PRI PAĽBE, rovnako u hráča aj nepriateľov: kým mech strieľa a ešte
+   AIM_HOLD sekúnd potom, sa ruky nehúpu a každá hlaveň ukazuje presne tam,
+   kam z nej strela letí, raketový pod teda do svojho oblúka.
+   refs.aimK = 0 voľná chôdza, 1 zbrane držia cieľ. */
+var AIM_HOLD = 2.5, GUN_TURN = 0.7; /* s; najväčšie vytočenie zbrane do strany (rad) */
+var gunInv = new B.Matrix(), gunDir = new B.Vector3();
+function freshNode(n) { if (n.parent) freshNode(n.parent); n.computeWorldMatrix(true); }
+/* dirOf(mount) = smer strely zo zbrane na tom mounte, null = zbraň nestrieľa */
+function aimGuns(refs, hot, dt, dirOf) {
+  var was = refs.aimK || 0, k = refs.aimK = clamp(was + (hot ? dt / 0.08 : -dt / 0.6), 0, 1);
+  if (!k && !was) return;
+  refs.weapons.forEach(function (w) {
+    var joint = w.elbow, dir = k ? dirOf(w.mount) : null, pod = w.kind === "shoulder";
+    if (!dir) { joint.rotation.y = 0; if (pod) joint.rotation.x = 0; return; }
+    freshNode(joint.parent);
+    joint.parent.getWorldMatrix().invertToRef(gunInv);
+    B.Vector3.TransformNormalToRef(dir, gunInv, gunDir);
+    var rest = pod ? 0 : joint.rotation.x; /* rameno a lakeť už nastavil animateMech */
+    joint.rotation.x = rest + (-Math.atan2(gunDir.y, Math.hypot(gunDir.x, gunDir.z)) - rest) * k;
+    joint.rotation.y = clamp(Math.atan2(gunDir.x, gunDir.z), -GUN_TURN, GUN_TURN) * k;
+    joint.computeWorldMatrix(true); w.node.computeWorldMatrix(true); w.muzzle.computeWorldMatrix(true);
+  });
+}
 function animateMech(refs, phase, speed, limp, torsoYaw, pitch, recoil, armRaise,
     droopL, droopR, dt, crouch, go) {
   if (!refs || !refs.legL) return;
   var cr = crouch || 0; /* čupnutie 0..1: bedrá dozadu, kolená ohnuté, panva dole */
   var amp = Math.tanh(Math.abs(speed) / 3.2) * (1 - limp * 0.45);
   var swing = Math.sin(phase), swingR = -swing;
-  var mo = refs.motion || {}, sway = mo.rigid ? 0 : amp;
+  var mo = refs.motion || {}, calm = amp * (1 - (refs.aimK || 0)), sway = mo.rigid ? 0 : calm;
   stepLegs(refs, phase, speed, dt, cr, limp, amp, go || {});
   refs.torso.rotation.y = torsoYaw; /* trup mieri nezávisle od nôh */
   var lean = leanTorso(refs, torsoYaw, dt, go && go.move || 0);
   var leanX = lean.leanX || 0;
   refs.tilt = pitch;
   refs.torso.rotation.x = refs.hunch + leanX - pitch + recoil + 0.10 * cr;
-  refs.torso.rotation.z = Math.sin(phase + Math.PI / 2) * 0.028 * (mo.roll || 1) * amp + (lean.leanZ || 0);
+  refs.torso.rotation.z = Math.sin(phase + Math.PI / 2) * 0.028 * (mo.roll || 1) * calm + (lean.leanZ || 0);
   if (refs.armL.shoulder) {
     refs.armL.shoulder.rotation.x = -leanX - pitch * 0.65 + swingR * 0.17 * sway - (armRaise || 0) * 0.3;
     refs.armL.shoulder.rotation.z = 0.10 + (droopL || 0) * 0.3;
@@ -825,6 +848,26 @@ function enemyPreferredRange(e) {
   var trackCap = enemySensor(e) * 2 - 12;
   return clamp(Math.min(pref, Math.max(55, longest * 0.62)), 34, Math.max(60, trackCap));
 }
+/* Kam nepriateľ naposledy strieľal: bod to na cieli who (null = hráč). Hlavne
+   ho sledujú, aj keď sa cieľ hýbe; o koľko nie je veža dotočená, o toľko
+   ukazujú vedľa, presne ako jeho strely. */
+function markShot(e, to, who) {
+  var at = who || { x: G.px, z: G.pz };
+  e.shotAt = { t: G.elapsed, who: who, x: to.x - at.x, y: to.y, z: to.z - at.z };
+}
+function aimEnemyGuns(e, dt) {
+  var s = e.shotAt, hot = !!s && G.elapsed - s.t < AIM_HOLD && !e.overheated, x, z, off;
+  if (s) {
+    x = s.who ? s.who.x : G.px; z = s.who ? s.who.z : G.pz;
+    off = e.heading + e.torsoAng - Math.atan2(x - e.x, z - e.z);
+  }
+  aimGuns(e.refs, hot, dt, function (mount) {
+    var w = e.weapons.filter(function (v) { return v.mount === mount; })[0];
+    if (!s || !w || w.int <= 0) return null;
+    var from = w.muzzle.getAbsolutePosition(), to = { x: x + s.x, y: s.y, z: z + s.z };
+    return elevDir(Math.atan2(to.x - from.x, to.z - from.z) + off, shotElev(w.key, from, to, w.reach));
+  });
+}
 function enemyFire(e, dist) {
   if (e.strat.noAttack) return; /* DUMMY: mieri, ale nestrieľa */
   var dx = G.px - e.x, dz = G.pz - e.z;
@@ -911,6 +954,7 @@ function enemyFire(e, dist) {
   /* hlaveň sa zbieha na vybrané miesto tvojho mecha; o koľko veža
      ešte nedotočila, o toľko strela minie */
   var keg = pickKeg(e, wp), aim = keg || pickEnemyAim(e);
+  markShot(e, aim, null);
   var shotYaw = Math.atan2(aim.x - from.x, aim.z - from.z) + barrelYaw - wantYaw;
   var bf = { x: Math.sin(shotYaw), z: Math.cos(shotYaw) };
   var slope = clamp((aim.y - from.y) / Math.max(1, Math.hypot(aim.x - from.x, aim.z - from.z)), Math.tan(PITCH_MIN), Math.tan(PITCH_MAX));
@@ -1532,6 +1576,7 @@ function updateEnemies(dt) {
     animateMech(e.refs, e.walk + e.phase, gaitSpeed, e.legWear, e.torsoAng, e.pitch,
       e.flashT * 0.12, 0, 1 - e.parts.la, 1 - e.parts.ra, dt, hopBend(e, 0, dt),
       { move: mv, side: strafe, yaw: yawRate });
+    aimEnemyGuns(e, dt);
     var hpF = clamp(e.hp / e.maxHp, 0, 1);
     var tint = 0.45 + 0.55 * hpF;
     if (e.refs.mats) Object.keys(e.refs.mats).forEach(function (k) {
