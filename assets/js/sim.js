@@ -1319,7 +1319,7 @@ function updateEnemies(dt) {
             -e.twist, e.twist);
       e.raidCd -= dt;
       if (rd <= 60 && e.raidCd <= 0 && G.elapsed > G.graceUntil && !G.over
-          && !segmentBuilding(e.x, e.z, raidB.x, raidB.z, G.mission.id === "defense" ? raidB : null)
+          && !segmentBuilding(e.x, e.z, raidB.x, raidB.z, raidB)
           && !(MAP.faults && segmentTerrain(e.x, e.z, raidB.x, raidB.z))) {
         enemyRaidFire(e, raidB);
         e.raidCd = 2.8 + Math.random() * 1.4;

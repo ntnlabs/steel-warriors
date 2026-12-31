@@ -53,14 +53,33 @@ var meter = testParam("meraj") === null ? null : (function () {
     log = [];
   };
 })();
+/* HERNÝ ČAS beží rovnako rýchlo pri každom FPS: snímka dlhšia než STEP_MAX
+   sa odohrá na viac krokov. Zo záseku dlhšieho než FRAME_MAX sa zvyšok
+   zahodí, aby hráč neprišiel o pol boja naraz. */
+var STEP_MAX = 0.05, FRAME_MAX = 0.25;
+function gameOn() { return G && G.running && !G.paused && !G.loading; }
 function frame() {
-  frameNo++;
-  var now = performance.now();
-  var rawMs = now - lastFrame, dt = clamp(rawMs / 1000, 0.001, 0.05);
+  var now = performance.now(), rawMs = now - lastFrame;
   lastFrame = now;
   if (waterMat) waterMat.setFloat("time", now / 1000);
   if (G && G.running && G.loading) holdStart(now);
-  if (G && G.running && !G.paused && !G.loading) {
+  var time = clamp(rawMs / 1000, 0.001, FRAME_MAX), steps = Math.ceil(time / STEP_MAX - 0.001), inWater = false;
+  for (var i = 0; i < steps; i++) {
+    /* medzi krokmi sa nekreslí; bez tohto by ústia hlavní a zásahové diely
+       ostali tam, kde ich videla posledná snímka */
+    if (i) scene.incrementRenderId();
+    inWater = advance(time / steps);
+  }
+  if (gameOn()) { updateHUD(time, inWater); checkQuality(rawMs); }
+  updateRainSound();
+  scene.render();
+  if (meter) meter(rawMs, performance.now() - now);
+}
+/* jeden krok sveta; vráti, či hráč stojí vo vode */
+function advance(dt) {
+  var pu = null;
+  frameNo++;
+  if (gameOn()) {
     G.elapsed += dt;
     if (!G.timePaused) G.time = (G.time + dt * G.timeSpeed / 150) % 24;
     /* posily podľa misie */
@@ -90,7 +109,7 @@ function frame() {
         spawnRaidWave(n);
       }
     } else if (G.enemies.length > 0) G.waveT = null;
-    var pu = G.endCam ? updateEndCam(dt) : updatePlayer(dt);
+    pu = G.endCam ? updateEndCam(dt) : updatePlayer(dt);
     updateCamera(dt); /* pred paľbou: zameriavač = stred aktuálneho obrazu */
     if (!G.endCam) tryFire(dt);
     updateEnemies(dt);
@@ -114,8 +133,6 @@ function frame() {
     fill.position.copyFrom(camera.position);
     fill.direction = (G.camMode === 2 ? aimDirVec()
       : camTarget.subtract(camera.position)).normalize();
-    updateHUD(dt, pu.inWater);
-    checkQuality(rawMs);
   }
   updateDeep(dt);
   updateSteam(dt);
@@ -127,10 +144,8 @@ function frame() {
   if (flash.intensity > 0) flash.intensity = Math.max(0, flash.intensity - dt * 2600);
   updateServo(dt);
   updateHeatSound(dt);
-  updateRainSound();
   updateZoom(dt); /* aj v pauze/hangári: zoom sa plynule vráti na 1× */
-  scene.render();
-  if (meter) meter(rawMs, performance.now() - now);
+  return !!pu && pu.inWater;
 }
 engine.runRenderLoop(function () {
   try { frame(); }
