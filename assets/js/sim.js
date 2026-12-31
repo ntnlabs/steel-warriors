@@ -186,7 +186,7 @@ function updateSky() {
   if (MAP.plan) hemi.intensity += 0.5 * clamp(-elev * 3, 0, 1); /* svetlá veľkomesta */
   hemi.diffuse.copyFrom(flashed(B.Color3.Lerp(P.mid, new B.Color3(1, 1, 1), 0.35), 0.8));
   hemi.groundColor = B.Color3.FromHexString(elev > 0.1 ? "#4a5a3a" : "#1c2430");
-  fill.intensity = 0.04 + dayF * 0.89; /* kamerový fill v noci nesvieti */
+  fill.intensity = Math.max(G && G.endCam ? 5 : 0, 0.04 + dayF * 0.89); /* kamerový fill v noci nesvieti, len pri záverečnej kamere */
   fill.diffuse.copyFrom(B.Color3.Lerp(P.fog, new B.Color3(1, 1, 1), 0.45));
   try { scene.environmentIntensity = 0.06 + dayF * 1.34; } catch (e) {}
   scene.ambientColor.set(0.03 + dayF * 0.41, 0.03 + dayF * 0.37, 0.035 + dayF * 0.325);
@@ -1510,12 +1510,16 @@ function updateCamera(dt) {
      zapnutý: orbit je 0 a kamera je za vežou ako doteraz */
   var yaw = G.heading - G.torso + G.camOrbit;
   var lookPitch = clamp(G.pitch + G.camOrbitPitch, -0.75, 0.85);
-  if (G.wreck) { yaw = G.wreck.yaw; lookPitch = -0.38; dist = (6 + 9 * scale) * (portrait ? 1.3 : 1); side = lift = 0; } /* krúži okolo vraku */
+  var end = G.endCam, midY = 4.9 - playerRefs.crouchDrop * (G.crouchAmt || 0);
+  if (end) { /* krúži okolo mecha: vrak leží, víťaz stojí */
+    yaw = end.yaw; lookPitch = end.dead ? -0.38 : -0.2; side = lift = 0; midY = end.dead ? 1.6 : 3.9;
+    dist = (6 + (end.dead ? 9 : 11) * scale) * (portrait ? 1.3 : 1);
+  }
   var dir = new B.Vector3(Math.sin(yaw) * Math.cos(lookPitch),
     Math.sin(lookPitch), Math.cos(yaw) * Math.cos(lookPitch));
   var right = new B.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   var pivot = new B.Vector3(G.px,
-    baseY + (G.wreck ? 1.6 : 4.9 - playerRefs.crouchDrop * (G.crouchAmt || 0)) * scale, G.pz);
+    baseY + midY * scale, G.pz);
   desired = pivot.add(right.scale(side)).subtract(dir.scale(dist));
   desired.y += lift;
   /* kamera sa neponorí do terénu, vody ani budovy za mechom; k mechovi
@@ -1529,6 +1533,8 @@ function updateCamera(dt) {
   }
   for (var ci = 0; ci < 8 && pointInBuilding(desired.x, desired.y, desired.z, 0.4); ci++)
     desired = pivot.add(desired.subtract(pivot).scale(0.82));
+  if (end) for (ci = 0; ci < 5 && segmentBuilding(G.px, G.pz, desired.x, desired.z); ci++) /* dom pred mechom: bližšie k nemu */
+    desired = pivot.add(desired.subtract(pivot).scale(0.82));
   if (G.camSnap) { camPos.copyFrom(desired); G.camSnap = false; }
   else {
     var lerpF = 1 - Math.exp(-dt * (far ? 3.4 : 6.0));
@@ -1540,7 +1546,7 @@ function updateCamera(dt) {
   var sh2 = shake * 0.5;
   camera.position.x += (Math.random() - .5) * sh2;
   camera.position.y += (Math.random() - .5) * sh2;
-  if (G.wreck) camTarget.copyFrom(pivot);
+  if (end) camTarget.copyFrom(pivot);
   else camTarget.copyFrom(camera.position).addInPlace(dir.scale(100));
   camera.setTarget(camTarget);
   shake = Math.max(0, shake - dt * 1.6);

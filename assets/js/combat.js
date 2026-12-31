@@ -1507,16 +1507,40 @@ function wonText(armor) {
   return armor >= 0.9 ? T.combat_ciel_splneny_cely : armor >= 0.6 ? T.combat_ciel_splneny_zaplaty
     : armor >= 0.25 ? T.combat_ciel_splneny_diery : T.combat_ciel_splneny_zdrapy;
 }
-/* VRAK: zničený mech hráča sa zvalí ako nepriateľský (startFall), horí a kamera
-   okolo neho krúži (updateCamera). Tabuľka príde o WRECK_T sekúnd alebo po
-   klávese či kliknutí; prvú sekundu a pol sa nepreskakuje, hráč ešte strieľa. */
-var WRECK_T = 5;
-function startWreck() {
-  var a = G.hitFrom, dir = a ? new B.Vector3(G.px - a[0], 0, G.pz - a[1]) : aimDirVec();
-  G.air = null; G.lights = false; G.keys = {};
-  G.wreck = { t: 0, yaw: G.heading - G.torso + (G.camOrbit || 0) };
+/* ZÁVEREČNÁ KAMERA: po výhre aj po zničení krúži okolo mecha hráča
+   (updateCamera). Tabuľka príde o END_CAM_T sekúnd alebo po klávese či kliknutí;
+   prvú sekundu a pol sa nepreskakuje, hráč ešte strieľa. */
+var END_CAM_T = 5, END_CAM_TURN = 0.5; /* s, rad/s */
+function startEndCam(dead) {
+  G.keys = {}; G.joy.x = G.joy.y = G.torsoTouch = G.pitchTouch = 0;
+  G.endCam = { t: 0, yaw: G.heading - G.torso + (G.camOrbit || 0), dead: dead };
   G.camMode = 0; applyCamMode();
-  var ref = playerRef;
+  document.getElementById("game").classList.add("endcam");
+  skyT = 0; /* v noci si kamera prisvieti (updateSky) */
+  if (dead) { startWreck(); return; }
+  /* stromy, ktoré by na dráhe kamery stáli pred víťazom, zmiznú pri strihu; za ním les ostane */
+  G.destructibles.forEach(function (d) {
+    var dx = d.x - G.px, dz = d.z - G.pz;
+    if (d.dead || d.type !== "tree" || Math.hypot(dx, dz) > 11 + 11 * G.mech.scale) return;
+    var a = Math.atan2(-dx, -dz) - G.endCam.yaw, sweep = END_CAM_T * END_CAM_TURN;
+    a = (a + 0.5 + 4 * Math.PI) % (2 * Math.PI) - 0.5;
+    if (a < sweep + 0.5) { uproot(d); d.mesh.setEnabled(false); }
+  });
+}
+function updateEndCam(dt) {
+  var c = G.endCam;
+  c.t += dt; c.yaw += dt * END_CAM_TURN;
+  if (c.t > END_CAM_T) showEnd();
+  if (!c.dead) return updatePlayer(dt); /* víťaz ešte dokráča a zastane */
+  updateFall(playerRef, dt);
+  emitterRates(playerRef, "torso", 0);
+  return { inWater: G.inWater };
+}
+function skipEndCam() { if (G && G.endCam && G.endCam.t > 1.5) showEnd(); }
+/* zničený mech hráča sa zvalí ako nepriateľský (startFall) a horí */
+function startWreck() {
+  var a = G.hitFrom, dir = a ? new B.Vector3(G.px - a[0], 0, G.pz - a[1]) : aimDirVec(), ref = playerRef;
+  G.air = null; G.lights = false;
   ref.x = G.px; ref.z = G.pz; ref.heading = G.heading; ref.baseY = footY(G);
   ref.refs.pivot = mechRoot; ref.refs.root.rotation.y = G.heading;
   mechRoot.rotation.set(0, 0, 0);
@@ -1536,16 +1560,7 @@ function startWreck() {
     if (d.dead || d.type !== "tree" || Math.hypot(dx, dz) > 9 + 9 * G.mech.scale) return;
     d.dead = true; fallTree(d, dx, dz);
   });
-  document.getElementById("game").classList.add("wreck");
 }
-function updateWreck(dt) {
-  G.wreck.t += dt; G.wreck.yaw += dt * 0.5;
-  updateFall(playerRef, dt);
-  emitterRates(playerRef, "torso", 0);
-  if (G.wreck.t > WRECK_T) showEnd();
-  return { inWater: G.inWater };
-}
-function skipWreck() { if (G && G.wreck && G.wreck.t > 1.5) showEnd(); }
 function showEnd() {
   var end = document.getElementById("endOverlay");
   if (!end.classList.contains("hidden")) return;
@@ -1559,7 +1574,7 @@ function gameOver(won) {
     explodeFx(G.px, terrainH(G.px, G.pz) + 3, G.pz,
       Math.min(3.1, 1.6 + G.mech.tons / 60), true, G.mech.tons);
     sndWreck("mechDown", null, G.mech.tons);
-    if (G.hp <= 0) startWreck();
+    if (G.hp <= 0) startEndCam(true);
   }
   commitDriver(won);
   var secs = Math.round(G.elapsed); /* herný čas: pauza sa nepočíta */
@@ -1592,8 +1607,12 @@ function gameOver(won) {
     (DRIVER.byMission[G.mission.id] || 0) + "</b>" +
     (G.killerName ? T.combat_zabil_ta_pilot + G.killerName + "</b>." : "") +
     pilotEndStatsHtml();
-  if (G.wreck) return; /* tabuľku ukáže updateWreck */
+  if (G.endCam) return; /* tabuľku ukáže updateEndCam */
   var gid = gameId;
-  setTimeout(function () { if (gid === gameId) showEnd(); }, won ? 600 : 1400);
+  setTimeout(function () {
+    if (gid !== gameId) return;
+    if (won) startEndCam(false); /* sekunda na to, aby bolo vidno posledný výbuch */
+    else showEnd();
+  }, won ? 1000 : 1400);
 }
 

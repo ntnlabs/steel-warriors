@@ -64,7 +64,7 @@ function cleanupGame() {
   dmgNums.forEach(function (n) { if (n.el.parentNode) n.el.parentNode.removeChild(n.el); });
   dmgNums = [];
   document.getElementById("hpBars").innerHTML = "";
-  document.getElementById("game").classList.remove("wreck");
+  document.getElementById("game").classList.remove("endcam");
   document.getElementById("loadOverlay").classList.add("hidden");
   disposeRefSystems(playerRef);
   cleanupWorld();

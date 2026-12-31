@@ -27,7 +27,7 @@ function startCenterLegs(){
 }
 addEventListener("keydown",function(e){
   if(!G||!G.running)return;
-  if(G.wreck){ if(!e.repeat)skipWreck(); return; }
+  if(G.endCam){ if(!e.repeat)skipEndCam(); return; }
   G.keys[e.code]=true;
   /* 1–4 = paľba jednotlivej zbrane (tryFire číta držané klávesy);
      tu len zvýrazníme jej riadok v paneli ZBRANE */
@@ -161,7 +161,7 @@ var BUTTON_BIT=[1,4,2];
 addEventListener("pointermove",function(e){ if(e.pointerType==="touch")return; sawPointerMouse=true;
   if(e.button>=0){ if(e.buttons&BUTTON_BIT[e.button])mouseFireDown(e); else mouseFireUp(e); }
   mouseAim(e); });
-addEventListener("pointerdown",function(e){ skipWreck(); if(e.pointerType==="touch")return; sawPointerMouse=true; mouseFireDown(e); });
+addEventListener("pointerdown",function(e){ skipEndCam(); if(e.pointerType==="touch")return; sawPointerMouse=true; mouseFireDown(e); });
 addEventListener("pointerup",function(e){ if(e.pointerType==="touch")return; mouseFireUp(e); });
 addEventListener("pointercancel",function(){ if(G){G.firing=false;G.firing2=false;} zoomSrc.wheel=false; resetMouseLast(); });
 addEventListener("mousemove",function(e){ if(!sawPointerMouse)mouseAim(e); });

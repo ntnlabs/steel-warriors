@@ -295,7 +295,7 @@ function soakSky() {
   sun.intensity *= 0.6; sun.diffuse.multiplyInPlace(new B.Color3(0.45, 0.95, 0.95));
   hemi.intensity = hemi.intensity * 1.1 + 0.05;
   hemi.diffuse.multiplyInPlace(new B.Color3(0.45, 0.95, 1)); hemi.groundColor.set(0.03, 0.14, 0.15);
-  fill.intensity *= 0.45;
+  if (!G.endCam) fill.intensity *= 0.45; /* záverečná kamera si svieti naplno */
   scene.environmentIntensity *= 0.5;
   sunFlare.power = 0;
   murk();

@@ -91,9 +91,9 @@ function frame() {
         if (G.mission.id === "protect") spawnRaidWave(n); else spawnWave(n);
       }
     } else if (G.enemies.length > 0) G.waveT = null;
-    var pu = G.wreck ? updateWreck(dt) : updatePlayer(dt);
+    var pu = G.endCam ? updateEndCam(dt) : updatePlayer(dt);
     updateCamera(dt); /* pred paľbou: zameriavač = stred aktuálneho obrazu */
-    if (!G.wreck) tryFire(dt);
+    if (!G.endCam) tryFire(dt);
     updateEnemies(dt);
     updateMechCollisions(dt); /* pevné telá mechov + nárazové poškodenie */
     kickKegs();

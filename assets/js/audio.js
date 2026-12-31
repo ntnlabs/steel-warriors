@@ -53,9 +53,10 @@ function syncSndBtn() {
     : T.audio_zvuk_este_nebezi + (sndErr ? " (" + sndErr + ")" : "") +
       T.audio_klikni_rozbehne_sa_a_zapipa_na_test;
 }
-/* HUDBA V HANGÁRI: slučku skladá tools/hudba.py; mp3 má na oboch koncoch
-   pol sekundy navyše, aby na spoji nebola medzera. Mimo hangára dohasne. */
-var MUSIC_LOOP = 32 * 4 * 60 / 92, MUSIC_GAIN = 0.12, musicOn = true, music = { buf: null, src: null, wait: false };
+/* HUDBA V HANGÁRI: MUSIC_LOOP je presná dĺžka slučky v sekundách; mp3 má na
+   oboch koncoch pol sekundy navyše (koniec slučky pred začiatkom a začiatok za
+   koncom), aby na spoji nebola medzera. Mimo hangára dohasne. */
+var MUSIC_LOOP = 3275851 / 48000, MUSIC_GAIN = 0.12, musicOn = true, music = { buf: null, src: null, wait: false };
 function syncMusic() {
   var on = musicOn && !sndMuted, b = document.getElementById("musicBtn");
   b.classList.toggle("rtx-on", on); b.setAttribute("aria-pressed", on);
