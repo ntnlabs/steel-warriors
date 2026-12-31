@@ -109,10 +109,17 @@ v `assets/js/mech-models.js`. Pravidlá pre `.glb` (mená kĺbov, úchyt a
 
 ## Testovacia a ostrá verzia
 
-Jediný vypínač je `TEST_BUILD` na začiatku `assets/js/data.js`. Pred vydaním
-sa prepne na `false`: tým sa zamknú mechy, ktoré si hráč musí získať, a adresa
-stránky prestane hru ovplyvňovať. Kým je `true`, počasie vydrží len 1 až 3
-minúty (v ostrej verzii 3 až 7) a fungujú:
+Hra to pozná sama podľa adresy (`TEST_BUILD` na začiatku `assets/js/data.js`),
+pred vydaním netreba nič prepínať:
+
+- **`http://localhost`** je testovacia verzia: všetky mechy sú odomknuté, pilot
+  je NTN a fungujú parametre nižšie.
+- **Každá iná adresa** je ostrá verzia: beta pre pilota GUEST, mechy, ktoré si
+  hráč musí získať, sú zamknuté a parametre v adrese nerobia nič.
+
+Ostrú verziu si doma pozrieš cez `http://127.0.0.1:8000/` namiesto `localhost`.
+
+V testovacej verzii počasie vydrží len 1 až 3 minúty (v ostrej 3 až 7) a fungujú:
 
 - `?meraj` — vľavo na obraze snímky za sekundu, čas procesora a grafickej karty
   a koľko percent misie šlo pod 20 a pod 10 FPS

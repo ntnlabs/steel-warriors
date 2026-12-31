@@ -1139,7 +1139,7 @@ function damagePlayer(dmg, fromX, fromZ, weaponKey, level, point, attacker, spla
   }
   if (attacker && attacker.statRec) {
     /* životné štatistiky: zásah, spôsobené poškodenie bez overkillu
-       a prípadné zabitie NTN konkrétnemu pilotovi */
+       a prípadné zabitie hráča konkrétnemu pilotovi */
     var dealtCapped = Math.min(dmg, Math.max(0, G.hp));
     attacker.statRec.hits++;
     attacker.statRec.dmgDealt += dealtCapped;

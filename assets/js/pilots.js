@@ -264,7 +264,7 @@ function enemyWeaponLevels(def, keys, cls, ai, opts, combo) {
 }
 /* ---------- ŽIVOTNÉ ŠTATISTIKY PILOTOV ----------
    Každému z 20 AI pilotov sa interne eviduje celý život: misie,
-   výhry/prehry, úmrtia a prežitia, zabitia NTN, spôsobené a prijaté
+   výhry/prehry, úmrtia a prežitia, zabitia hráča, spôsobené a prijaté
    poškodenie, škoda na meste/konvoji, salvy, zásahy, prehriatia,
    nasadenia na preferovanom mechovi a čas v boji. Na konci misie
    z toho vzniknú ocenenia v štýle Worms a tabuľka pilotov misie;
@@ -353,8 +353,8 @@ function pilotStatNums(st) {
   return "<span><b>" + st.missions + T.pilots_misii
     + "<span class='hot'><b>" + st.wins + "–" + st.losses + T.pilots_vyhry_prehry
     + "<span><b>" + st.deaths + " / " + st.survived + T.pilots_padol_prezil
-    + "<span class='hot'><b>" + st.kills + T.pilots_zabiti_ntn
-    + "<span><b>" + Math.round(st.dmgDealt) + T.pilots_dmg_ntn
+    + "<span class='hot'><b>" + st.kills + T.pilots_zabiti + DRIVER.name + "</span>"
+    + "<span><b>" + Math.round(st.dmgDealt) + T.pilots_dmg_hraca + DRIVER.name + "</span>"
     + "<span><b>" + Math.round(st.dmgTaken) + T.pilots_dmg_prijal
     + (st.objDmg > 0 ? "<span><b>" + Math.round(st.objDmg) + T.pilots_dmg_ciel : "")
     + "<span><b>" + st.shots + T.pilots_salv
@@ -378,7 +378,7 @@ function renderPilotStats() {
   var sum = played.length
     ? T.pilots_odohranych_misii + DRIVER.missions + "</b>"
       + (lw ? T.pilots_najviac_vyhier + lw.name + " (" + lw.v + ")</b>" : "")
-      + (lk ? T.pilots_zabil_ntn + lk.name + " (" + lk.v + "×)</b>" : "")
+      + (lk ? T.pilots_zabil + DRIVER.name + " <b>" + lk.name + " (" + lk.v + "×)</b>" : "")
       + (ld ? T.pilots_najvacsia_hrozba + ld.name + " (" + Math.round(ld.v) + T.pilots_dmg : "")
     : T.pilots_20_pilotov_caka_na_prvu_misiu_statistiky_sa_zacnu_pi;
   var html = "<button type='button' class='ps-toggle' id='pilotStatsToggle' aria-expanded='"
@@ -445,7 +445,7 @@ function pilotEndStatsHtml() {
   }
   var awards = [];
   if (G.killerName)
-    awards.push([T.pilots_zabijak_ntn, G.killerName, T.pilots_posledny_zasah_bol_jeho]);
+    awards.push([T.pilots_zabijak + DRIVER.name, G.killerName, T.pilots_posledny_zasah_bol_jeho]);
   var t;
   if ((t = top("dmgDealt", 1)))
     awards.push([T.pilots_najvacsia_hrozba_2, t.name,
@@ -507,7 +507,7 @@ function pilotEndStatsHtml() {
       + (rec.boss ? T.pilots_golias : "")
       + " · " + (rec.alive ? T.pilots_prezil : T.pilots_padol)
       + "</span></div><div class='ps-nums'>"
-      + "<span><b>" + Math.round(rec.dmgDealt) + T.pilots_dmg_ntn
+      + "<span><b>" + Math.round(rec.dmgDealt) + T.pilots_dmg_hraca + DRIVER.name + "</span>"
       + (rec.objDmg > 0 ? "<span><b>" + Math.round(rec.objDmg) + T.pilots_dmg_ciel : "")
       + "<span><b>" + Math.round(rec.dmgTaken) + T.pilots_dmg_prijal
       + "<span><b>" + rec.shots + " / " + rec.hits + T.pilots_salv_zasahov

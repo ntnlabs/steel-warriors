@@ -18,6 +18,8 @@ function renderDriver(){
     +"<div class='dbar'><div class='lbl'>"+(r.next?T.hangar_dalsia_hodnost+r.next+T.hangar_od+r.nextAt+T.hangar_bodov:T.hangar_najvyssia_hodnost)+"</div>"
     +"<div class='track'><i style='width:"+pct+"%'></i></div></div></div>"
     +"";
+  document.getElementById("systemState").textContent=TEST_BUILD?T.system_online:T.system_beta;
+  document.getElementById("pilotName").textContent=DRIVER.name;
   var dp=document.getElementById("driverPoints");
   if(dp)dp.textContent=DRIVER.points;
 }

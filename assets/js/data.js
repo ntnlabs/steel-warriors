@@ -9,12 +9,13 @@
    STEEL LEGION '89 — retro mech hra. Flat shading, žiadne textúry.
    ============================================================ */
 
-/* TESTOVACIA VERZIA: jediný vypínač všetkého, čo hráč nesmie dostať.
-   true  = všetky mechy odomknuté, platia parametre v adrese (testParam)
-           a počasie sa mení častejšie
-   false = ostrá verzia: nič z toho neexistuje, adresa hru neovplyvní.
-   Pred vydaním prepnúť na false. */
-var TEST_BUILD=true;
+/* TESTOVACIA VERZIA: jediný vypínač všetkého, čo hráč nesmie dostať. Hra ho
+   nastaví sama podľa adresy, pred vydaním netreba nič prepínať.
+   http://localhost = všetky mechy odomknuté, platia parametre v adrese
+           (testParam), počasie sa mení častejšie, pilot NTN
+   čokoľvek iné = ostrá verzia pre hostí: nič z toho neexistuje. Ako hosť sa
+           dá pozrieť aj doma, cez http://127.0.0.1 namiesto localhost. */
+var TEST_BUILD=location.hostname==="localhost";
 /* hodnota ?parametra z adresy; null = nie je tam alebo je to ostrá verzia.
    Adresu nikde inde nečítať, inak by parameter obišiel vypínač. */
 function testParam(name){
@@ -565,7 +566,7 @@ var DIFFS=[
    Profil zatiaľ žije v tejto relácii stránky — dátový tvar je zámerne
    jeden objekt, aby sa neskôr dal celý uložiť na server (trvalý profil,
    rebríček, multiplayer) bez prepisovania hry. */
-var DRIVER={name:"NTN",points:0,kills:0,missions:0,wins:0,best:0,byMission:{},byMech:{},won:{}};
+var DRIVER={name:TEST_BUILD?"NTN":T.pilot_guest,points:0,kills:0,missions:0,wins:0,best:0,byMission:{},byMech:{},won:{}};
 /* Špeciálny mech sa odomkne po splnení oboch špeciálnych misií;
    do odomknutia sa v textoch hry nespomína — ani meno, ani nič. */
 function mechUnlocked(m){ return TEST_BUILD||mechEarned(m); }
