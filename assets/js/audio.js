@@ -27,7 +27,7 @@ var SOUND_FILES = {
   stepWater0: [2, 0.6], stepWater1: [2, 0.45], stepWater2: [2, 0.42], stepWater3: [2, 0.45],
   servoLoop: [1, 0.85], idleLoop: [1, 1.1], turboLoop: [1, 0.22], clunk: [2, 1.4], creakShort: [3, 0.8], creak: [2, 0.85],
   explosion: [3, 1.36], slam: [2, 1.3], mechDown: [3, 1.1], clang: [3, 1.7], crunch: [3, 1.5],
-  treeFall: [3, 0.75], houseFall: [2, 1], carCrush: [3, 0.65], splash: [2, 1.3],
+  treeFall: [3, 0.75], houseFall: [2, 1], carCrush: [3, 0.9], splash: [2, 1.3],
   thunder: [2, 2.1], reactorStart: [1, 0.35], sonar: [1, 1], rainLoop: [1, 1], steamLoop: [1, 1], fanLoop: [1, 1]
 };
 function loadSounds() {
