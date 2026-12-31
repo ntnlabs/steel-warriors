@@ -38,25 +38,29 @@ function holdStart(now) {
   document.getElementById("loadOverlay").classList.add("hidden");
 }
 /* ?meraj (len testovacia verzia): kto brzdí. CPU = práca skriptu na snímke,
-   GPU = práca grafickej karty (prehliadač ju nemusí prezradiť), v ms. */
+   GPU = práca grafickej karty (prehliadač ju nemusí prezradiť), v ms.
+   Pod 20 a pod 10 FPS = koľko percent času tejto misie; pod 10 sa hra spomaľuje. */
 var meter = testParam("meraj") === null ? null : (function () {
-  var box = document.createElement("div"), card = new B.EngineInstrumentation(engine), calls = new B.SceneInstrumentation(scene), log = [];
+  var box = document.createElement("div"), card = new B.EngineInstrumentation(engine), calls = new B.SceneInstrumentation(scene), log = [], round = null, all, slow, crawl;
   card.captureGPUFrameTime = true;
   box.style.cssText = "position:fixed;left:8px;top:32%;z-index:99;width:215px;padding:6px 10px;background:#000c;color:#9f9;font:12px monospace;white-space:pre-wrap;pointer-events:none";
   document.body.appendChild(box);
+  function share(t) { return all ? (100 * t / all).toFixed(1).replace(".", ",") + " %" : "–"; }
   return function (ms, js) {
+    if (round !== G) { round = G; all = slow = crawl = 0; }
+    if (gameOn() && !G.over && ms < 3000) { all += ms; if (ms > 50) slow += ms; if (ms > 100) crawl += ms; } /* dlhšie = skrytá karta */
     if (log.push([ms, js, card.gpuFrameTimeCounter.current / 1e6]) < 60) return;
     var mid = [0, 1, 2].map(function (k) { return log.map(function (l) { return l[k]; }).sort(function (a, b) { return a - b; }); });
     box.textContent = "FPS " + Math.round(1000 / mid[0][30]) + "   najdlhšia " + Math.round(mid[0][59]) + " ms\nCPU " + mid[1][30].toFixed(1)
-      + " ms   GPU " + (mid[2][30] > 0 ? mid[2][30].toFixed(1) + " ms" : "?") + "\nkreslení " + calls.drawCallsCounter.current + "   stromov " + forest.trees.length
+      + " ms   GPU " + (mid[2][30] > 0 ? mid[2][30].toFixed(1) + " ms" : "?") + "\npod 20 FPS " + share(slow) + "\npod 10 FPS " + share(crawl) + "\nkreslení " + calls.drawCallsCounter.current + "   stromov " + forest.trees.length
       + "   kvalita -" + Math.max(0, qualityStep) + "\n" + engine.getRenderWidth() + "×" + engine.getRenderHeight() + "\n" + engine.getGlInfo().renderer;
     log = [];
   };
 })();
 /* HERNÝ ČAS beží rovnako rýchlo pri každom FPS: snímka dlhšia než STEP_MAX
    sa odohrá na viac krokov. Zo záseku dlhšieho než FRAME_MAX sa zvyšok
-   zahodí, aby hráč neprišiel o pol boja naraz. */
-var STEP_MAX = 0.05, FRAME_MAX = 0.25;
+   zahodí: hra sa radšej trochu spomalí, než by hráča prekvapila skokom. */
+var STEP_MAX = 0.05, FRAME_MAX = 0.1;
 function gameOn() { return G && G.running && !G.paused && !G.loading; }
 function frame() {
   var now = performance.now(), rawMs = now - lastFrame;

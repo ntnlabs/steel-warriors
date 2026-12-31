@@ -115,6 +115,7 @@ stránky prestane hru ovplyvňovať. Kým je `true`, počasie vydrží len 1 až
 minúty (v ostrej verzii 3 až 7) a fungujú:
 
 - `?meraj` — vľavo na obraze snímky za sekundu, čas procesora a grafickej karty
+  a koľko percent misie šlo pod 20 a pod 10 FPS
 - `?stary` — starý vzhľad na porovnanie
 - `?mesiac=14` — deň mesačného cyklu (0 nov, 7 prvá štvrť, 14 spln)
 - `?opar=2` — počasie (0 jasno, 1 bežný opar, 2 hmla, 3 slabý dážď, 4 dážď, 5 lejak);
