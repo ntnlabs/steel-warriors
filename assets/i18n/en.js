@@ -33,7 +33,7 @@ SL_LANGS.en = {
     "btn_resume": "▶ RESUME",
     "btn_sound": "🔊 SOUND",
     "btn_music": "♪ MUSIC",
-    "btn_music_title": "Hangar music on / off",
+    "btn_music_title": "Music on / off",
     "btn_sound_title": "Sound on / off",
     "btn_time": "⏸ TIME",
     "btn_time_title": "Pause the day cycle",

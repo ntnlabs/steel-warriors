@@ -53,21 +53,22 @@ function syncSndBtn() {
     : T.audio_zvuk_este_nebezi + (sndErr ? " (" + sndErr + ")" : "") +
       T.audio_klikni_rozbehne_sa_a_zapipa_na_test;
 }
-/* HUDBA: kým je úvodná obrazovka, hrá loading.mp3, v hangári hangar.mp3,
-   v misii nič. loop je presná dĺžka slučky v sekundách; mp3 má na oboch
+/* HUDBA: na úvodnej obrazovke a v misii hrá loading.mp3 (v misii tichšie,
+   pod zvukmi boja), v hangári hangar.mp3. loop je presná dĺžka slučky v sekundách; mp3 má na oboch
    koncoch pol sekundy navyše (koniec slučky pred začiatkom a začiatok za
    koncom), aby na spoji nebola medzera. rise = ako rýchlo skladba nabehne. */
 var MUSIC = {
   loading: { loop: 50, rise: 0.1, data: loadFile("assets/music/loading.mp3" + MODEL_VER) },
   hangar: { loop: 3275851 / 48000, rise: 0.7 }
 };
-var MUSIC_GAIN = 0.12, musicOn = true, music = { now: null, src: null, g: null };
+var MUSIC_GAIN = 0.12, MISSION_GAIN = 0.08, musicOn = true, music = { now: null, src: null, g: null };
 MUSIC.loading.data.catch(function () {}); /* chybu ohlási syncMusic */
 function syncMusic() {
-  var on = musicOn && !sndMuted, b = document.getElementById("musicBtn");
-  b.classList.toggle("rtx-on", on); b.setAttribute("aria-pressed", on);
-  var name = !on || document.hidden || document.getElementById("menu").classList.contains("hidden") ? null
-    : loading.over ? "hangar" : "loading";
+  var on = musicOn && !sndMuted, fight = document.getElementById("menu").classList.contains("hidden");
+  document.querySelectorAll(".musicBtn").forEach(function (b) {
+    b.classList.toggle("rtx-on", on); b.setAttribute("aria-pressed", on);
+  });
+  var name = !on || document.hidden ? null : loading.over && !fight ? "hangar" : "loading";
   if (!AC || AC.state !== "running" || name === music.now) return;
   var m = MUSIC[name];
   if (m && !m.buf) { /* predošlá skladba hrá, kým sa táto nestiahne */
@@ -90,7 +91,7 @@ function syncMusic() {
   if (!m) return;
   var src = music.src = AC.createBufferSource();
   src.buffer = m.buf; src.loop = true; src.loopStart = 0.25; src.loopEnd = 0.25 + m.loop;
-  music.g = AC.createGain(); music.g.gain.value = 0; music.g.gain.setTargetAtTime(MUSIC_GAIN, t, m.rise);
+  music.g = AC.createGain(); music.g.gain.value = 0; music.g.gain.setTargetAtTime(fight ? MISSION_GAIN : MUSIC_GAIN, t, fight ? 1.5 : m.rise);
   src.connect(music.g); music.g.connect(masterGain);
   src.start(0, 0.5);
 }

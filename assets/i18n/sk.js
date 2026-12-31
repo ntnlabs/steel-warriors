@@ -46,7 +46,7 @@ SL_LANGS.sk = {
     "btn_resume": "▶ POKRAČOVAŤ",
     "btn_sound": "🔊 ZVUK",
     "btn_music": "♪ HUDBA",
-    "btn_music_title": "Hudba v hangári zapnúť / vypnúť",
+    "btn_music_title": "Hudba zapnúť / vypnúť",
     "btn_sound_title": "Zvuk zapnúť / vypnúť",
     "btn_time": "⏸ ČAS",
     "btn_time_title": "Pozastaviť cyklus dňa",

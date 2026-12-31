@@ -415,14 +415,15 @@ document.getElementById("sndBtn").onclick=function(){
     sndMuted=true;
     if(masterGain)masterGain.gain.value=0;
   }
+  syncMusic();
   syncSndBtn();
   setTimeout(syncSndBtn,350);
 };
-document.getElementById("musicBtn").onclick=function(){
+document.querySelectorAll(".musicBtn").forEach(function(b){ b.onclick=function(){
   musicOn=!(musicOn&&!sndMuted);
-  if(musicOn&&sndMuted){ sndMuted=false; if(masterGain)masterGain.gain.value=1.12; }
+  if(musicOn&&sndMuted){ sndMuted=false; if(masterGain)masterGain.gain.value=1.12; syncSndBtn(); }
   syncMusic();
-};
+}; });
 document.getElementById("pauseTimeBtn").onclick=function(){ toggleTimePause(); };
 function toggleTimePause(){ if(!G)return; G.timePaused=!G.timePaused; document.getElementById("pauseTimeBtn").textContent=G.timePaused?T.input_cas_2:T.input_cas_3; showMsg(G.timePaused?T.input_cas_4:T.input_cas_5,"",900); }
 function togglePause(on){ if(!G)return; G.paused=on; resetMouseLast(); document.getElementById("pauseOverlay").classList.toggle("hidden",!on); if(on&&document.pointerLockElement)document.exitPointerLock(); }

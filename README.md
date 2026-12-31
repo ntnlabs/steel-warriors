@@ -81,7 +81,7 @@ assets/
                             bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.webp
   models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.webp
   sounds/                   zvuky <názov>_<variant>.flac ; zoznam a hlasitosti sú v js/audio.js
-  music/                    hudba k úvodnej obrazovke a do hangára (slučky s presahom, dĺžky sú v js/audio.js)
+  music/                    hudba: loading na úvodnú obrazovku a do misií, hangar do hangára (slučky s presahom, dĺžky sú v js/audio.js)
   models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.webp
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód s vlastnými licenciami)
   img/                      obrázky (loading = úvodná obrazovka, nahlad = náhľad odkazu pri zdieľaní)
