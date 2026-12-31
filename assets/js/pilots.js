@@ -18,16 +18,17 @@ var ENEMY_NAMES = { "light": ["STINGER", "WASP", "HORNET"],
    duelu (VETERÁN a ESO) a u GOLIÁŠA vždy sedí správny pilot na
    správnom mechovi, takže bonus má istý.
    aim = ako často pilot mieri na nohy (spomalí ťa), trup, zbrane a
-   kokpit; súčet je 1. Či tam aj trafí, rozhodne rozptyl. */
+   kokpit; súčet je 1. Či tam aj trafí, rozhodne rozptyl.
+   bold = bez zbraní radšej narazí, než by utekal (sim.js lastStand). */
 var PILOT_STRATS = {
   ram:       { get label() { return T.pilots_ram_master; },    prefMul: 0.45, strafeMul: 0.4, fireCdMul: 0.9,
                spreadMul: 1.15, pHitAdd: 0, heatHold: 90, speedMul: 1.06,
                reactMul: 0.9, trackMul: 0.85, ammoMul: 1, coolingMul: 1, weaponPref: "close",
-               aim: { legs: 0.6, torso: 0.4, guns: 0, head: 0 } },
+               bold: true, aim: { legs: 0.6, torso: 0.4, guns: 0, head: 0 } },
   trigger:   { get label() { return T.pilots_trigger_happy; }, prefMul: 0.85, strafeMul: 1.0, fireCdMul: 0.72,
                spreadMul: 1.25, pHitAdd: -0.03, heatHold: 98, speedMul: 1.02,
                reactMul: 0.8, trackMul: 0.9, ammoMul: 0.8, coolingMul: 1, weaponPref: "rapid",
-               aim: { legs: 0.2, torso: 0.55, guns: 0.15, head: 0.1 } },
+               bold: true, aim: { legs: 0.2, torso: 0.55, guns: 0.15, head: 0.1 } },
   sniper:    { get label() { return T.pilots_sniper; },        prefMul: 1.4, strafeMul: 0.5, fireCdMul: 1.35,
                spreadMul: 0.55, pHitAdd: 0.12, heatHold: 75, speedMul: 0.94,
                reactMul: 1.15, trackMul: 1.25, ammoMul: 1.1, coolingMul: 1, weaponPref: "long",
@@ -39,11 +40,11 @@ var PILOT_STRATS = {
   brawler:   { get label() { return T.pilots_brawler; },       prefMul: 0.7, strafeMul: 1.3, fireCdMul: 0.9,
                spreadMul: 1.05, pHitAdd: 0.02, heatHold: 88, speedMul: 1.03,
                reactMul: 0.9, trackMul: 0.95, ammoMul: 1.05, coolingMul: 1, weaponPref: "close",
-               aim: { legs: 0.1, torso: 0.5, guns: 0.4, head: 0 } },
+               bold: true, aim: { legs: 0.1, torso: 0.5, guns: 0.4, head: 0 } },
   flanker:   { get label() { return T.pilots_flanker; },       prefMul: 0.95, strafeMul: 1.9, fireCdMul: 0.95,
                spreadMul: 1.0, pHitAdd: 0, heatHold: 84, speedMul: 1.05,
                reactMul: 0.95, trackMul: 1.0, ammoMul: 1, coolingMul: 1, weaponPref: null,
-               aim: { legs: 0.45, torso: 0.35, guns: 0.2, head: 0 } },
+               bold: true, aim: { legs: 0.45, torso: 0.35, guns: 0.2, head: 0 } },
   kiter:     { get label() { return T.pilots_kiter; },         prefMul: 1.25, strafeMul: 1.1, fireCdMul: 1.1,
                spreadMul: 0.85, pHitAdd: 0.04, heatHold: 80, speedMul: 1.04,
                reactMul: 1.0, trackMul: 1.1, ammoMul: 1.1, coolingMul: 1.05, weaponPref: "long",
@@ -59,7 +60,7 @@ var PILOT_STRATS = {
   duelist:   { get label() { return T.pilots_duelist; },       prefMul: 1.0, strafeMul: 1.15, fireCdMul: 0.92,
                spreadMul: 0.8, pHitAdd: 0.06, heatHold: 88, speedMul: 1.02,
                reactMul: 0.85, trackMul: 1.05, ammoMul: 1.05, coolingMul: 1.05, weaponPref: null,
-               aim: { legs: 0, torso: 0.3, guns: 0.5, head: 0.2 } },
+               bold: true, aim: { legs: 0, torso: 0.3, guns: 0.5, head: 0.2 } },
   ambusher:  { get label() { return T.pilots_ambusher; },      prefMul: 0.8, strafeMul: 0.6, fireCdMul: 0.95,
                spreadMul: 0.85, pHitAdd: 0.05, heatHold: 86, speedMul: 0.98,
                reactMul: 0.6, trackMul: 1.15, ammoMul: 1, coolingMul: 1, weaponPref: "energy",
@@ -67,7 +68,7 @@ var PILOT_STRATS = {
   berserker: { get label() { return T.pilots_berserker; },     prefMul: 0.65, strafeMul: 1.2, fireCdMul: 0.85,
                spreadMul: 1.2, pHitAdd: -0.02, heatHold: 100, speedMul: 1.05,
                reactMul: 0.85, trackMul: 0.8, ammoMul: 0.9, coolingMul: 0.95, weaponPref: "close",
-               aim: { legs: 0.1, torso: 0.9, guns: 0, head: 0 } },
+               bold: true, aim: { legs: 0.1, torso: 0.9, guns: 0, head: 0 } },
   guardian:  { get label() { return T.pilots_guardian; },      prefMul: 1.1, strafeMul: 0.8, fireCdMul: 1.05,
                spreadMul: 0.9, pHitAdd: 0.03, heatHold: 80, speedMul: 0.96,
                reactMul: 1.0, trackMul: 1.1, ammoMul: 1.15, coolingMul: 1.1, weaponPref: null,

@@ -1092,15 +1092,57 @@ function trackLoseTime(e) {
   return trackLoseTimeForTons(G && G.mech ? G.mech.tons : 55)
     * (e.strat ? e.strat.trackMul : 1) * (e.pilotMul || 1);
 }
-/* je z hlavní e na trup hráča čistá dráha? (los berie domy bez výšky) */
-function clearShot(e) {
-  var to = playerBodyPoint(4.65, 0), y = terrainH(e.x, e.z) + e.barTop * 0.75;
-  var n = Math.ceil(Math.hypot(to.x - e.x, to.z - e.z) / 3);
+/* je medzi dvoma bodmi čisto? (na rozdiel od los ráta aj výšku domov) */
+function clearLine(x1, y1, z1, x2, y2, z2) {
+  var n = Math.ceil(Math.hypot(x2 - x1, z2 - z1) / 3);
   for (var i = 1; i < n; i++) {
-    var k = i / n, px = e.x + (to.x - e.x) * k, pz = e.z + (to.z - e.z) * k, py = y + (to.y - y) * k;
+    var k = i / n, px = x1 + (x2 - x1) * k, pz = z1 + (z2 - z1) * k, py = y1 + (y2 - y1) * k;
     if (py < terrainH(px, pz) || pointInBuilding(px, py, pz, 0)) return false;
   }
   return true;
+}
+/* z hlavní e na trup hráča */
+function clearShot(e) {
+  var to = playerBodyPoint(4.65, 0);
+  return clearLine(e.x, terrainH(e.x, e.z) + e.barTop * 0.75, e.z, to.x, to.y, to.z);
+}
+/* POSLEDNÁ MOŽNOSŤ: kto nemá čím strieľať alebo má menej než štvrtinu
+   panciera, nebojuje ďalej, akoby sa nič nestalo. Opatrný pilot uteká ku
+   krabici s opravou, ktorú zachytil senzorom, alebo ju ide hľadať preč od
+   hráča; po 25 s to vzdá. Bez zbraní mu potom ostáva už len náraz, a
+   tvrdohlavému (bold) hneď. Vráti "run", "ram" alebo nič. */
+var RUN_HP = 0.25, RUN_TIME = 25;
+function lastStand(e, dt) {
+  if (e.state !== "combat" && e.state !== "alert" || e.strat.noAttack || e.perch) return e.runTo = null;
+  var armed = e.weapons.some(enemyWeaponReady);
+  if (armed && e.hp > e.maxHp * RUN_HP) return e.runTo = null;
+  if (!e.strat.bold && !e.den && !e.sunk && e.hp < e.maxHp * BONUS_HURT && G.bonuses.length && (e.runT += dt) < RUN_TIME) {
+    var near = enemySensor(e), box = null;
+    G.bonuses.forEach(function (b) {
+      var d = Math.hypot(b.x - e.x, b.z - e.z);
+      if (d < near) { near = d; box = b; }
+    });
+    if (box) e.runTo = [box.x, box.z];
+    else if (!e.runTo || (e.runLeg -= dt) <= 0 || Math.hypot(e.runTo[0] - e.x, e.runTo[1] - e.z) < 7) {
+      e.runTo = awayFrom(e, G.px, G.pz); e.runLeg = 9;
+    }
+    if (e.runTo) return "run";
+  }
+  e.runTo = null;
+  return armed ? null : "ram";
+}
+/* kam utiecť: čo najďalej od x, z, najradšej za dom či kopec */
+function awayFrom(e, x, z) {
+  var best = -1e9, to = null;
+  for (var i = 0; i < 14; i++) {
+    var a = Math.random() * 6.283, r = 45 + Math.random() * 60;
+    var px = clamp(e.x + Math.sin(a) * r, -MAP.w / 2 + 22, MAP.w / 2 - 22);
+    var pz = clamp(e.z + Math.cos(a) * r, -MAP.d / 2 + 22, MAP.d / 2 - 22), h = terrainH(px, pz);
+    if (h < 1.05 || h > 38 || buildingBlock(px, pz, 2.2) || (MAP.faults && !cliffClear(e.x, e.z, px, pz))) continue;
+    var gain = Math.hypot(px - x, pz - z) + (segmentBuilding(px, pz, x, z) || segmentTerrain(px, pz, x, z) ? 40 : 0);
+    if (gain > best) { best = gain; to = [px, pz]; }
+  }
+  return to;
 }
 function pickPatrol(e) {
   if (e.den) { e.patrolX = e.den.x; e.patrolZ = e.den.z; e.patrolT = 99; return; } /* Goliáš sa vracia do brlohu */
@@ -1206,6 +1248,11 @@ function updateEnemies(dt) {
     /* stráž z plošiny za strelcom nezíde: kto ju trafil, na toho ešte
        5 s mieri aj za dosahom sledovania a ponad nízke domy */
     if (e.clear && e.perch && e.state === "combat" && !denseCover) tracked = true;
+    /* za rohom stratil cieľ vlastným pohybom: nech sa tam o chvíľu nevráti
+       tým istým cúvnutím či úkrokom, inak na hrane domu kmitá sem a tam */
+    if (e.tracked && !tracked && e.state === "combat") {
+      e.holdT = G.elapsed + 5; e.strafeDir *= -1; e.strafeT = 2 + Math.random() * 2;
+    }
     e.tracked = tracked;
     updateEnemyHeat(e, dt);
     var contact = dark ? dist < 30 * sig
@@ -1265,6 +1312,7 @@ function updateEnemies(dt) {
           e.weapons.map(function (w) { return w.int > 0; })); /* náklad -10/+30 % symetricky */
     var slowMul = legMul * slopeSpeedMul(e.x, e.z, Math.sin(e.heading), Math.cos(e.heading));
     var mv = 0, strafe = 0, headTarget = e.heading, torsoTarget, aim, around = false, look = null; /* look = [x, výška, z], kam sklopí trup */
+    var last = lastStand(e, dt);
     e.strafeT -= dt;
     if (e.strafeT <= 0) {
       e.strafeT = (2 + Math.random() * 3)
@@ -1282,7 +1330,7 @@ function updateEnemies(dt) {
            nie rovno pred hlavne */
         var pref = enemyPreferredRange(e);
         if (dist > pref + 18) mv = e.speed * slowMul;
-        else if (dist < pref - 55)
+        else if (dist < pref - 55 && G.elapsed > e.holdT)
           mv = -e.speed * (e.pilot && e.pilot.strat === "kiter" ? 0.8 : 0.45) * slowMul;
         strafe = (dist > pref ? 1.7 : 3.2) * slowMul * e.strafeDir
           * (e.strat ? e.strat.strafeMul : 1);
@@ -1294,24 +1342,26 @@ function updateEnemies(dt) {
         /* NÁRAZ: RAM-MASTER (BARAN, KLADIVO) občas vyrazí rovno do
            teba — a mech bez funkčných zbraní nemá čo iné. Charge
            je rýchlejší než chôdza, ale riadi ho otáčanie nôh, takže
-           úkrok nabok ho minie; po náraze či minutí nasleduje pauza,
-           počas ktorej bojuje normálne na svoju vzdialenosť. */
+           úkrok nabok ho minie; končí ho až náraz (applyRamDamage)
+           alebo minutie. Potom nasleduje pauza, počas ktorej bojuje
+           normálne na svoju vzdialenosť; kto nemá čím, ide hneď znova.
+           Keď stojí priblízko, najprv si na rozbeh cúvne. */
         if (e.ramCdT == null) e.ramCdT = 3.5 + Math.random() * 4;
         e.ramCdT -= dt;
         var facingP = dist > 0.01
           ? (dx * Math.sin(e.heading) + dz * Math.cos(e.heading)) / dist : 1;
+        var ramming = last === "ram" || (e.pilot.strat === "ram" && e.ramCdT <= 0 && e.legWear < 0.7);
         if (e.chargeT > 0) {
           e.chargeT -= dt;
-          if (dist < 8 || facingP < 0.1 || e.chargeT <= 0) e.chargeT = 0;
+          if (facingP < 0.1 || e.chargeT <= 0) e.chargeT = 0;
           else { mv = Math.min(e.speed * 1.22, e.def.speed * 0.375) * slowMul; strafe = 0; }
-        } else if (!e.strat.noAttack && e.ramCdT <= 0 && dist > 16 && dist < 80
-            && G.elapsed > G.graceUntil && e.legWear < 0.7 && facingP > 0.72
-            && ((e.pilot && e.pilot.strat === "ram")
-              || !e.weapons.some(enemyWeaponReady))) {
+        } else if (ramming && dist < 18 && e.backT < 3) {
+          e.backT += dt; mv = -e.speed * 0.45 * slowMul; strafe = 0;
+        } else if (ramming && dist < 80 && G.elapsed > G.graceUntil && facingP > 0.72) {
           e.chargeT = Math.min(6, dist / Math.max(2, e.speed) + 1.2);
-          e.ramCdT = e.chargeT + 8 + Math.random() * 5;
+          e.ramCdT = e.chargeT + 8 + Math.random() * 5; e.backT = 0;
           mv = Math.min(e.speed * 1.22, e.def.speed * 0.375) * slowMul; strafe = 0;
-        }
+        } else if (last === "ram") strafe = 0;
       } else if (td > 14) mv = e.speed * slowMul; /* za krytom: na poslednú známu polohu */
       torsoTarget = e.torsoJam ? e.torsoJamAng
         : clamp(((aim - e.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI,
@@ -1389,6 +1439,10 @@ function updateEnemies(dt) {
       }
       torsoTarget = e.torsoJam ? e.torsoJamAng
         : Math.sin(G.elapsed * 0.35 + e.phase) * 0.75 * e.twist;
+    }
+    if (last === "run") {
+      headTarget = enemyHeadTo(e, e.runTo[0], e.runTo[1]);
+      mv = e.speed * slowMul; strafe = e.chargeT = 0; around = true;
     }
     if (e.perch) { mv = strafe = e.chargeT = 0; headTarget = perchTurn(e, dt); }
     if (e.torsoJam && e.state === "combat") headTarget -= e.torsoJamAng;
@@ -1659,8 +1713,9 @@ function updateHealthBars(dt) {
        300 m, inak by kontakt na 350 m menovku nemal */
     var contact = sensorContact(e);
     var plateCap = Math.max(320, playerSensorRange() * 2);
-    if (p.behind || dist > plateCap || p.x < -80 || p.x > innerWidth + 80 || p.y < -60
-        || !nameplateShown(e, contact)) {
+    var known = dist <= plateCap && nameplateShown(e, contact);
+    /* za domom či kopcom namiesto pásu silueta mecha (silhouette.js) */
+    if (updateShade(e, known, dt) || !known || p.behind || p.x < -80 || p.x > innerWidth + 80 || p.y < -60) {
       e.hpEl.style.display = "none"; return;
     }
     e.hpEl.style.display = "block";

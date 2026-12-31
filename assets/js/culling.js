@@ -19,7 +19,7 @@ var SOLID = {
 function wrapMech(e) {
   var at = e.refs.pivot.getAbsolutePosition(), r = 0, top = 0, outline = [];
   e.refs.pivot.getChildMeshes().forEach(function (m) {
-    if (m.name === "beam") return; /* kužeľ svetla siaha ďaleko pred mecha a spoza rohu ho vidno */
+    if (m.name === "beam" || m.isShade) return; /* kužeľ svetla siaha ďaleko pred mecha a spoza rohu ho vidno */
     m.ofMech = e;
     if (m.isOutline) outline.push(m);
     m.computeWorldMatrix(true);
@@ -90,7 +90,7 @@ function glowList(layer, list, count) {
   for (i = 0; i < count; i++) {
     m = list[i];
     if (deep.on && B.Vector3.Distance(m.getBoundingInfo().boundingSphere.centerWorld, camera.position) > 34) continue; /* cez vodu ďaleké neóny nevidno */
-    if (!(m.outlined && m.ofMech) && !m.nearTree) out.push(m);
+    if (!(m.outlined && m.ofMech) && !m.nearTree && !m.isShade) out.push(m);
   }
   Object.keys(forest.batches).forEach(function (id) {
     var b = forest.batches[id];

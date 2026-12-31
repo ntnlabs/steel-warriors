@@ -65,6 +65,7 @@ assets/
   js/sim.js                 simulácia: pohyb, AI, kamery, aktualizácia HUD
   js/forest.js              kreslenie lesa po dávkach
   js/culling.js             šetrenie grafiky: mechy za domami, tiene mimo dosahu, obrysy mechov
+  js/silhouette.js          silueta mecha, o ktorom senzor vie, ale stojí za domom či kopcom
   js/steam.js               para z prehriateho mecha
   js/deep.js                hlboká rieka: pohľad pod vodou, bubliny, zbrane vo vode
   js/radar.js               radar: kruh dosahu senzora, mimo neho len smery na okraji
