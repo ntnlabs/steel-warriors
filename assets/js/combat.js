@@ -362,8 +362,8 @@ function fireWeapon(idx) {
     drawBeam(beam, ensureTracerMats().laser, 0.05);
     burst(from, 8, new B.Color4(1, 0.3, 0.18, 1), new B.Color4(1, 0.45, 0.12, 1), 3, 0.5, 0.16, 0);
   } else if (key === "ppc") { sndWeapon("ppc", null, G.upg[idx], { pan: ownPan }); spawnProjectile("ppc", from, dir, dmg, false, G.upg[idx]); }
-  else if (key === "ac10") { sndWeapon("ac10", null, G.upg[idx], { pan: ownPan }); spawnProjectile("ac", from, dir, dmg, false, G.upg[idx]); }
-  else if (key === "mg") { sndWeapon("mg", null, G.upg[idx], { pan: ownPan }); spawnProjectile("mg", from, dir, dmg, false, G.upg[idx]); }
+  else if (key === "ac10") { sndWeapon("ac10", null, G.upg[idx], { pan: ownPan, slot: idx }); spawnProjectile("ac", from, dir, dmg, false, G.upg[idx]); }
+  else if (key === "mg") { sndWeapon("mg", null, G.upg[idx], { pan: ownPan, slot: idx }); spawnProjectile("mg", from, dir, dmg, false, G.upg[idx]); }
   else if (key === "lrm") {
     sndWeapon("lrm", null, G.upg[idx], { pan: ownPan });
     scheduleRocketSounds(idx, "lrm", G.cds[idx]);

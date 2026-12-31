@@ -117,11 +117,11 @@ function drawRadar(r) {
     c.lineWidth = (RADAR_OUT - RADAR_IN) * Math.min(1, flare - 1); c.strokeStyle = "rgba(255,140,40,.6)";
     disc(RADAR_IN + c.lineWidth / 2); c.stroke();
   }
-  /* svetové strany */
   c.save(); c.rotate(-yaw); c.lineWidth = 1; c.strokeStyle = "rgba(200,220,230,.45)"; c.beginPath();
   for (var k = 1; k < 12; k++) {
-    var t = k * Math.PI / 6, l = k % 3 ? 3 : 6;
-    c.moveTo(Math.sin(t) * RADAR_OUT, -Math.cos(t) * RADAR_OUT); c.lineTo(Math.sin(t) * (RADAR_OUT - l), -Math.cos(t) * (RADAR_OUT - l));
+    if (k % 3 === 0) continue; /* tam je písmeno */
+    var t = k * Math.PI / 6;
+    c.moveTo(Math.sin(t) * RADAR_OUT, -Math.cos(t) * RADAR_OUT); c.lineTo(Math.sin(t) * (RADAR_OUT - 3), -Math.cos(t) * (RADAR_OUT - 3));
   }
   c.stroke(); c.restore();
   c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold 10px sans-serif";
@@ -155,9 +155,13 @@ function drawRadar(r) {
   });
 
   G.enemies.forEach(function (e) { if (e.alarm && !e.dead) alarm(e.alarm); });
-  if (!taken.some(function (a) { return Math.cos(a + yaw) > 0.97; })) { /* sever ustúpi šípke, ktorá tam ukazuje */
-    c.fillStyle = "#dfe9ee"; c.fillText(T.radar_sever, -sn * 68, -cs * 68 + 0.5);
-  }
+  /* svetové strany, sever svetlejší; písmeno ustúpi značke, ktorá tam ukazuje */
+  T.radar_strany.split("").forEach(function (letter, i) {
+    var a = i * Math.PI / 2 - yaw;
+    if (taken.some(function (t) { return Math.cos(t - a) > 0.97; })) return;
+    c.fillStyle = i ? "#6f828c" : "#fff"; c.font = (i ? "10" : "bold 12") + "px sans-serif";
+    c.fillText(letter, Math.sin(a) * 68, -Math.cos(a) * 68 + 0.5);
+  });
 
   /* ja: trojuholník je veža, čiarka nohy */
   var live = G.power === "on";

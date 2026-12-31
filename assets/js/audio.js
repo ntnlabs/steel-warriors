@@ -20,22 +20,20 @@
    žiadne digitálne zapínanie/vypínanie ani bzučanie. */
 var AC = null, masterGain = null, noiseBuf = null, servoNodes = null, muffler = null;
 var sndMuted = false, sndErr = "";
-var sfxBus = null, verbIn = null, SND = null, SR = 48000;
+var sfxBus = null, hitBus = null, verbIn = null, SND = null, SR = 48000;
 
 /* NAHRÁVKY (assets/sounds/<zvuk>_<číslo>.flac): keď sa stiahnu, nahradia
    v banke zvuk z kódu. Doladenie platí všade, kde sa zvuk hrá: n = počet
    variantov, gain, rate a dark násobia hlasitosť, výšku a stmavenie
-   (recepty z kódu hra stmavovala a spomaľovala viac, než nahrávky znesú).
-   Zatiaľ na skúšku, len s ?zvuky. */
+   (recepty z kódu hra stmavovala a spomaľovala viac, než nahrávky znesú). */
 var SOUND_FILES = {
-  ac: { n: 4, gain: 1.35, rate: 1.05, dark: 1.3 }, ppc: { n: 3, dark: 1.3 }, explosion: { n: 3, gain: 1.35, dark: 1.5 },
-  step3: { n: 4, rate: 1.3, dark: 2.2 }, slam: { n: 2, gain: 1.3, rate: 1.3, dark: 2 }
+  ac: { n: 3, gain: 1.8, rate: 1.05, dark: 1.3 }, ppc: { n: 3, dark: 1.3 }, explosion: { n: 3, gain: 1.35, dark: 1.5 },
+  step3: { n: 4, gain: 0.7, rate: 1.3, dark: 2.2 }, slam: { n: 2, gain: 1.3, rate: 1.3, dark: 2 }
 };
 function loadSounds(bank) {
-  if (testParam("zvuky") === null) return;
   Object.keys(SOUND_FILES).forEach(function (key) {
     var tune = SOUND_FILES[key], files = [];
-    for (var i = 1; i <= tune.n; i++) files.push(fetch("assets/sounds/" + key + "_" + i + ".flac")
+    for (var i = 1; i <= tune.n; i++) files.push(fetch("assets/sounds/" + key + "_" + i + ".flac" + MODEL_VER)
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
       .then(function (data) { return AC.decodeAudioData(data); }));
     Promise.all(files).then(function (bufs) {
@@ -139,6 +137,7 @@ function audio() {
       muffleSound(deep.on);
       sfxBus = AC.createGain(); sfxBus.gain.value = 1;
       sfxBus.connect(masterGain);
+      hitBus = AC.createGain(); hitBus.connect(masterGain); /* zásahy do hráča, duck() ich nestíši */
       /* konvolučný reverb: generovaná impulzná odozva krajiny.
          Ak na zariadení zlyhá, wet sendy idú do prázdna a suchý
          zvuk hrá ďalej — reverb nesmie zabiť všetko audio. */
@@ -170,7 +169,7 @@ function audio() {
       /* kontext alebo master reťazec nešiel vytvoriť: nechaj AC null,
          ďalšie gesto to skúsi znova, a dôvod ukáž na tlačidle ZVUK */
       sndErr = String(e && e.message || e);
-      AC = null; masterGain = null; sfxBus = null; verbIn = null; SND = null;
+      AC = null; masterGain = null; sfxBus = null; hitBus = null; verbIn = null; SND = null;
       syncSndBtn();
       return null;
     }
@@ -241,8 +240,7 @@ function spatial(pos) {
   var dist = Math.hypot(dx, dy, dz) || 0.001;
   var fwd = camera.getDirection(B.Vector3.Forward());
   var right = B.Vector3.Cross(B.Vector3.Up(), fwd).normalize();
-  var pan = Math.max(-0.85, Math.min(0.85,
-    (dx * right.x + dy * right.y + dz * right.z) / dist));
+  var pan = (dx * right.x + dy * right.y + dz * right.z) / dist;
   var occl = 1, darkCap = 16000;
   if (typeof G !== "undefined" && G && G.destructibles
       && Math.hypot(pos.x - G.px, pos.z - G.pz) > 9) {
@@ -263,6 +261,40 @@ function spatial(pos) {
     occl: occl
   };
 }
+/* Strana zvuku ako v hlave: bližšie ucho počuje výrazne viac a o zlomok
+   milisekundy skôr. pan -1 vľavo, 1 vpravo. */
+function toSide(node, pan) {
+  var k = Math.min(1, Math.abs(pan)), far = pan > 0 ? 0 : 1;
+  var p = AC.createStereoPanner(), ears = AC.createChannelSplitter(2),
+      out = AC.createChannelMerger(2), late = AC.createDelay(0.01);
+  p.pan.value = Math.sign(pan) * 0.88 * Math.pow(k, 0.7);
+  late.delayTime.value = 0.00065 * k;
+  node.connect(p); p.connect(ears);
+  ears.connect(late, far); late.connect(out, 0, far);
+  ears.connect(out, 1 - far, 1 - far);
+  return out;
+}
+/* zásah do hráča na okamih stíši ostatné zvuky, aby v nich nezanikol */
+function duck(k) {
+  var g = sfxBus.gain, t = AC.currentTime;
+  g.cancelScheduledValues(t);
+  g.setTargetAtTime(k, t, 0.012);
+  g.setTargetAtTime(1, t + 0.14, 0.18);
+}
+/* Dávka má pravidelný rytmus: výstrel padne vždy až na snímku, takže by
+   rozostupy skákali o celú snímku. Zvuk sa oneskorí najviac o 70 ms
+   a drží priemerný rozostup dávky. */
+var fireBeat = {};
+function steadyAt(slot, cd) {
+  var now = AC.currentTime, b = fireBeat[slot], lag = 0.035, at = now + lag;
+  if (b && now - b.now < b.gap * 1.8) {
+    b.gap += (now - b.now - b.gap) * 0.12;
+    var next = b.at + b.gap;
+    at = clamp(next + (at - next) * 0.1, now, now + 2 * lag);
+  } else b = fireBeat[slot] = { gap: cd };
+  b.now = now; b.at = at;
+  return at - now;
+}
 /* prehratie bufferu: gain → stmavenie → panoráma → bus + reverb send */
 function playBuf(buf, o) {
   if (!buf) return;
@@ -278,11 +310,8 @@ function playBuf(buf, o) {
   f.frequency.value = Math.min(20000, (o.dark || 16000) * (tune.dark || 1));
   src.connect(g); g.connect(f);
   var tail = f;
-  if (o.pan && AC.createStereoPanner) {
-    var p = AC.createStereoPanner(); p.pan.value = o.pan;
-    f.connect(p); tail = p;
-  }
-  tail.connect(sfxBus);
+  if (o.pan && AC.createStereoPanner) tail = toSide(f, o.pan);
+  tail.connect(o.bus || sfxBus);
   if (o.wet) {
     var send = AC.createGain(); send.gain.value = o.wet;
     tail.connect(send); send.connect(verbIn);
@@ -1145,7 +1174,8 @@ function sndWeapon(type, pos, level, opts) {
   gain *= lp.gain * (opts.gainMul || 1);
   rate *= lp.rate * jit(type === "mg" ? 0.05 : 0.025);
   dark = Math.min(16000, dark * lp.dark);
-  playBuf(buf, { gain: gain, pan: sp.pan, dark: dark, wet: wet, rate: rate });
+  playBuf(buf, { gain: gain, pan: sp.pan, dark: dark, wet: wet, rate: rate,
+    at: own && opts.slot != null ? steadyAt(opts.slot, WEAPONS[type].cd) : 0 });
   if (own) {
     /* vlastný laser: len tichý výboj kondenzátora nad syčaním */
     if (type === "laser") tone(920, 0.16, "sine", 0.02, 460);
@@ -1220,7 +1250,9 @@ function sndArmorHit(pos, heavy, hear) {
    dopadu: kokpit, chrbát, zbraň, noha alebo trup majú vlastnú vrstvu
    nad zvukom zbrane, a zásah s extra poškodením (chrbát, kokpit,
    zničená/poškodená zbraň, zaseknutý pás, odstrelená časť) pridá
-   ťažké drvenie navyše. Panoráma podľa smeru strelca a strany zásahu.
+   ťažké drvenie navyše. Strana zvuku hovorí, odkiaľ zásah prišiel (podľa
+   pohľadu od mecha, nie od kamery za ním: tá by stranu zrazila k stredu);
+   zasiahnutá časť posúva len svoju vrstvu.
    Hlasitosť nezávisí od vzdialenosti strelca — energia dopadla na
    tvoj pancier. opts: {zone, extra, side, heavy} alebo staré heavy. */
 var lastHitSnd = 0;
@@ -1229,12 +1261,17 @@ function sndHitByWeapon(type, level, fromX, fromZ, opts) {
   if (type === "ac") type = "ac10";
   if (type === "missile") type = "lrm";
   var o = (opts && typeof opts === "object") ? opts : { heavy: !!opts };
+  var pan = 0;
+  if (fromX != null) {
+    var right = camera.getDirection(B.Vector3.Right()), dx = fromX - G.px, dz = fromZ - G.pz;
+    pan = (dx * right.x + dz * right.z) / (Math.hypot(dx, dz) * Math.hypot(right.x, right.z) || 1);
+  }
   if (type === "explosion" || type === "barrel") {
-    sndExplosion(typeof G !== "undefined" && G
-      ? new B.Vector3(G.px, terrainH(G.px, G.pz) + 3, G.pz) : null, 24);
-    sndArmorHit(null, true);
+    duck(0.6);
+    playBuf(pick(SND.explosion), { gain: 0.45, pan: pan, dark: 7200, wet: 0.3, rate: 1.06 * jit(0.03), bus: hitBus });
+    playBuf(pick(SND.armorHeavy), { gain: 0.6, pan: pan, dark: 11000, wet: 0.16, rate: jit(0.07), bus: hitBus });
     if (o.extra || o.zone === "back" || o.zone === "cockpit")
-      playBuf(pick(SND.hitExtra), { gain: 0.85, dark: 9000, wet: 0.14, rate: jit(0.03) });
+      playBuf(pick(SND.hitExtra), { gain: 0.85, pan: pan, dark: 9000, wet: 0.14, rate: jit(0.03), bus: hitBus });
     return;
   }
   var keys = { laser: "hitLaser", ac10: "hitAc", mg: "hitMg",
@@ -1246,34 +1283,25 @@ function sndHitByWeapon(type, level, fromX, fromZ, opts) {
   if (now - lastHitSnd < (o.extra ? Math.min(minGap, 0.03) : minGap)) return;
   lastHitSnd = now;
   var lp = weaponLevelParams(type, level);
-  var pan = 0;
-  if (typeof G !== "undefined" && G && fromX != null) {
-    var dx = fromX - G.px, dz = fromZ - G.pz, dd = Math.hypot(dx, dz) || 1;
-    pan = spatial(new B.Vector3(G.px + dx / dd * 7,
-      terrainH(G.px, G.pz) + 4, G.pz + dz / dd * 7)).pan;
-  }
-  /* strana zásahu posunie zvuk k zasiahnutej zbrani/nohe */
-  var sidePan = o.side === "ra" || o.side === "rl" ? 0.42
-    : o.side === "la" || o.side === "ll" ? -0.42 : 0;
-  if (o.zone === "weapon" || o.zone === "leg")
-    pan = clamp(pan * 0.45 + sidePan, -0.85, 0.85);
-  else if (o.zone === "cockpit") pan *= 0.35;
+  var zonePan = pan * 0.7 + (o.zone !== "weapon" && o.zone !== "leg" ? 0
+    : o.side === "ra" || o.side === "rl" ? 0.3 : o.side === "la" || o.side === "ll" ? -0.3 : 0);
   var base = { laser: 0.85, ac10: 0.95, mg: 0.55, ppc: 1.25, srm: 1.05, lrm: 1.2, ram: 1.15 }[type];
   playBuf(pick(SND[key]), {
     gain: base * (1 + lp.level * 0.16) * (o.heavy ? 1.15 : 1),
     pan: pan, dark: o.zone === "back" ? 7500 : 12500,
-    wet: 0.12 + lp.level * 0.03, rate: lp.rate * jit(0.03) });
+    wet: 0.12 + lp.level * 0.03, rate: lp.rate * jit(0.03), bus: hitBus });
+  duck(1 - 0.4 * Math.min(1, base));
   var zoneKey = { cockpit: "hitCockpit", back: "hitBack",
     weapon: "hitWeaponSide", leg: "hitLeg" }[o.zone];
   if (zoneKey && SND[zoneKey]) {
     var zg = { cockpit: 0.8, back: 0.9, weapon: 0.62, leg: 0.68 }[o.zone];
     playBuf(pick(SND[zoneKey]), { gain: zg * (o.heavy ? 1.12 : 1),
-      pan: pan, dark: o.zone === "cockpit" ? 14000 : 9500,
-      wet: 0.1, rate: jit(0.04) });
+      pan: zonePan, dark: o.zone === "cockpit" ? 14000 : 9500,
+      wet: 0.1, rate: jit(0.04), bus: hitBus });
   }
   if (o.extra && SND.hitExtra)
     playBuf(pick(SND.hitExtra), { gain: 0.82, pan: pan * 0.7,
-      dark: 8200, wet: 0.16, rate: 0.94 * jit(0.03) });
+      dark: 8200, wet: 0.16, rate: 0.94 * jit(0.03), bus: hitBus });
 }
 /* Dopad cudzej paľby blízko teba — nie zásah, ale zem/budova vedľa
    teba: laser len zasyčí, guľomet praskne do hliny, AC/PPC/rakety
@@ -1490,7 +1518,7 @@ function stepProfile(def) {
     locust:       { i: 0, gain: 0.52, rate: 1.16, dark: 6800, wet: 0.08, sub: 0 },
     jenner:       { i: 1, gain: 0.74, rate: 1.05, dark: 7800, wet: 0.11, sub: 0.07 },
     wolverine:    { i: 2, gain: 1.0,  rate: 0.93, dark: 8600, wet: 0.16, sub: 0.2 },
-    battlemaster: { i: 3, gain: 1.42, rate: 0.76, dark: 5200, wet: 0.24, sub: 0.52 }
+    battlemaster: { i: 3, gain: 1.42, rate: 0.76, dark: 5200, wet: 0.24, sub: 0.36 }
   };
   if (def && table[def.id]) return table[def.id];
   var tons = (def && def.tons) || 55;
@@ -1514,7 +1542,7 @@ function sndStep(vol, inWater, runAmt) {
     * (1 + 0.42 * run) * (1 - 0.32 * crouch) * legMul;
   var rate = prof.rate * (0.8 + 0.2 * Math.min(1, vol))
     * (1 + 0.09 * run) * jit(0.03); /* pomalý krok = pomalší, hlbší dopad */
-  playBuf(buf, { gain: gain, pan: stepPanSide * 0.16,
+  playBuf(buf, { gain: gain, pan: stepPanSide * 0.1,
     dark: Math.min(12000, prof.dark * (1 + 0.4 * run) * (inWater ? 1.25 : 1)),
     wet: prof.wet * (1 - 0.3 * run), rate: rate });
   if (prof.sub > 0) /* dunenie zeme, hlavne BattleMaster */

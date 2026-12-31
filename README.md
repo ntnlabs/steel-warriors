@@ -73,7 +73,7 @@ assets/
   models/props/             debna, sud a jeho úlomky (shards), blok, lampa, nákladiak (truck + wreck v jednom súbore),
                             bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.png
   models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.png
-  sounds/                   zvuky <názov>_<variant>.flac (zatiaľ na skúšku, zapína ich ?zvuky); zoznam je v js/audio.js
+  sounds/                   zvuky <názov>_<variant>.flac ; zoznam a doladenie sú v js/audio.js, čo tam nie je, vyrobí kód
   models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.png
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód s vlastnými licenciami)
   img/                      obrázky
@@ -114,7 +114,6 @@ minúty (v ostrej verzii 3 až 7) a fungujú:
 - `?mesiac=14` — deň mesačného cyklu (0 nov, 7 prvá štvrť, 14 spln)
 - `?opar=2` — počasie (0 jasno, 1 bežný opar, 2 hmla, 3 slabý dážď, 4 dážď, 5 lejak);
   viac číslic ich strieda v rýchlom slede, napr. `?opar=15`
-- `?zvuky` — skúšobné nahrávky z `assets/sounds/` namiesto zvukov z kódu
 
 ## Preklad
 
