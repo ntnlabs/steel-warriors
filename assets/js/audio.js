@@ -25,7 +25,7 @@ var SOUND_FILES = {
   armor: [4, 1.15], armorHeavy: [3, 0.95],
   step0: [4, 0.85], step1: [4, 0.65], step2: [4, 0.52], step3: [4, 0.64],
   stepWater0: [2, 0.6], stepWater1: [2, 0.45], stepWater2: [2, 0.42], stepWater3: [2, 0.45],
-  servoLoop: [1, 1.9], idleLoop: [1, 1.1], clunk: [2, 1.4], creakShort: [3, 0.8], creak: [2, 0.85],
+  servoLoop: [1, 0.85], idleLoop: [1, 1.1], turboLoop: [1, 0.22], clunk: [2, 1.4], creakShort: [3, 0.8], creak: [2, 0.85],
   explosion: [3, 1.36], slam: [2, 1.3], mechDown: [3, 1.1], clang: [3, 1.7], crunch: [3, 1.5],
   treeFall: [3, 0.75], houseFall: [2, 1], carCrush: [3, 0.65], splash: [2, 1.3],
   thunder: [2, 2.1], reactorStart: [1, 0.35], rainLoop: [1, 1], steamLoop: [1, 1], fanLoop: [1, 1]
@@ -53,6 +53,38 @@ function syncSndBtn() {
     : T.audio_zvuk_este_nebezi + (sndErr ? " (" + sndErr + ")" : "") +
       T.audio_klikni_rozbehne_sa_a_zapipa_na_test;
 }
+/* HUDBA V HANGÁRI: slučku skladá tools/hudba.py; mp3 má na oboch koncoch
+   pol sekundy navyše, aby na spoji nebola medzera. Mimo hangára dohasne. */
+var MUSIC_LOOP = 32 * 4 * 60 / 92, MUSIC_GAIN = 0.3, musicOn = true, music = { buf: null, src: null, wait: false };
+function syncMusic() {
+  var on = musicOn && !sndMuted, b = document.getElementById("musicBtn");
+  b.classList.toggle("rtx-on", on); b.setAttribute("aria-pressed", on);
+  on = on && !document.hidden && !document.getElementById("menu").classList.contains("hidden");
+  if (!AC || on === !!music.src) return;
+  if (!music.buf) {
+    if (music.wait) return;
+    music.wait = true;
+    fetch("assets/music/hangar.mp3" + MODEL_VER)
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+      .then(function (data) { return AC.decodeAudioData(data); })
+      .then(function (buf) { music.buf = buf; syncMusic(); })
+      .catch(function (e) { sndErr = T.audio_zvuk_3 + "hangar.mp3: " + (e && e.message || e); });
+    return;
+  }
+  var t = AC.currentTime;
+  if (on) {
+    var src = music.src = AC.createBufferSource();
+    src.buffer = music.buf; src.loop = true; src.loopStart = 0.25; src.loopEnd = 0.25 + MUSIC_LOOP;
+    music.g = AC.createGain(); music.g.gain.setValueAtTime(0, t); music.g.gain.linearRampToValueAtTime(MUSIC_GAIN, t + 2);
+    src.connect(music.g); music.g.connect(masterGain);
+    src.start(0, 0.5);
+  } else {
+    music.g.gain.cancelScheduledValues(t);
+    music.g.gain.setTargetAtTime(0, t, 0.4);
+    music.src.stop(t + 2.5); music.src = null;
+  }
+}
+document.addEventListener("visibilitychange", syncMusic);
 function audio() {
   if (!AC) {
     try {
@@ -106,6 +138,7 @@ function audio() {
         verbIn.connect(verb);
       } catch (e1) { sndErr = T.audio_reverb + (e1 && e1.message || e1); }
       loadSounds();
+      syncMusic();
       if (AC.addEventListener) AC.addEventListener("statechange", syncSndBtn);
     } catch (e) {
       /* kontext alebo master reťazec nešiel vytvoriť: nechaj AC null,
@@ -713,19 +746,20 @@ function sndEnemyStep(e, speed) {
    nábeh, väčšia záťaž. K tomu cvakanie prevodov podľa prejdeného
    uhla (hlasitosť tiež podľa rýchlosti), občasné škrípanie pri
    rýchlom otáčaní a tupé klepnutie pri zmene smeru. */
-var servoPrevYaw = 0, servoPrevPitch = 0;
+var servoPrevYaw = 0, servoPrevPitch = 0, servoPrevZoom = 0;
 var servoSpeed = 0;        /* vyhladená rýchlosť otáčania 0..1 */
 var servoVelYaw = 0;       /* vyhladená uhlová rýchlosť (znamienko = smer) */
 var servoGearAcc = 0;      /* akumulovaný uhol pre cvakanie prevodov */
 var servoCreakT = 0;
 function updateServo(dt) {
   if (!AC) return;
-  if (!SND.servoLoop || !SND.idleLoop) { /* slučky sa ešte sťahujú */
+  if (!SND.servoLoop || !SND.idleLoop || !SND.turboLoop) { /* slučky sa ešte sťahujú */
     servoPrevYaw = servoYawNow(); servoPrevPitch = servoPitchNow();
     return;
   }
   if (!servoNodes) {
-    servoNodes = { servo: loopLayer("servoLoop", "lowpass", 400, 0.6), idle: loopLayer("idleLoop", "lowpass", 165, 0.5) };
+    servoNodes = { servo: loopLayer("servoLoop", "lowpass", 400, 0.6), idle: loopLayer("idleLoop", "lowpass", 165, 0.5),
+      turbo: loopLayer("turboLoop", "lowpass", 5000, 0.5), zoom: loopLayer("servoLoop", "bandpass", 2600, 0.8) };
     servoPrevYaw = servoYawNow(); servoPrevPitch = servoPitchNow();
   }
   dt = Math.max(0.001, Math.min(0.1, dt || 0.016));
@@ -754,6 +788,15 @@ function updateServo(dt) {
   servoNodes.idle.g.gain.setTargetAtTime(0.02 * idleOn, t, 0.6);
   servoNodes.idle.src.playbackRate.setTargetAtTime(
     1 + Math.min(0.12, ((typeof G !== "undefined" && G) ? G.heat : 0) * 0.0012), t, 0.4);
+  /* turbo: turbína sa roztočí, len keď je mech so Shiftom naozaj rýchlejší než bez neho */
+  var turbo = servoRunning() ? G.turbo : 0;
+  servoNodes.turbo.g.gain.setTargetAtTime(turbo > 0.04 ? 0.4 + 0.6 * turbo : 0, t, turbo > 0.04 ? 0.12 : 0.22);
+  servoNodes.turbo.src.playbackRate.setTargetAtTime((1.1 - load * 0.25) * (0.75 + 0.5 * turbo), t, 0.15);
+  /* zoom: motorček optiky vrčí, kým sa priblíženie mení; dnu vyššie, von nižšie */
+  var zoomNow = Math.log(zoomCur), zoomV = (zoomNow - servoPrevZoom) / dt, zoomK = servoRunning() ? Math.min(1, Math.abs(zoomV) / 4) : 0;
+  servoPrevZoom = zoomNow;
+  servoNodes.zoom.g.gain.setTargetAtTime(0.35 * zoomK, t, zoomK > 0.3 ? 0.012 : 0.07);
+  if (zoomK > 0.05) servoNodes.zoom.src.playbackRate.setTargetAtTime(2.1 + (zoomV > 0 ? 0.6 : -0.3) * zoomK, t, 0.03);
   /* cvakanie prevodov podľa prejdeného uhla — zámerne tiché, tupé a
      riedke: predtým každých 0,14 rad hlasné klopkanie znelo ako
      kladivko na drevo a nebolo jasné, čo znamená. Teraz je to len
@@ -766,14 +809,14 @@ function updateServo(dt) {
   /* zmena smeru pod záťažou: vôľa v prevodoch klepne */
   var velYaw = dYaw / dt;
   if (servoVelYaw * velYaw < 0 && Math.abs(servoVelYaw) > 0.3 && k > 0.22)
-    playBuf(pick(SND.clunk), { gain: 0.03 + 0.07 * k, dark: 3500,
+    playBuf(pick(SND.clunk), { gain: 0.015 + 0.035 * k, dark: 3500,
       wet: 0.08, rate: (0.85 - load * 0.15) * jit(0.05) });
   servoVelYaw += (velYaw - servoVelYaw) * (1 - Math.exp(-dt / 0.09));
   /* pomalé škrípanie konštrukcie pri rýchlom otáčaní ťažkej veže */
   servoCreakT -= dt;
   if (k > 0.55 && servoCreakT <= 0 && Math.random() < dt * 0.5) {
     servoCreakT = 1.2 + Math.random() * 1.4;
-    playBuf(pick(SND.creakShort), { gain: 0.09 * k * (0.6 + load * 0.7),
+    playBuf(pick(SND.creakShort), { gain: 0.045 * k * (0.6 + load * 0.7),
       pan: Math.random() * 0.5 - 0.25, dark: 6000, wet: 0.1,
       rate: (0.8 - load * 0.18) * jit(0.06) });
   }
@@ -943,7 +986,6 @@ function updateHeatSound(dt) {
     w.osc.frequency.setTargetAtTime((950 + 800 * whistleK) * w.mult, t, 0.14);
   });
 }
-function sndUpg(){tone(520,.08,"square",.08); setTimeout(function(){tone(880,.1,"square",.08);},70);}
 var lastSmallBoom=0;
 function sndBoom(big,pos,size){
   if(!audio())return;

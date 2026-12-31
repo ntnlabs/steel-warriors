@@ -505,13 +505,14 @@ function updatePlayer(dt) {
   var groundH = terrainH(G.px, G.pz);
   var inWater = isWater(G.px, G.pz);
   G.inWater = inWater; mech.inWater = inWater;
+  /* najviac bez Shiftu: náklad -10/+30 %, boost = bonusové krabice */
+  var topSpeed = mechDef.speed * 0.25 * (1 + G.boost) * loadoutSpeedMul(G.loadout, mechDef,
+    G.loadout.map(function (w, i) { return G.wInt[i] > 0; }));
   /* čupiaci mech kráča o polovicu pomalšie — cena za menšiu signatúru */
-  var targetSpeed = fwd * mechDef.speed * 0.25 * run * Math.max(0.38, 1 - G.legWear)
-    * (1 - 0.5 * G.crouchAmt)
-    * loadoutSpeedMul(G.loadout, mechDef,
-        G.loadout.map(function (w, i) { return G.wInt[i] > 0; })); /* náklad -10/+30 % */
+  var targetSpeed = fwd * topSpeed * run * Math.max(0.38, 1 - G.legWear)
+    * (1 - 0.5 * G.crouchAmt);
   if (inWater) targetSpeed *= waterSpeedMul(G.px, G.pz, mechDef.scale);
-  targetSpeed *= wreckSpeedMul(G.px, G.pz) * (1 + G.boost); /* boost: bonusové krabice */
+  targetSpeed *= wreckSpeedMul(G.px, G.pz);
   if (fwd) targetSpeed *= slopeSpeedMul(G.px, G.pz,
     Math.sin(G.heading) * Math.sign(fwd), Math.cos(G.heading) * Math.sign(fwd));
   G.speed += (targetSpeed - G.speed) * Math.min(1, dt * 2.2);
@@ -524,6 +525,7 @@ function updatePlayer(dt) {
   if (G.decks) pc = hopStep(G, ox, oz, pc, 1.9 * mechDef.scale, dt, powered);
   stopSkidAt(G, pc[0] - G.px, pc[1] - G.pz);
   G.px = pc[0]; G.pz = pc[1];
+  G.turbo = run > 1 && !G.air ? clamp((groundPace(G) / topSpeed - 1) / 0.5, 0, 1) : 0; /* o koľko je so Shiftom nad ňou, znie to (updateServo) */
   G.destructibles.forEach(function (d) {
     if (d.dead || d.type !== "tree") return;
     var dx = G.px - d.x, dz = G.pz - d.z, rr = d.radius + 1.7 * mechDef.scale,
@@ -1487,6 +1489,7 @@ function updateCamera(dt) {
     return;
   }
   camera.rotationQuaternion = null;
+  camera.upVector.set(0, 1, 0); /* po kokpite by ostalo naklonené podľa trupu, Babylon ho sám nevráti */
   var scale = G.mech.scale;
   /* KAMERA CEZ RAMENO, smer = smer mierenia. Kamera obieha okolo
      bodu pri ramene mecha (posunutá doprava a nad hlavu), takže mech

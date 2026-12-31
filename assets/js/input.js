@@ -194,7 +194,7 @@ function wireHelpToggle(btnId,panelId,arrowId){
 }
 wireHelpToggle("helpToggle","controlsHelp","helpArrow");
 wireHelpToggle("engineToggle","engineHelp","engineArrow"); /* hangár je tichý: žiadne klikanie pri výbere */
-document.getElementById("launchBtn").onclick=function(){ if(validateLoadout(MECHS[selMech],loadout).count===0){ hangarMsg=T.input_mech_nema_ziadnu_zbran_osad_aspon_jednu; renderHangar(); document.getElementById("loadout").scrollIntoView({behavior:"smooth",block:"center"}); return; } audio(); sndUpg(); startGame(); };
+document.getElementById("launchBtn").onclick=function(){ if(validateLoadout(MECHS[selMech],loadout).count===0){ hangarMsg=T.input_mech_nema_ziadnu_zbran_osad_aspon_jednu; renderHangar(); document.getElementById("loadout").scrollIntoView({behavior:"smooth",block:"center"}); return; } audio(); startGame(); };
 document.getElementById("againBtn").onclick=function(){ startGame(); };
 document.getElementById("hangarBtn").onclick=function(){ toHangar(); };
 document.getElementById("hangarBtn2").onclick=function(){ toHangar(); };
@@ -413,6 +413,11 @@ document.getElementById("sndBtn").onclick=function(){
   }
   syncSndBtn();
   setTimeout(syncSndBtn,350);
+};
+document.getElementById("musicBtn").onclick=function(){
+  musicOn=!(musicOn&&!sndMuted);
+  if(musicOn&&sndMuted){ sndMuted=false; if(masterGain)masterGain.gain.value=1.12; }
+  syncMusic();
 };
 document.getElementById("pauseTimeBtn").onclick=function(){ toggleTimePause(); };
 function toggleTimePause(){ if(!G)return; G.timePaused=!G.timePaused; document.getElementById("pauseTimeBtn").textContent=G.timePaused?T.input_cas_2:T.input_cas_3; showMsg(G.timePaused?T.input_cas_4:T.input_cas_5,"",900); }

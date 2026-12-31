@@ -62,7 +62,7 @@ var MECHS=DEFS.MECHS.map(function(d){
   m.slots=d.mounts.length; /* počet pozícií v paneli zbraní = počet mountov */
   return m;
 });
-var WKEYS=Object.keys(WEAPONS);
+var WKEYS=Object.keys(WEAPONS).sort(function(a,b){ return WEAPONS[a].weight-WEAPONS[b].weight; }); /* od najľahšej: poradie v hangári */
 /* Texty mechov, zbraní a mountov z jazykového súboru (assets/i18n/sk.js,
    sekcia defs) prekryjú slovenské texty v mech-defs.js — definície tak
    zostávajú čisto číselné/štrukturálne a preklad je na jednom mieste.

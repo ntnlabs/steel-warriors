@@ -78,6 +78,7 @@ function toHangar() {
   document.getElementById("endOverlay").classList.add("hidden");
   if (document.pointerLockElement) document.exitPointerLock();
   renderHangar();
+  syncMusic();
 }
 
 function startGame() {
@@ -93,6 +94,7 @@ function startGameInner() {
   cleanupGame();
   document.getElementById("menu").classList.add("hidden");
   document.getElementById("game").classList.remove("hidden");
+  syncMusic();
   document.getElementById("endOverlay").classList.add("hidden");
   document.getElementById("pauseOverlay").classList.add("hidden");
   var mechDef = MECHS[selMech], mission = MISSIONS[selMission];
@@ -117,7 +119,7 @@ function startGameInner() {
     weather: startWeather(), /* jasno / opar / hmla / dážď, mení sa počas misie */
     kills: 0, bldDestroyed: 0, treesDestroyed: 0, wave: 0, spawned: 0,
     score: 0, committed: false, winBonus: 0, bossDown: false, /* body a profil pilota */
-    boost: 0, bonuses: [], /* bonusové krabice: zrýchlenie a tie, čo ešte stoja */
+    boost: 0, turbo: 0, bonuses: [], /* bonusové krabice: zrýchlenie a tie, čo ešte stoja */
     cars: [], /* zaparkované autá, aj rozšliapnuté */
     cityTotal: 0, cityLost: 0, loseReason: null, toSpawn: 0,
     elapsed: 0, graceUntil: 6, spawnQueue: 0, spawnT: 0,
