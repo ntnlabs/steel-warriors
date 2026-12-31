@@ -172,13 +172,13 @@ camera.setTarget(new B.Vector3(0, 4, -110));
 renderHangar();
 (function initPhysics() {
   var btn = document.getElementById("launchBtn");
-  /* štart čaká aj na modely mechov, stromov, domov a drobností, ale najviac 20 s — potom sa hrá so starými */
-  var models = Promise.race([Promise.all([loadModels(), loadTreeModels(), loadBuildingModels(), loadPropModels(), loadDubaiModels()]),
-    new Promise(function (done) { setTimeout(done, 20000); })]);
+  /* na modely sa čaká, kým sa sťahujú (loading.js); čo nepríde, to hra postaví z kociek */
+  var models = Promise.all([loadModels(), loadTreeModels(), loadBuildingModels(), loadPropModels(), loadDubaiModels()]);
   function ready(ok) {
     physicsReady = ok;
     models.then(warmMechs).then(function () {
       if (btn) { btn.disabled = false; btn.innerHTML = T.launch_ready; }
+      endLoading();
     });
   }
   if (typeof HavokPhysics === "undefined") { ready(false); return; }

@@ -125,7 +125,7 @@ function loadTreeModels() {
   if (testParam("stary") !== null) return Promise.resolve();
   var names = [].concat.apply([], Object.keys(TREE_MODELS).map(function (k) { return TREE_MODELS[k]; }));
   return Promise.all(names.map(function (name) {
-    return B.SceneLoader.LoadAssetContainerAsync(MODEL_DIR + "trees/", name + ".glb" + MODEL_VER, scene);
+    return loadModel("trees/", name);
   })).then(function (all) {
     all.forEach(function (c, i) { takeTreeModel(names[i], c); });
     return snowyCrowns();

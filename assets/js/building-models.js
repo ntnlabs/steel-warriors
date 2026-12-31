@@ -123,7 +123,7 @@ function loadBuildingModels() {
   if (testParam("stary") !== null) return Promise.resolve();
   var names = Object.keys(HOUSES).concat("debris");
   return Promise.all(names.map(function (name) {
-    return B.SceneLoader.LoadAssetContainerAsync(MODEL_DIR + "buildings/", name + ".glb" + MODEL_VER, scene);
+    return loadModel("buildings/", name);
   })).then(function (all) {
     all.forEach(function (c, i) { takeBuildingModel(names[i], c); });
     return litWindows();

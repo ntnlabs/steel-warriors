@@ -138,7 +138,7 @@ function audio() {
         verb.connect(verbRet); verbRet.connect(masterGain);
         verbIn.connect(verb);
       } catch (e1) { sndErr = T.audio_reverb + (e1 && e1.message || e1); }
-      loadSounds();
+      loading.done.then(loadSounds); /* modely majú na sieti prednosť */
       syncMusic();
       if (AC.addEventListener) AC.addEventListener("statechange", syncSndBtn);
     } catch (e) {

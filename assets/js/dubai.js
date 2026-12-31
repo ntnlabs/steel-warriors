@@ -66,7 +66,7 @@ function loadDubaiModels() {
   if (testParam("stary") !== null) return Promise.resolve();
   var names = Object.keys(TOWERS).concat("guard", "platform", "ramp", "bridge", "pier", "reactor", "car_01", "car_02");
   return Promise.all(names.map(function (name) {
-    return B.SceneLoader.LoadAssetContainerAsync(MODEL_DIR + "dubai/", name + ".glb" + MODEL_VER, scene);
+    return loadModel("dubai/", name);
   })).then(function (all) {
     all.forEach(function (c, i) { takeDubaiModel(names[i], c); });
     return dubaiWindows();

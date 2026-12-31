@@ -35,7 +35,7 @@ function loadPropModels() {
   if (testParam("stary") !== null) return Promise.resolve();
   function group(dir, names, mats, done) {
     return Promise.all(names.map(function (name) {
-      return B.SceneLoader.LoadAssetContainerAsync(MODEL_DIR + dir, name + ".glb" + MODEL_VER, scene);
+      return loadModel(dir, name);
     })).then(function (all) { all.forEach(function (c, i) { takePropModel(mats, c, names[i]); }); done(); })
       .catch(function (err) { if (window.console) console.warn(dir, err); });
   }

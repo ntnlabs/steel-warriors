@@ -18,6 +18,8 @@
    Nový model: pridať súbor a jeho id do MODEL_MECHS alebo
    MODEL_WEAPONS. Porovnanie so starým vzhľadom: index.html?stary
 
+   V assets/models sú súbory zbalené (.glb.gz, .webp), viď loading.js.
+
    Čo musí .glb spĺňať:
    - neutrálny postoj, bez animácií a mierky (mierku mecha aj
      zväčšenie plecnej zbrane robí hra),
@@ -193,7 +195,7 @@ function loadModels() {
   function load(dir, take) {
     return function (id) {
       return Promise.resolve().then(function () {
-        return B.SceneLoader.LoadAssetContainerAsync(MODEL_DIR + dir, id + ".glb" + MODEL_VER, scene);
+        return loadModel(dir, id);
       }).then(function (c) { take(id, takeModelParts(c)); })
         .catch(function (err) { if (window.console) console.warn("model " + dir + id + ":", err); });
     };

@@ -31,6 +31,7 @@ assets/
   js/boot.js                gamepad guard (musí bežať pred Babylonom)
   js/mech-defs.js           definície mechov a zbraní (čísla, mounty, siluety)
   js/engine.js              Babylon engine, scéna, svetlá, post-processing
+  js/loading.js             sťahovanie modelov a úvodná obrazovka s pásikom
   js/data.js                mapy, misie, senzorové pravidlá, profil pilota
   js/hangar.js              hangár (výber mecha / výzbroje / misie, DUEL)
   js/mech-models.js         hotové 3D modely mechov a zbraní (glTF) — načítanie a zavesenie na kĺby
@@ -67,19 +68,19 @@ assets/
   js/deep.js                hlboká rieka: pohľad pod vodou, bubliny, zbrane vo vode
   js/radar.js               radar: kruh dosahu senzora, mimo neho len smery na okraji
   js/main.js                hlavná slučka, inicializácia
-  models/mechs/             3D modely mechov bez zbraní: <id mecha>.glb
+  models/mechs/             3D modely mechov bez zbraní: <id mecha>.glb.gz
   models/mechs/textures/    spoločné textúry mechov
-  models/weapons/           3D modely zbraní, nezávislé od mechov: <id zbrane>.glb
+  models/weapons/           3D modely zbraní, nezávislé od mechov: <id zbrane>.glb.gz
   models/weapons/textures/  spoločné textúry všetkých zbraní
-  models/trees/             stromy, kríky a pne, spoločná textúra forest.png
-  models/buildings/         domy (house + ruin v jednom súbore), debris.glb, spoločná textúra buildings.png
-  models/rocks/             skaly a kopy skál, spoločná textúra rocks.png
+  models/trees/             stromy, kríky a pne, spoločná textúra forest.webp
+  models/buildings/         domy (house + ruin v jednom súbore), debris.glb.gz, spoločná textúra buildings.webp
+  models/rocks/             skaly a kopy skál, spoločná textúra rocks.webp
   models/props/             debna, sud a jeho úlomky (shards), blok, lampa, nákladiak (truck + wreck v jednom súbore),
-                            bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.png
-  models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.png
+                            bonusová krabica (supply), stožiar s vlajkou (mast), spoločná textúra props.webp
+  models/cars/              zaparkované autá (car + crushed v jednom súbore), spoločná textúra cars.webp
   sounds/                   zvuky <názov>_<variant>.flac ; zoznam a hlasitosti sú v js/audio.js
   music/                    hudba v hangári (slučka s presahom, dĺžka je v js/audio.js)
-  models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.png
+  models/dubai/             mrakodrapy, strážna veža, plošiny, rampa, most, reaktor a autá, spoločná textúra dubai.webp
   vendor/                   Babylon.js, jeho glTF loader (rovnaká verzia!) + Havok Physics (cudzí kód s vlastnými licenciami)
   img/                      obrázky
 ```
@@ -92,14 +93,30 @@ môže držať starý súbor z cache.
 
 ## 3D modely
 
-Mechy a zbrane sú samostatné súbory: `assets/models/mechs/<id>.glb` a
-`assets/models/weapons/<id>.glb`. Každá zbraň visí na hociktorom mechovi.
+Mechy a zbrane sú samostatné súbory: `assets/models/mechs/<id>.glb.gz` a
+`assets/models/weapons/<id>.glb.gz`. Každá zbraň visí na hociktorom mechovi.
 Model mení len vzhľad; kĺby, lampy, zásahy a poškodenie robí hra.
 Všetky zbrane majú spoločnú sadu textúr vo `weapons/textures/`.
 
 Nový model: pridať súbor a jeho id do `MODEL_MECHS` alebo `MODEL_WEAPONS`
 v `assets/js/mech-models.js`. Pravidlá pre `.glb` (mená kĺbov, úchyt a
 ústie zbrane, materiály) sú na začiatku toho súboru.
+
+Modely sú kvôli sťahovaniu zbalené, bez straty kvality. Nový `.glb` a jeho
+textúru `.png` treba pred pridaním previesť:
+
+```bash
+gzip -9 -n model.glb
+```
+
+```bash
+python3 -c "from PIL import Image; Image.open('atlas.png').save('atlas.webp', lossless=True, quality=100, method=6, exact=True)"
+```
+
+Meno textúry vnútri `.glb` ostáva `.png`, príponu vymení `loading.js`. Potom
+v ňom treba opraviť `LOAD_SIZE`: správne číslo vypíše testovacia verzia do
+konzoly prehliadača. Hangár sa otvorí, až keď je všetko stiahnuté; keď
+20 sekúnd nepríde ani bajt, hra ide ďalej s tým, čo má.
 
 - Id mechov: `locust`, `jenner`, `wolverine`, `battlemaster`, `catapult`.
   V hre sa `locust` volá RAPTOR a `jenner` VIPER; id, názvy súborov a komentáre ostali pôvodné.
