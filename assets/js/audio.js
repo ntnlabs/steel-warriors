@@ -847,6 +847,10 @@ function tone(f,d,type,g,slide){
 }
 function sndClick(){tone(660,.05,"square",.055);}
 function sndTick(g){tone(1900,.02,"square",g,700);} /* hangár: cvaknutie prepínača */
+function sndDenied(){ /* hangár: odmietnuté — dve hlboké zabzučania, druhé nižšie a dlhšie */
+  tone(190,.16,"sawtooth",.13,175);
+  setTimeout(function(){tone(130,.34,"sawtooth",.15,115);},150);
+}
 /* SONAR: na radare sa objavil nový nepriateľ. Znie zo strany, na ktorej je,
    a rovnako hlasno na každú vzdialenosť; zásah ho nestíši. Každý má vlastný
    ping: keď ich pribudne viac naraz, zaznejú po sebe, nech sa dajú spočítať. */

@@ -24,6 +24,17 @@ function renderDriver(){
   if(dp)dp.textContent=DRIVER.points;
 }
 
+/* Vylepšenie zbrane stojí peniaze a tie hráč v bete nemá: tlačidlo na
+   chvíľu sčervenie a zabzučí. V testovacej verzii je zadarmo. */
+function denyUpgrade(b){
+  sndDenied();
+  if(b.classList.contains("denied"))return;
+  var was=b.textContent;
+  b.style.width=b.offsetWidth+"px"; /* dlhší text nesmie rozhýbať panel */
+  b.classList.add("denied"); b.textContent=T.hangar_bez_penazi;
+  setTimeout(function(){ b.classList.remove("denied"); b.style.width=""; b.textContent=was; },1600);
+}
+
 /* ---------- STAV HANGÁRA ---------- */
 var selMech=2, selMission=0, hangarMsg=null;
 var duelMap="patrol", duelMech=-1, duelDiff=1; /* DUEL 1:1: mapa, protivník (-1 = náhodný), obtiažnosť */
@@ -127,7 +138,7 @@ function renderHangar(){
        loadout[s]=e.target.value||null; hangarMsg=null; renderHangar();
      };
      row.querySelector(".grpbtn").onclick=function(){ if(!loadout[s])return; groups[s]=groups[s]===0?1:0; renderHangar(); };
-     row.querySelector(".upg").onclick=function(){ if(!loadout[s])return; if(upgrades[s]<2){upgrades[s]++; renderHangar();} };
+     row.querySelector(".upg").onclick=function(){ if(!loadout[s]||upgrades[s]>1)return; if(TEST_BUILD){upgrades[s]++; renderHangar();}else denyUpgrade(this); };
      row.querySelector(".dng").onclick=function(){ if(!loadout[s])return; if(upgrades[s]>0){upgrades[s]--; renderHangar();} };
      lo.appendChild(row);
    })(s);

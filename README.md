@@ -130,10 +130,11 @@ konzoly prehliadača. Hangár sa otvorí, až keď je všetko stiahnuté; keď
 Hra to pozná sama podľa adresy (`TEST_BUILD` na začiatku `assets/js/data.js`),
 pred vydaním netreba nič prepínať:
 
-- **`http://localhost`** je testovacia verzia: všetky mechy sú odomknuté, pilot
-  je NTN a fungujú parametre nižšie.
+- **`http://localhost`** je testovacia verzia: všetky mechy sú odomknuté,
+  vylepšenie zbraní je zadarmo, pilot je NTN a fungujú parametre nižšie.
 - **Každá iná adresa** je ostrá verzia: beta pre pilota GUEST, mechy, ktoré si
-  hráč musí získať, sú zamknuté a parametre v adrese nerobia nič.
+  hráč musí získať, sú zamknuté, na vylepšenie zbraní nemá peniaze a parametre
+  v adrese nerobia nič.
 
 Náhľad odkazu pri zdieľaní má v `index.html` (značky `og:`) napevno adresu
 `https://ntnlabs.github.io/steel-warriors/`; pri inej adrese ju treba zmeniť tam.

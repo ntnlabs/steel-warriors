@@ -316,6 +316,7 @@ SL_LANGS.sk = {
     game_chyba_pri_starte_misie: "Chyba pri štarte misie: ",
     graphics_pozor: "POZOR",
     hangar_aria_label_zbran_na_mounte: " aria-label='Zbraň na mounte ",
+    hangar_bez_penazi: "NEDOSTATOK PROSTRIEDKOV",
     hangar_bodov: " bodov",
     hangar_bodov_2: "</b><span>BODOV</span></div>",
     hangar_bodov_3: " BODOV",

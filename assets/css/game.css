@@ -90,6 +90,7 @@ h2.sec span{color:var(--muted);letter-spacing:1px;font-size:11px;float:right;mar
 .slot option:disabled{color:#56636c}
 .upg{background:#060805;color:var(--amber);border:1px solid var(--amber);padding:8px 12px;font-size:12px;letter-spacing:1px;white-space:nowrap}
 .upg:active{transform:translateY(1px)}
+.upg.denied{color:#ff8c6a;border-color:var(--red);background:#1c0906;padding:0 4px;line-height:1.3;white-space:normal}
 .slotbtns{display:flex;flex-direction:column;gap:6px}
 .grpbtn{background:#060805;border:1px solid var(--amber);color:var(--amber);padding:8px 12px;font-size:12px;letter-spacing:1px;white-space:nowrap}
 .grpbtn.g2{border-color:var(--cyan);color:var(--cyan)}

@@ -394,6 +394,7 @@ SL_LANGS.en = {
     game_chyba_pri_starte_misie: "Error at mission start: ",
     graphics_pozor: "CAUTION",
     hangar_aria_label_zbran_na_mounte: " aria-label='Weapon on mount ",
+    hangar_bez_penazi: "INSUFFICIENT FUNDS",
     hangar_bodov: " points",
     hangar_bodov_2: "</b><span>POINTS</span></div>",
     hangar_bodov_3: " POINTS",
