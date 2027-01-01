@@ -38,7 +38,7 @@ SL_LANGS.en = {
     "btn_time": "⏸ TIME",
     "btn_time_title": "Pause the day cycle",
     "btn_zoom": "🔍 ZOOM",
-    "btn_zoom_title": "Zoom (Z)",
+    "btn_zoom_title": "Zoom (Z): hold = zoom, tap = level",
     "cam_behind": "📷 BEHIND THE MECH",
     "cam_cockpit": "◉ IN THE COCKPIT",
     "cam_group_aria": "Camera at mission start",
@@ -103,7 +103,8 @@ SL_LANGS.en = {
             <div class="ctl-row"><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span><span>turn the turret</span></div>
             <div class="ctl-row"><span class="keys"><kbd>R</kbd><kbd>F</kbd></span><span>weapon elevation up / down</span></div>
             <div class="ctl-row"><span class="keys"><kbd>Q</kbd><kbd>Q</kbd> / <kbd>E</kbd><kbd>E</kbd></span><span>quickly center the torso over the legs</span></div>
-            <div class="ctl-row"><span class="keys"><kbd>Z</kbd></span><span>zoom: 2× → 4× → back, also 6× with optics from the market (or press the mouse wheel)</span></div>
+            <div class="ctl-row"><span class="keys"><kbd>hold wheel</kbd></span><span>zoom for as long as you hold the mouse wheel down</span></div>
+            <div class="ctl-row"><span class="keys"><kbd>Z</kbd></span><span>zoom level 2× / 4×, also 6× with optics from the market; held down, it zooms like the wheel</span></div>
           </div>
         </div>
         <figure class="ctl-fig">
@@ -132,10 +133,10 @@ SL_LANGS.en = {
       <div class="ctl-notes">
         <div class="ctl-note"><h3>MOUSE AND ZOOM</h3>
           <p>The mouse aims right from the start. A click into the game area also tries to capture the cursor (pointer lock), so the turret can turn without limits. Without capture, the turret keeps turning on its own while the cursor sits at the left or right edge of the screen, until you pull it away — so the mouse alone reaches the full turret limit too, not just Q/E.</p>
-          <p>Switch the zoom with <kbd>Z</kbd> or by pressing the mouse wheel: 2×, 4×, 6× with optics from the market, and once more to return. Aiming is finer while zoomed, and the label above the reticle shows the magnification.</p>
+          <p>You zoom for as long as you hold the mouse wheel or <kbd>Z</kbd> down; let go to return. A short tap on <kbd>Z</kbd> changes the level: 2×, 4×, 6× with optics from the market. Aiming is finer while zoomed, and the label above the reticle shows the magnification.</p>
         </div>
         <div class="ctl-note"><h3>MOBILE</h3>
-          <p>Left joystick = movement. Bottom right is a compact cluster: <kbd>FIRE 1</kbd> group 1, <kbd>FIRE 2</kbd> group 2, <kbd>ALPHA</kbd> all weapons at once. The ◀ ▶ arrows turn the turret smoothly while held, ▲ ▼ aim up and down, and dragging a finger across the right half of the screen gives you fine aim. Switch the zoom with the <kbd>🔍 ZOOM</kbd> button at the top left.</p>
+          <p>Left joystick = movement. Bottom right is a compact cluster: <kbd>FIRE 1</kbd> group 1, <kbd>FIRE 2</kbd> group 2, <kbd>ALPHA</kbd> all weapons at once. The ◀ ▶ arrows turn the turret smoothly while held, ▲ ▼ aim up and down, and dragging a finger across the right half of the screen gives you fine aim. Hold the <kbd>🔍 ZOOM</kbd> button at the top left to zoom, tap it to change the level.</p>
           <p>Double-tap ◀/▶ = center the torso (QQ/EE), double-tap the upper half of the joystick = legs follow your eyes (WW). Weapon groups and weapon condition are in the compact WEAPONS panel on the left (above the joystick in portrait, top left in landscape).</p>
         </div>
       </div>`,

@@ -135,7 +135,7 @@ function startGameInner() {
   G.loadout = loadout.slice(0, mechDef.slots);
   G.gear = Object.assign({}, hangarState(mechDef).gear); G.gearT = gearWeight(mechDef);
   G.hp = G.hpMax = inGear("plates", mechDef.armor);
-  zoomAt = 0;
+  syncZoomBtn();
   G.upg = G.loadout.map(mkOf);
   G.topMk = Math.max.apply(null, G.upg.map(function (lvl, i) { return G.loadout[i] ? lvl : 0; })); /* zníži odmenu (MK_CUT); vylepšenie z krabice sa neráta */
   G.groups = groups.slice(0, mechDef.slots);

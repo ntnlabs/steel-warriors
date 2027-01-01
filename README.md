@@ -166,8 +166,8 @@ v `MK_PRICE` v `js/profile.js`.
 Profil, história misií, štatistiky pilotov a výzbroj mechov sú v `localStorage`
 prehliadača (`sl89-profil`), nič sa nikam neposiela. Prežijú Ctrl-F5
 aj zatvorenie prehliadača, nie však vymazanie údajov stránky. Zmaže ich
-aj tlačidlo NOVÝ PROFIL v hangári. Naposledy zvolený pohľad kamery je osobitne
-(`sl89-cam`), ten nový profil nezmaže.
+aj tlačidlo NOVÝ PROFIL v hangári. Naposledy zvolený pohľad kamery a úroveň zoomu
+sú osobitne (`sl89-cam`, `sl89-zoom`), tie nový profil nezmaže.
 
 ## Jazyky
 

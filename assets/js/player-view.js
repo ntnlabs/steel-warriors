@@ -130,20 +130,43 @@ function toggleBloom() {
   showMsg(T.playerview_bloom + (bloomOn ? T.playerview_on : T.playerview_off), "", 1200);
   sndClick();
 }
-/* ZOOM — klávesa Z, stlačené koliesko myši alebo tlačidlo 🔍 ZOOM (mobil)
-   prepína stupne: 1× → ZOOM_STEPS → späť na 1×, optika z marketu pridá
-   ďalší. Točenie kolieska nerobí v hre nič. Optika funguje v každom
-   pohľade aj pri vypnutom mechu (rozhliadanie zo zálohy), senzor ani
-   identifikáciu nemení — vidíš ďalej očami, nie radarom. */
-var zoomAt = 0;     /* zvolený stupeň, 0 = bez zoomu */
-var zoomCur = 1;    /* aktuálne (plynulé) priblíženie, 1 = bez zoomu */
+/* ZOOM — kým držíš koliesko myši, obraz je priblížený na zvolenú úroveň,
+   pustenie = späť. Úroveň (ZOOM_STEPS, optika z marketu pridá ďalšiu)
+   prepína ťuknutie na Z alebo na tlačidlo 🔍 ZOOM; podržané robia to isté
+   čo koliesko, pre notebook bez myši a mobil. Točenie kolieska nerobí
+   nič. Optika funguje v každom pohľade aj pri vypnutom mechu (rozhliadanie
+   zo zálohy), senzor ani identifikáciu nemení — vidíš ďalej očami, nie
+   radarom. */
+var ZOOM_TAP = 250;  /* ms: kratší stisk Z je ťuknutie, dlhší drží zoom */
+var zoomPick = 0;    /* zvolená úroveň, prehliadač si ju pamätá */
+var zoomPickT = 0;   /* ako dlho ešte svieti nápis po zmene úrovne (s) */
+var zoomCur = 1;     /* aktuálne (plynulé) priblíženie, 1 = bez zoomu */
+var zoomDown = { wheel: false, key: 0, btn: 0 }; /* key, btn = čas stlačenia */
+try { zoomPick = +localStorage.getItem("sl89-zoom") || 0; } catch (e) { /* bez úložiska vždy prvá */ }
 function zoomSteps() {
   var top = ZOOM_STEPS[ZOOM_STEPS.length - 1], best = inGear("optics", top);
   return best > top ? ZOOM_STEPS.concat(best) : ZOOM_STEPS;
 }
-function cycleZoom() {
-  if (!G || !G.running || G.paused || G.over) return;
-  zoomAt = (zoomAt + 1) % (zoomSteps().length + 1);
+function zoomLevel() { var s = zoomSteps(); return s[clamp(zoomPick, 0, s.length - 1)] || s[0]; }
+function zoomHeld() {
+  function long(t) { return t && performance.now() - t > ZOOM_TAP; }
+  return zoomDown.wheel || long(zoomDown.key) || long(zoomDown.btn);
+}
+function syncZoomBtn() { document.getElementById("zoomBtn").textContent = SL_TEXTS.ui.btn_zoom + " " + zoomLevel() + "×"; }
+/* e = udalosť stlačenia a pustenia: meria sa jej vlastným časom, pri sekaní
+   by sa z ťuknutia inak stalo držanie */
+function pressZoom(src, e) {
+  if (G && G.running && !G.paused && !G.over && !zoomDown[src]) zoomDown[src] = e.timeStamp;
+}
+function releaseZoom(src, e) {
+  var t = zoomDown[src];
+  zoomDown[src] = 0;
+  if (!t || !e || e.timeStamp - t > ZOOM_TAP) return;
+  var s = zoomSteps();
+  zoomPick = (s.indexOf(zoomLevel()) + 1) % s.length;
+  zoomPickT = 0.9;
+  try { localStorage.setItem("sl89-zoom", zoomPick); } catch (e) { /* bez úložiska platí do zatvorenia stránky */ }
+  syncZoomBtn(); sndClick();
 }
 function baseFov() {
   var portrait = window.innerWidth < window.innerHeight;
@@ -157,17 +180,18 @@ function applyZoomFov() {
 function setCamFov() { applyZoomFov(); }
 var zoomHudCache = "";
 function updateZoom(dt) {
-  var target = (G && G.running && !G.paused && !G.over && zoomAt) ? zoomSteps()[zoomAt - 1] : 1;
+  var target = (G && G.running && !G.paused && !G.over && zoomHeld()) ? zoomLevel() : 1;
   /* rýchly, ale plynulý nábeh aj návrat — optika, nie skok */
   zoomCur += (target - zoomCur) * (1 - Math.exp(-dt * (target > zoomCur ? 9 : 11)));
   if (Math.abs(target - zoomCur) < 0.002) zoomCur = target;
   applyZoomFov();
-  var on = zoomCur > 1.04;
-  var lbl = on ? "🔍 " + String(Math.round(zoomCur * 10) / 10).replace(".", T.decimal) + "×" : "";
+  zoomPickT = Math.max(0, zoomPickT - dt);
+  var on = zoomCur > 1.04, named = on || zoomPickT > 0;
+  var lbl = named ? "🔍 " + String(on ? Math.round(zoomCur * 10) / 10 : zoomLevel()).replace(".", T.decimal) + "×" : "";
   if (lbl !== zoomHudCache) {
     zoomHudCache = lbl;
     var zh = document.getElementById("zoomHud");
-    if (zh) { zh.textContent = lbl || "🔍"; zh.classList.toggle("on", on); }
+    if (zh) { zh.textContent = lbl || "🔍"; zh.classList.toggle("on", named); }
     var ch = document.getElementById("crosshair");
     if (ch) ch.classList.toggle("zoomed", on);
     var zb = document.getElementById("zoomBtn");
