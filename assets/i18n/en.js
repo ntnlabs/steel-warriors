@@ -101,7 +101,7 @@ SL_LANGS.en = {
             <h3>TURRET AND AIMING</h3>
             <div class="ctl-row"><span class="keys"><kbd>MOUSE</kbd></span><span>moves the turret and weapon elevation, right from the start</span></div>
             <div class="ctl-row"><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span><span>turn the turret</span></div>
-            <div class="ctl-row"><span class="keys"><kbd>R</kbd><kbd>F</kbd></span><span>weapon elevation up / down — same as the mouse wheel</span></div>
+            <div class="ctl-row"><span class="keys"><kbd>R</kbd><kbd>F</kbd></span><span>weapon elevation up / down</span></div>
             <div class="ctl-row"><span class="keys"><kbd>Q</kbd><kbd>Q</kbd> / <kbd>E</kbd><kbd>E</kbd></span><span>quickly center the torso over the legs</span></div>
             <div class="ctl-row"><span class="keys"><kbd>Z</kbd></span><span>zoom: 2× → 4× → back, also 6× with optics from the market (or press the mouse wheel)</span></div>
           </div>
@@ -132,7 +132,7 @@ SL_LANGS.en = {
       <div class="ctl-notes">
         <div class="ctl-note"><h3>MOUSE AND ZOOM</h3>
           <p>The mouse aims right from the start. A click into the game area also tries to capture the cursor (pointer lock), so the turret can turn without limits. Without capture, the turret keeps turning on its own while the cursor sits at the left or right edge of the screen, until you pull it away — so the mouse alone reaches the full turret limit too, not just Q/E.</p>
-          <p>Switch the zoom with <kbd>Z</kbd> or by pressing the mouse wheel: 2×, 4×, 6× with optics from the market, and once more to return. Turning the wheel aims up and down. Aiming is finer while zoomed, and the label above the reticle shows the magnification.</p>
+          <p>Switch the zoom with <kbd>Z</kbd> or by pressing the mouse wheel: 2×, 4×, 6× with optics from the market, and once more to return. Aiming is finer while zoomed, and the label above the reticle shows the magnification.</p>
         </div>
         <div class="ctl-note"><h3>MOBILE</h3>
           <p>Left joystick = movement. Bottom right is a compact cluster: <kbd>FIRE 1</kbd> group 1, <kbd>FIRE 2</kbd> group 2, <kbd>ALPHA</kbd> all weapons at once. The ◀ ▶ arrows turn the turret smoothly while held, ▲ ▼ aim up and down, and dragging a finger across the right half of the screen gives you fine aim. Switch the zoom with the <kbd>🔍 ZOOM</kbd> button at the top left.</p>

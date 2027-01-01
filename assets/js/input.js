@@ -175,10 +175,6 @@ document.addEventListener("pointerout",function(e){ if(!e.relatedTarget)resetMou
 addEventListener("blur",function(){ resetMouseLast();
   if(G){ G.keys={}; G.firing=G.firing2=G.alphaFire=false; G.torsoTouch=0; G.pitchTouch=0; G.joy.x=0; G.joy.y=0; } });
 document.addEventListener("visibilitychange",function(){ if(document.hidden)resetMouseLast(); });
-addEventListener("wheel",function(e){ if(!G||!G.running||G.paused||G.over||IS_MOBILE)return;
-  /* koliesko = sklon zbraní, v zoome jemnejšie ako myš */
-  var tilt=(e.deltaY<0?.07:-.07)/zoomCur;
-  if(G.power==="off")G.camOrbitPitch=clamp(G.camOrbitPitch+tilt,-0.9,0.9); else G.pitch=clamp(G.pitch+tilt,PITCH_MIN,PITCH_MAX); },{passive:true});
 addEventListener("contextmenu",function(e){ if(G&&G.running)e.preventDefault(); }); // pravý klik = paľba SK2, nie kontextové menu
 
 /* Pomoc v hangári začína zrolovaná — výber mecha, výzbroje, misie a tlačidlo ŠTART sú vidieť bez skrolovania cez celú A4 textu; klik pomoc rozbalí/zbalí */

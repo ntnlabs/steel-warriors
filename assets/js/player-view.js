@@ -132,10 +132,9 @@ function toggleBloom() {
 }
 /* ZOOM — klávesa Z, stlačené koliesko myši alebo tlačidlo 🔍 ZOOM (mobil)
    prepína stupne: 1× → ZOOM_STEPS → späť na 1×, optika z marketu pridá
-   ďalší. Koliesko priblíženie nemení, aj v zoome nakláňa zbrane. Optika
-   funguje v každom pohľade aj pri vypnutom mechu (rozhliadanie zo
-   zálohy), senzor ani identifikáciu nemení — vidíš ďalej očami, nie
-   radarom. */
+   ďalší. Točenie kolieska nerobí v hre nič. Optika funguje v každom
+   pohľade aj pri vypnutom mechu (rozhliadanie zo zálohy), senzor ani
+   identifikáciu nemení — vidíš ďalej očami, nie radarom. */
 var zoomAt = 0;     /* zvolený stupeň, 0 = bez zoomu */
 var zoomCur = 1;    /* aktuálne (plynulé) priblíženie, 1 = bez zoomu */
 function zoomSteps() {
