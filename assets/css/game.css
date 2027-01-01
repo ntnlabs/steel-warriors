@@ -289,7 +289,7 @@ input[type=range]{width:100%;accent-color:var(--amber)}
 #crosshair small{display:block;font-size:13px;font-weight:bold;letter-spacing:1px;margin-top:2px;color:var(--amber);text-shadow:0 1px 4px #000,0 0 6px #000}
 #crosshair.zoomed{border-color:rgba(255,176,0,.75);box-shadow:0 0 0 6px rgba(0,0,0,.08),inset 0 0 18px rgba(255,176,0,.14),0 0 16px rgba(255,176,0,.25)}
 #crosshair.lookaway{opacity:.35} /* zaseknutý pás + rozhliadnutá kamera: mieridlo nie je smer zbraní */
-/* veľký nápis priblíženia nad mieridlom — len kým zoom držíš */
+/* veľký nápis priblíženia nad mieridlom — len so zapnutým zoomom */
 #zoomHud{left:50%;top:calc(50% - 92px);transform:translateX(-50%);font-size:21px;font-weight:bold;letter-spacing:2px;color:var(--amber);background:rgba(6,10,14,.72);border:1px solid rgba(255,176,0,.55);padding:3px 14px;opacity:0;transition:opacity .12s;text-shadow:0 1px 3px #000;white-space:nowrap}
 #zoomHud.on{opacity:1}
 #hitmarker{left:50%;top:50%;transform:translate(-50%,-50%);color:var(--red);font-size:34px;opacity:0;text-shadow:0 0 12px rgba(255,60,40,.8)}

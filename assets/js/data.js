@@ -576,7 +576,7 @@ var DIFFS=[
    Profil sa ukladá v prehliadači (profile.js). Dátový tvar je zámerne
    jeden objekt, aby sa neskôr dal celý uložiť na server (rebríček,
    multiplayer) bez prepisovania hry. */
-var DRIVER={get name(){return TEST_BUILD?"NTN":T.pilot_guest},points:0,credits:0,kills:0,missions:0,wins:0,best:0,derby:0,byMission:{},byMech:{},won:{},gear:{},log:[]};
+var DRIVER={get name(){return TEST_BUILD?"NTN":T.pilot_guest},points:0,credits:0,kills:0,missions:0,wins:0,best:0,derby:0,byMission:{},byMech:{},won:{},gear:{},mk:{},log:[]};
 var LOG_MAX=100; /* koľko posledných misií si história pamätá */
 /* Špeciálny mech sa odomkne po splnení oboch špeciálnych misií;
    do odomknutia sa v textoch hry nespomína — ani meno, ani nič. */

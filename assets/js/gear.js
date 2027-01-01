@@ -9,10 +9,10 @@
    nosnosti aj do rýchlosti. Odmenu za misiu neznižuje.
    ============================================================ */
 "use strict";
-var ZOOM_BASE = 2.6; /* najväčšie priblíženie bez optiky */
-/* gain: optika = nové maximum, radar = metre navyše, ostatné = násobok */
+var ZOOM_STEPS = [2, 4]; /* stupne zoomu bez optiky */
+/* gain: optika = ďalší stupeň zoomu, radar = metre navyše, ostatné = násobok */
 var GEAR = [
-  { id: "optics", price: 15000, weight: 0.5, gain: 4,
+  { id: "optics", price: 15000, weight: 0.5, gain: 6,
     icon: "<circle cx='20' cy='20' r='12'/><path d='M29 29l12 12M20 13v14M13 20h14'/>" },
   { id: "cooler", price: 18000, weight: 3, gain: 1.25,
     icon: "<path d='M24 5v38M8 14l32 20M8 34l32-20M18 8l6 6 6-6M18 40l6-6 6 6'/>" },
@@ -43,11 +43,11 @@ function inGear(id, base) { return geared(G && G.gear, id, base); }
 /* ---------- panel v hangári ---------- */
 /* čo kus urobí s práve vybraným mechom: [teraz, s výbavou] */
 function gearEffect(id, m) {
-  var base = { optics: ZOOM_BASE, cooler: m.heat, radar: m.sensor, racks: rocketSalvosFor(m.tons, "srm"),
+  var base = { optics: ZOOM_STEPS[ZOOM_STEPS.length - 1], cooler: m.heat, radar: m.sensor, racks: rocketSalvosFor(m.tons, "srm"),
     legs: m.turn * 0.85 * 180 / Math.PI, plates: m.armor }[id];
   var unit = { optics: "×", radar: " m", legs: " °/s" }[id] || "", all = {};
   all[id] = true;
-  function show(v) { return String(Math.round(v * (id === "optics" || id === "cooler" ? 10 : 1)) / (id === "optics" || id === "cooler" ? 10 : 1)).replace(".", T.decimal); }
+  function show(v) { return String(id === "cooler" ? Math.round(v * 10) / 10 : Math.round(v)).replace(".", T.decimal); }
   return show(base) + " → " + show(geared(all, id, base)) + unit;
 }
 function renderMarket() {

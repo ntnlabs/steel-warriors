@@ -38,7 +38,7 @@ SL_LANGS.en = {
     "btn_time": "⏸ TIME",
     "btn_time_title": "Pause the day cycle",
     "btn_zoom": "🔍 ZOOM",
-    "btn_zoom_title": "Zoom — hold Z",
+    "btn_zoom_title": "Zoom (Z)",
     "cam_behind": "📷 BEHIND THE MECH",
     "cam_cockpit": "◉ IN THE COCKPIT",
     "cam_group_aria": "Camera at mission start",
@@ -103,7 +103,7 @@ SL_LANGS.en = {
             <div class="ctl-row"><span class="keys"><kbd>Q</kbd><kbd>E</kbd></span><span>turn the turret</span></div>
             <div class="ctl-row"><span class="keys"><kbd>R</kbd><kbd>F</kbd></span><span>weapon elevation up / down — same as the mouse wheel</span></div>
             <div class="ctl-row"><span class="keys"><kbd>Q</kbd><kbd>Q</kbd> / <kbd>E</kbd><kbd>E</kbd></span><span>quickly center the torso over the legs</span></div>
-            <div class="ctl-row"><span class="keys"><kbd>hold Z</kbd></span><span>2.6× zoom for as long as you hold it (or the middle mouse button), 4× with optics from the market; turn the wheel while zooming to change it</span></div>
+            <div class="ctl-row"><span class="keys"><kbd>Z</kbd></span><span>zoom: 2× → 4× → back, also 6× with optics from the market (or press the mouse wheel)</span></div>
           </div>
         </div>
         <figure class="ctl-fig">
@@ -132,10 +132,10 @@ SL_LANGS.en = {
       <div class="ctl-notes">
         <div class="ctl-note"><h3>MOUSE AND ZOOM</h3>
           <p>The mouse aims right from the start. A click into the game area also tries to capture the cursor (pointer lock), so the turret can turn without limits. Without capture, the turret keeps turning on its own while the cursor sits at the left or right edge of the screen, until you pull it away — so the mouse alone reaches the full turret limit too, not just Q/E.</p>
-          <p>Hold <kbd>Z</kbd> or the middle mouse button to zoom; let go to return. Turning the wheel while zoomed changes the magnification from 1.6× to 2.6×, or up to 4× with optics from the market; outside zoom the wheel aims up and down. Aiming is finer while zoomed, and the label above the reticle shows the magnification.</p>
+          <p>Switch the zoom with <kbd>Z</kbd> or by pressing the mouse wheel: 2×, 4×, 6× with optics from the market, and once more to return. Turning the wheel aims up and down. Aiming is finer while zoomed, and the label above the reticle shows the magnification.</p>
         </div>
         <div class="ctl-note"><h3>MOBILE</h3>
-          <p>Left joystick = movement. Bottom right is a compact cluster: <kbd>FIRE 1</kbd> group 1, <kbd>FIRE 2</kbd> group 2, <kbd>ALPHA</kbd> all weapons at once. The ◀ ▶ arrows turn the turret smoothly while held, ▲ ▼ aim up and down, and dragging a finger across the right half of the screen gives you fine aim. Hold <kbd>🔍 ZOOM</kbd> at the top left to zoom.</p>
+          <p>Left joystick = movement. Bottom right is a compact cluster: <kbd>FIRE 1</kbd> group 1, <kbd>FIRE 2</kbd> group 2, <kbd>ALPHA</kbd> all weapons at once. The ◀ ▶ arrows turn the turret smoothly while held, ▲ ▼ aim up and down, and dragging a finger across the right half of the screen gives you fine aim. Switch the zoom with the <kbd>🔍 ZOOM</kbd> button at the top left.</p>
           <p>Double-tap ◀/▶ = center the torso (QQ/EE), double-tap the upper half of the joystick = legs follow your eyes (WW). Weapon groups and weapon condition are in the compact WEAPONS panel on the left (above the joystick in portrait, top left in landscape).</p>
         </div>
       </div>`,
@@ -162,7 +162,7 @@ SL_LANGS.en = {
       <p><b>Searchlights:</b> switch them with <b>L</b> or the <b>🔦 LIGHTS</b> button at the top left; at mission start they are always off, even at night — turn them on when you want them. Powering down and an emergency shutdown from overheating switch them off, and they do not come back on by themselves. Not every night is the same: every mission has its own moon phase — at full moon (4 nights out of 30) you can see the terrain without lights, at new moon you see almost nothing without them. The weather is random too: clear (25%), ordinary haze (43%), thick fog (17%) or rain (15%). In fog all sensors, yours and theirs, have 30% less range and enemy pilots see you with their own eyes at only half the distance; weapon range does not change. Rain comes in three strengths: LIGHT RAIN, RAIN and DOWNPOUR. The stronger it is, the less you see (sensors by 5 to 20%, pilots' eyes by 15 to 45%) and the more mechs slip: feet spin when you set off, turns push you wide and stopping takes longer. A slow walk holds, a run does not. Cooling is 1, 2 or 5% better depending on the strength of the rain. The RAPTOR does not slip in the rain and sees as well as in the dry. Two jobs, depending on the mech: <b>the lamps at the waist light where you walk</b> — the direction of the legs, even with the turret turned aside — a wide, weaker cone; and <b>the lamps at the sides of the head light where you look and aim</b> — turret and full elevation, up and down — a narrow, stronger cone that lights the spot under your crosshair at night. The RAPTOR has just one of each, the VIPER one at the waist and two at the head, the BATTLEMASTER 4 at the waist fanned across the front, plus 2 at the head. The WOLVERINE has two at the waist and one swiveling searchlight on the left shoulder that follows the target: it looks at the nearest sensor contact, otherwise at the point you are aiming at. To the right its own head and weapon pod are in the way, that is the Wolverine's blind spot. On an enemy the torso lamps shine where its legs point, and the ones at the head shine at you in combat and straight ahead on patrol. <b>Every lamp can be shot out</b> — a direct hit on a lamp deals the full weapon damage to it (+10 points), a frontal torso hit has a 30% chance to scratch it for 40% of the damage; a broken lamp hangs crooked and the others keep shining, just weaker. Yours break the same way — the state is on the button (e.g. 3/4) and in the armor panel. Without searchlights you see next to nothing at night, only stars, the moon and lit windows. With them you see farther, but the light gives you away — an enemy sensor picks you up about 35% farther out (a broken lamp gives nothing away), and your sensor picks up a lit enemy just the same; lights do not extend tracking, the ceiling is always twice the sensor range. Enemy pilots run their own lights: patrols and searches at night are fully lit, the march on the convoy or the town is dark and they light up to attack; an ambusher stays dark until combat. During the day everyone has them off. The convoy trucks have lights at night too, so you will see beams beyond sensor range; a powered-down mech in ambush is dark, at reactor start its searchlights only blink. <b>Lights at night:</b> an AI pilot with no working lamps — broken or switched off — sees worse and loses up to 50% of accuracy (some lamps = proportionally less), while its radar keeps running. That is why it lights up to attack. This applies only at night — by day and at dusk broken lights do not affect an AI pilot and are not even reported.</p>
       <h3>POINTS, MONEY AND CIVILIAN BUILDINGS</h3>
       <p><b>Buildings are civilian targets:</b> a building that you destroy costs you 50 points and 50 CR in every mission except BATTLE FOR NOVÁ BAŇA, where demolition is an order (+50), DEMOLITION DERBY (+50) and FREE ROAM (+50). A car is 1 CR. You do not pay for a building destroyed by the enemy.</p>
-      <p><b>Money:</b> you leave every mission with one credit per point, even if you fail it. Do more harm than good and you pay the difference. Completing it adds the contract reward shown on the mission card. The practice target in a duel pays nothing. In the hangar, credits upgrade your weapons to Mk II and Mk III, each one separately; taking one on a mission lowers the reward by 5% (Mk II) or 10% (Mk III), based on your best weapon; a downgrade refunds the full price. A weapon you swap out goes into storage together with its upgrade and waits there until you put it back on the same mount of the same mech.</p>
+      <p><b>Money:</b> you leave every mission with one credit per point, even if you fail it. Do more harm than good and you pay the difference. Completing it adds the contract reward shown on the mission card. The practice target in a duel pays nothing. In the hangar, credits upgrade a weapon type to Mk II and Mk III, and the upgrade counts on every mech; taking one on a mission lowers the reward by 5% (Mk II) or 10% (Mk III), based on your best weapon; a downgrade refunds the full price.</p>
       <p><b>Market:</b> you buy equipment once and fit it to any mech. It has weight, so it eats into the load limit and the speed, but it does not lower the mission reward. Your profile, credits and loadout are remembered by your browser.</p>
       <h3>HUD AND GAUGES</h3>
       <p>The <b>✦ BLOOM [T]</b> button in game (top left) or the <b>T</b> key toggles bloom and post-processing glow. <b>The torso dial</b> at the very top center of the screen is a top-down wireframe of your mech: the green rectangle of the legs always points up (walking direction) and the amber torso with its shoulders and barrels turns against it, so the shape tells you the direction and the amount of twist; the big arrows under the model make it even clearer (▲ = torso in line with the legs, ◀/▶ = sideways, ▼ = backwards) and the arc around it is the turret limit of your mech. Switching the camera with <b>C</b> shows just one word — CHASE, COCKPIT or TOP.</p>
@@ -407,8 +407,8 @@ SL_LANGS.en = {
     gear_kupit: "BUY",
     gear_legs: "LEG SERVOS",
     gear_legs_popis: "the mech turns faster",
-    gear_optics: "4× OPTICS",
-    gear_optics_popis: "stronger zoom",
+    gear_optics: "6× OPTICS",
+    gear_optics_popis: "one more zoom step",
     gear_osadene: "✓ FITTED",
     gear_osadit: "FIT",
     gear_plates: "EXTRA ARMOR",

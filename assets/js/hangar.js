@@ -92,21 +92,20 @@ function denyUpgrade(b,why){
 var selMech=2, selMission=0, hangarMsg=null;
 var duelMap="patrol", duelMech=-1, duelDiff=1; /* DUEL 1:1: mapa, protivník (-1 = náhodný), obtiažnosť */
 /* Osadenie si pamätá každý mech zvlášť (ako v deme): prepnutie mecha
-   v hangári ti nerozhádže zbrane, skupiny ani upgrady ostatných.
-   mk = level každej zbrane, ktorá na danom mounte kedy bola: vymenená zbraň
-   ide do skladu aj s vylepšením. upgrades = level tých práve osadených. */
+   v hangári ti nerozhádže zbrane, skupiny ani výbavu ostatných. Vylepšenia
+   patria typu zbrane, nie mechovi (mkOf v profile.js). */
 var hangarLoadouts={};
 function hangarState(mech){
   if(!hangarLoadouts[mech.id]){
     var lo=defaultLoadout(mech);
-    hangarLoadouts[mech.id]={gear:{},loadout:lo,upgrades:lo.map(function(){return 0;}),mk:lo.map(function(){return {};}),
+    hangarLoadouts[mech.id]={gear:{},loadout:lo,
       groups:lo.map(function(k){return (k==="lrm"||k==="srm")?1:0;})}; // predvolene priame zbrane SK1, rakety SK2
   }
   return hangarLoadouts[mech.id];
 }
 var _hs0=hangarState(MECHS[selMech]);
-var loadout=_hs0.loadout, upgrades=_hs0.upgrades, groups=_hs0.groups; // groups: palebná skupina mountu (0 = SK1, 1 = SK2)
-function pickMech(i){ selMech=i; var hs=hangarState(MECHS[i]); loadout=hs.loadout; upgrades=hs.upgrades; groups=hs.groups; }
+var loadout=_hs0.loadout, groups=_hs0.groups; // groups: palebná skupina mountu (0 = SK1, 1 = SK2)
+function pickMech(i){ selMech=i; var hs=hangarState(MECHS[i]); loadout=hs.loadout; groups=hs.groups; }
 var startHour=9.5, startCam=0; // 0 = za mechom, 1 = zhora, 2 = v kokpite (vyberá sa v hangári, v hre prepína C; pamätá si ho setStartCam)
 
 /* Silueta na karte: všetky mechy sú rovnako vysoké (ART_H px), líšia sa
@@ -180,12 +179,12 @@ function renderHangar(){
     žiadny štvrtý prázdny slot, do ktorého sa nič nedá dať. */
  for(var s=0;s<mech.mounts.length;s++){
    (function(s){
-     var mt=mech.mounts[s], w=loadout[s]?WEAPONS[loadout[s]]:null, up=upgrades[s];
+     var mt=mech.mounts[s], w=loadout[s]?WEAPONS[loadout[s]]:null, up=mkOf(loadout[s]);
      var row=document.createElement("div"); row.className="slot";
      /* zbraň, s ktorou by mech prekročil váhu mountu, svoju váhu alebo energiu, je v zozname sivá */
      function fits(k){ var trial=loadout.slice(); trial[s]=k; return k===loadout[s]||validateLoadout(mech,trial,gearWeight(mech)).ok; }
      var opts="<option value=''"+(!loadout[s]?" selected":"")+T.hangar_prazdny_mount
-       +WKEYS.filter(function(k){return mountTakes(mt,k);}).map(function(k){var wk=WEAPONS[k], lvl=st.mk[s][k]||0;return "<option value='"+k+"'"+(k===loadout[s]?" selected":"")+(fits(k)?"":" disabled")+">"+wk.name+(lvl?T.hud_mk+MK[lvl]:"")+T.hangar_dmg+Math.round(wk.dmg*(1+lvl*.3))+(wk.count?" ×"+wk.count:"")+(rocketSalvosFor(mech.tons,k)!=null?" · "+rocketSalvosFor(mech.tons,k)+T.hangar_salv:"")+T.hangar_dosah+weaponRange(k,mt)+T.hangar_m_teplo+wk.heat+" · "+wk.weight+T.hangar_t_energia+wk.energy+"</option>";}).join("");
+       +WKEYS.filter(function(k){return mountTakes(mt,k);}).map(function(k){var wk=WEAPONS[k], lvl=mkOf(k);return "<option value='"+k+"'"+(k===loadout[s]?" selected":"")+(fits(k)?"":" disabled")+">"+wk.name+(lvl?T.hud_mk+MK[lvl]:"")+T.hangar_dmg+Math.round(wk.dmg*(1+lvl*.3))+(wk.count?" ×"+wk.count:"")+(rocketSalvosFor(mech.tons,k)!=null?" · "+rocketSalvosFor(mech.tons,k)+T.hangar_salv:"")+T.hangar_dosah+weaponRange(k,mt)+T.hangar_m_teplo+wk.heat+" · "+wk.weight+T.hangar_t_energia+wk.energy+"</option>";}).join("");
      row.innerHTML="<div class='lbl'>"+mt.label+"<small>"+(mt.only?T.hangar_len_rakety:"")+(mt.reach?T.hangar_dostrel+Math.round((mt.reach-1)*100)+T.percent+" · ":"")+T.hangar_mount_max+mt.maxWeight+T.hangar_t_klavesa+slotKey(mt)+"</small></div>"
        +"<div><select"+T.hangar_aria_label_zbran_na_mounte+mt.label+"'>"+opts+"</select>"
        +(w?"<div class='wstats'><span class='dmgstat'>"+T.hangar_dmg_2+" <b>"+Math.round(w.dmg*(1+up*.3))+(w.count?" ×"+w.count:"")+"</b></span><span>"+T.heat+" <b>"+w.heat+"</b></span><span>"+T.hangar_dosah_2+" <b>"+weaponRange(loadout[s],mt)+T.hangar_m_vaha+w.weight+" t</b></span>"+(rocketSalvosFor(mech.tons,loadout[s])!=null?"<span>"+T.hangar_salvy+" <b>"+rocketSalvosFor(mech.tons,loadout[s])+"</b></span>":"")+"<span>"+T.energy+" <b>"+w.energy+"</b></span></div>"
@@ -194,11 +193,11 @@ function renderHangar(){
        +"<button class='upg'>"+(up===0?T.hangar_upgrade_mk_ii:up===1?T.hangar_upgrade_mk_iii:T.hangar_mk_iii_max)+(up<2?price("−",loadout[s],up):"")+"</button>"
        +"<button class='dng'"+(up===0?" disabled":"")+">"+(up===0?T.hangar_mk_i_min:up===1?T.hangar_downgrade_mk_i:T.hangar_downgrade_mk_ii)+(up?price("+",loadout[s],up-1):"")+"</button></div>";
      row.querySelector("select").onchange=function(e){
-       loadout[s]=e.target.value||null; upgrades[s]=st.mk[s][loadout[s]]||0; hangarMsg=null; renderHangar();
+       loadout[s]=e.target.value||null; hangarMsg=null; renderHangar();
      };
      row.querySelector(".grpbtn").onclick=function(){ if(!loadout[s])return; groups[s]=groups[s]===0?1:0; renderHangar(); };
-     row.querySelector(".upg").onclick=function(){ if(!loadout[s]||upgrades[s]>1)return; if(tradeMk(st,s,1)){sndBuy(); renderHangar();}else denyUpgrade(this); };
-     row.querySelector(".dng").onclick=function(){ if(!loadout[s]||!upgrades[s])return; tradeMk(st,s,-1); renderHangar(); };
+     row.querySelector(".upg").onclick=function(){ if(!loadout[s]||up>1)return; if(tradeMk(loadout[s],1)){sndBuy(); renderHangar();}else denyUpgrade(this); };
+     row.querySelector(".dng").onclick=function(){ if(!loadout[s]||!up)return; tradeMk(loadout[s],-1); renderHangar(); };
      lo.appendChild(row);
    })(s);
  }

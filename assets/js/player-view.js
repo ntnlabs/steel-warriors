@@ -130,19 +130,22 @@ function toggleBloom() {
   showMsg(T.playerview_bloom + (bloomOn ? T.playerview_on : T.playerview_off), "", 1200);
   sndClick();
 }
-/* ZOOM — len kým držíš: klávesa Z, stredné tlačidlo kolieska myši
-   alebo tlačidlo 🔍 ZOOM (mobil). Pustenie = plynulý návrat, žiadny
-   toggle. Točenie kolieska POČAS zoomu mení priblíženie (od 1,6×
-   po ZOOM_BASE, s optikou z marketu po 4×); mimo zoomu koliesko ďalej mieri hore/dole
-   ako doteraz. Z je voľná, koliesko bolo použité na sklon — preto
-   zoom drží jeho stlačenie, nie točenie. Optika funguje v každom
-   pohľade aj pri vypnutom mechu (rozhliadanie zo zálohy), senzor
-   ani identifikáciu nemení — vidíš ďalej očami, nie radarom. */
-var zoomMag = ZOOM_BASE; /* zvolené priblíženie; misia začína najväčším */
-function zoomMax() { return inGear("optics", ZOOM_BASE); }
+/* ZOOM — klávesa Z, stlačené koliesko myši alebo tlačidlo 🔍 ZOOM (mobil)
+   prepína stupne: 1× → ZOOM_STEPS → späť na 1×, optika z marketu pridá
+   ďalší. Koliesko priblíženie nemení, aj v zoome nakláňa zbrane. Optika
+   funguje v každom pohľade aj pri vypnutom mechu (rozhliadanie zo
+   zálohy), senzor ani identifikáciu nemení — vidíš ďalej očami, nie
+   radarom. */
+var zoomAt = 0;     /* zvolený stupeň, 0 = bez zoomu */
 var zoomCur = 1;    /* aktuálne (plynulé) priblíženie, 1 = bez zoomu */
-var zoomSrc = { key: false, wheel: false, btn: false };
-function zoomHeld() { return zoomSrc.key || zoomSrc.wheel || zoomSrc.btn; }
+function zoomSteps() {
+  var top = ZOOM_STEPS[ZOOM_STEPS.length - 1], best = inGear("optics", top);
+  return best > top ? ZOOM_STEPS.concat(best) : ZOOM_STEPS;
+}
+function cycleZoom() {
+  if (!G || !G.running || G.paused || G.over) return;
+  zoomAt = (zoomAt + 1) % (zoomSteps().length + 1);
+}
 function baseFov() {
   var portrait = window.innerWidth < window.innerHeight;
   return (G && G.running && G.camMode === 2) ? (portrait ? 1.48 : 1.15)
@@ -155,13 +158,13 @@ function applyZoomFov() {
 function setCamFov() { applyZoomFov(); }
 var zoomHudCache = "";
 function updateZoom(dt) {
-  var target = (G && G.running && !G.paused && !G.over && zoomHeld()) ? zoomMag : 1;
+  var target = (G && G.running && !G.paused && !G.over && zoomAt) ? zoomSteps()[zoomAt - 1] : 1;
   /* rýchly, ale plynulý nábeh aj návrat — optika, nie skok */
   zoomCur += (target - zoomCur) * (1 - Math.exp(-dt * (target > zoomCur ? 9 : 11)));
   if (Math.abs(target - zoomCur) < 0.002) zoomCur = target;
   applyZoomFov();
   var on = zoomCur > 1.04;
-  var lbl = on ? "🔍 " + zoomCur.toFixed(1).replace(".", T.decimal) + "×" : "";
+  var lbl = on ? "🔍 " + String(Math.round(zoomCur * 10) / 10).replace(".", T.decimal) + "×" : "";
   if (lbl !== zoomHudCache) {
     zoomHudCache = lbl;
     var zh = document.getElementById("zoomHud");

@@ -41,9 +41,9 @@ addEventListener("keydown",function(e){
   if(e.code==="KeyV"&&!e.repeat){ togglePower(); }
   if(e.code==="KeyX"&&!e.repeat){ toggleCrouch(); }
   if(e.code==="KeyL"&&!e.repeat){ toggleLights(); }
-  /* Z = zoom len kým držíš. Slovenská klávesnica má Z hore (QWERTZ),
+  /* Z = ďalší stupeň zoomu. Slovenská klávesnica má Z hore (QWERTZ),
      americká dole — berieme písmeno aj fyzickú pozíciu, funguje oboje */
-  if(e.code==="KeyZ"||(e.key&&(e.key==="z"||e.key==="Z"))) zoomSrc.key=true;
+  if(e.code==="KeyZ"||(e.key&&(e.key==="z"||e.key==="Z"))){ if(!e.repeat)cycleZoom(); }
   /* QQ / EE: rýchle vycentrovanie torza na nohy */
   if((e.code==="KeyQ"||e.code==="KeyE")&&!e.repeat){
     var nowTap=performance.now(), lastTap=e.code==="KeyQ"?lastTapQ:lastTapE;
@@ -65,8 +65,7 @@ addEventListener("keydown",function(e){
   if(e.code==="Escape"&&!G.over){ togglePause(true); }
   if(["Space","ArrowUp","ArrowDown"].indexOf(e.code)>=0)e.preventDefault();
 });
-addEventListener("keyup",function(e){ if(G)G.keys[e.code]=false;
-  if(e.code==="KeyZ"||(e.key&&(e.key==="z"||e.key==="Z"))) zoomSrc.key=false; });
+addEventListener("keyup",function(e){ if(G)G.keys[e.code]=false; });
 var mouseEdgeDir=0; /* kurzor pri okraji obrazovky bez pointer locku:
    +1 = ľavý okraj (veža točí ďalej doľava), -1 = pravý, 0 = vnútri.
    Bez toho myš na okraji dôjde a plný limit veže (napr. ±90°) sa
@@ -138,8 +137,8 @@ function mouseAim(e){
 }
 function mouseFireDown(e){
   if(!G||!G.running||G.paused||G.over||e.target!==canvas)return;
-  if(e.button===1){ /* držanie kolieska (stredné tlačidlo) = zoom, kým ho nepustíš */
-    zoomSrc.wheel=true;
+  if(e.button===1){ /* stlačené koliesko (stredné tlačidlo) = ďalší stupeň zoomu */
+    cycleZoom();
     if(e.preventDefault)e.preventDefault(); /* žiadny autoscroll prehliadača */
   }
   if(G.power!=="off"){ // vypnutý mech nestrieľa; klik len zachytí kurzor pre rozhliadanie
@@ -149,7 +148,6 @@ function mouseFireDown(e){
   requestMouseLock(); // bonus: zachytenie kurzora pre neobmedzené otáčanie; keď zlyhá, myš funguje ďalej bez neho
 }
 function mouseFireUp(e){
-  if(e.button===1)zoomSrc.wheel=false;
   if(!G)return;
   if(e.button===0)G.firing=false;
   if(e.button===2)G.firing2=false;
@@ -163,7 +161,7 @@ addEventListener("pointermove",function(e){ if(e.pointerType==="touch")return; s
   mouseAim(e); });
 addEventListener("pointerdown",function(e){ skipEndCam(); if(e.pointerType==="touch")return; sawPointerMouse=true; mouseFireDown(e); });
 addEventListener("pointerup",function(e){ if(e.pointerType==="touch")return; mouseFireUp(e); });
-addEventListener("pointercancel",function(){ if(G){G.firing=false;G.firing2=false;} zoomSrc.wheel=false; resetMouseLast(); });
+addEventListener("pointercancel",function(){ if(G){G.firing=false;G.firing2=false;} resetMouseLast(); });
 addEventListener("mousemove",function(e){ if(!sawPointerMouse)mouseAim(e); });
 addEventListener("mousedown",function(e){ if(!sawPointerMouse)mouseFireDown(e); });
 addEventListener("mouseup",function(e){ if(!sawPointerMouse)mouseFireUp(e); });
@@ -175,13 +173,12 @@ document.addEventListener("pointerout",function(e){ if(!e.relatedTarget)resetMou
 /* Okno stratilo fokus (Alt+Tab): keyup ani mouseup už nepríde, preto
    sa pustí všetko držané — inak mech po návrate kráča a strieľa sám. */
 addEventListener("blur",function(){ resetMouseLast();
-  if(G){ G.keys={}; G.firing=G.firing2=G.alphaFire=false; G.torsoTouch=0; G.pitchTouch=0; G.joy.x=0; G.joy.y=0; }
-  zoomSrc.key=false; zoomSrc.wheel=false; zoomSrc.btn=false; });
+  if(G){ G.keys={}; G.firing=G.firing2=G.alphaFire=false; G.torsoTouch=0; G.pitchTouch=0; G.joy.x=0; G.joy.y=0; } });
 document.addEventListener("visibilitychange",function(){ if(document.hidden)resetMouseLast(); });
 addEventListener("wheel",function(e){ if(!G||!G.running||G.paused||G.over||IS_MOBILE)return;
-  /* počas držaného zoomu koliesko mení priblíženie, inak ako doteraz sklon */
-  if(zoomHeld()){ zoomMag=clamp(zoomMag*(e.deltaY<0?1.25:0.8),1.6,zoomMax()); return; }
-  if(G.power==="off")G.camOrbitPitch=clamp(G.camOrbitPitch+(e.deltaY<0?.07:-.07),-0.9,0.9); else G.pitch=clamp(G.pitch+(e.deltaY<0?.07:-.07),PITCH_MIN,PITCH_MAX); },{passive:true});
+  /* koliesko = sklon zbraní, v zoome jemnejšie ako myš */
+  var tilt=(e.deltaY<0?.07:-.07)/zoomCur;
+  if(G.power==="off")G.camOrbitPitch=clamp(G.camOrbitPitch+tilt,-0.9,0.9); else G.pitch=clamp(G.pitch+tilt,PITCH_MIN,PITCH_MAX); },{passive:true});
 addEventListener("contextmenu",function(e){ if(G&&G.running)e.preventDefault(); }); // pravý klik = paľba SK2, nie kontextové menu
 
 /* Pomoc v hangári začína zrolovaná — výber mecha, výzbroje, misie a tlačidlo ŠTART sú vidieť bez skrolovania cez celú A4 textu; klik pomoc rozbalí/zbalí */
@@ -398,17 +395,7 @@ function toggleCrouch(){
 }
 document.getElementById("crouchBtn").onclick=function(){ toggleCrouch(); };
 document.getElementById("camBtn").onclick=function(){ cycleCam(); };
-/* 🔍 ZOOM tlačidlo: zoom len kým ho držíš (myš aj prst), pustenie = späť */
-(function(){
-  var zb=document.getElementById("zoomBtn");
-  function on(e){ e.preventDefault(); zoomSrc.btn=true; }
-  function off(){ zoomSrc.btn=false; }
-  zb.addEventListener("pointerdown",on);
-  zb.addEventListener("pointerup",off);
-  zb.addEventListener("pointerleave",off);
-  zb.addEventListener("pointercancel",off);
-  zb.addEventListener("contextmenu",function(e){ e.preventDefault(); });
-})();
+document.getElementById("zoomBtn").onclick=function(){ cycleZoom(); };
 document.getElementById("lightsBtn").onclick=function(){ toggleLights(); };
 document.getElementById("rtxBtn").onclick=function(){ toggleBloom(); };
 document.getElementById("sndBtn").onclick=function(){
